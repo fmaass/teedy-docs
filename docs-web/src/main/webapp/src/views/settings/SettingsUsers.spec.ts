@@ -600,3 +600,104 @@ describe('SettingsUsers — actions the backend will never honour (#325)', () =>
     expect(errorToasts[0]).toHaveProperty('detail', undefined)
   })
 })
+
+describe('SettingsUsers — why a create was refused (#342)', () => {
+  // Verbatim from ValidationUtil.validatePasswordStrength: the backend's own wording is what the
+  // admin must see, so the fixture is the real string rather than a paraphrase.
+  const POLICY_MESSAGE =
+    'Password must contain at least one uppercase letter, one lowercase letter, and one digit'
+
+  beforeEach(() => {
+    apiMock.listUsers.mockReset().mockResolvedValue({ data: { users: [ENABLED_USER] } })
+    apiMock.createUser.mockReset()
+    confirmDangerSpy.mockReset()
+    toastAdd.mockReset()
+  })
+
+  async function submitCreate() {
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as unknown as {
+      openAddDialog: () => void
+      addForm: { username: string; email: string; password: string; storage_quota: number }
+      handleAdd: () => Promise<void>
+    }
+    vm.openAddDialog()
+    vm.addForm.username = 'carol'
+    vm.addForm.email = 'carol@x.com'
+    vm.addForm.password = 'password'
+    await vm.handleAdd()
+    await flushPromises()
+    return toastAdd.mock.calls
+      .map((call) => call[0] as { severity: string; summary: string; detail?: string })
+      .filter((toastArg) => toastArg.severity === 'error')
+  }
+
+  it('shows the password-policy reason the server gave', async () => {
+    apiMock.createUser.mockRejectedValue({
+      response: { status: 400, data: { type: 'ValidationError', message: POLICY_MESSAGE } },
+    })
+    const errorToasts = await submitCreate()
+    expect(errorToasts).toHaveLength(1)
+    expect(errorToasts[0].summary).toBe(en.ui.users.failed_create)
+    expect(errorToasts[0].detail).toBe(POLICY_MESSAGE)
+  })
+
+  it('keeps the friendly duplicate-username message without appending the server text', async () => {
+    apiMock.createUser.mockRejectedValue({
+      response: { status: 400, data: { type: 'AlreadyExistingUsername', message: 'Login already used' } },
+    })
+    const errorToasts = await submitCreate()
+    expect(errorToasts).toHaveLength(1)
+    expect(errorToasts[0].summary).toBe(en.ui.users.username_taken)
+    expect(errorToasts[0]).toHaveProperty('detail', undefined)
+  })
+
+  it('a message that merely mentions the duplicate-username type is still shown as a refusal reason', async () => {
+    // The friendly path is chosen by the type discriminator, never by text found in the body.
+    const message = 'AlreadyExistingUsername is not the problem here'
+    apiMock.createUser.mockRejectedValue({
+      response: { status: 400, data: { type: 'ValidationError', message } },
+    })
+    const errorToasts = await submitCreate()
+    expect(errorToasts).toHaveLength(1)
+    expect(errorToasts[0].summary).toBe(en.ui.users.failed_create)
+    expect(errorToasts[0].detail).toBe(message)
+  })
+
+  it('falls back to the generic summary alone on a network failure', async () => {
+    apiMock.createUser.mockRejectedValue(new Error('network down'))
+    const errorToasts = await submitCreate()
+    expect(errorToasts).toHaveLength(1)
+    expect(errorToasts[0].summary).toBe(en.ui.users.failed_create)
+    // Present-but-undefined: a toast with no `detail` key at all is the pre-fix shape.
+    expect(errorToasts[0]).toHaveProperty('detail', undefined)
+  })
+
+  it('treats a blank server message as absent', async () => {
+    apiMock.createUser.mockRejectedValue({
+      response: { status: 400, data: { type: 'ValidationError', message: '   ' } },
+    })
+    const errorToasts = await submitCreate()
+    expect(errorToasts).toHaveLength(1)
+    expect(errorToasts[0].summary).toBe(en.ui.users.failed_create)
+    expect(errorToasts[0]).toHaveProperty('detail', undefined)
+  })
+
+  it('states the password policy under the add dialog password field, and only there', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as unknown as { openAddDialog: () => void }
+    vm.openAddDialog()
+    await flushPromises()
+
+    const hint = document.body.querySelector('#add-user-pass-hint')
+    expect(hint).not.toBeNull()
+    expect(hint?.textContent?.trim()).toBe(en.ui.users.password_policy_hint)
+    // The hint is announced with the field, not just painted next to it.
+    const input = document.body.querySelector('#add-user-pass')
+    expect(input?.getAttribute('aria-describedby')).toBe('add-user-pass-hint')
+    expect(document.body.querySelectorAll('[id$="-pass-hint"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
+})

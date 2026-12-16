@@ -608,6 +608,7 @@
       "edit_user": "Edytuj {username}",
       "all_fields_required": "Wszystkie pola są wymagane",
       "new_password_hint": "pozostaw puste, aby zachować bieżące",
+      "password_policy_hint": "Od 8 do 50 znaków, w tym wielka litera, mała litera i cyfra; nie może być taka sama jak nazwa użytkownika.",
       "password": "Hasło",
       "totp_enabled": "2FA włączone",
       "disable_totp_btn": "Wyłącz uwierzytelnianie dwuskładnikowe",

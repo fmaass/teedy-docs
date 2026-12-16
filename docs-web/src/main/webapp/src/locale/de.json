@@ -608,6 +608,7 @@
       "edit_user": "{username} bearbeiten",
       "all_fields_required": "Alle Felder sind erforderlich",
       "new_password_hint": "leer lassen, um das aktuelle beizubehalten",
+      "password_policy_hint": "8 bis 50 Zeichen, mit einem Großbuchstaben, einem Kleinbuchstaben und einer Ziffer; darf nicht dem Benutzernamen entsprechen.",
       "password": "Passwort",
       "totp_enabled": "2FA aktiviert",
       "disable_totp_btn": "Zwei-Faktor-Authentifizierung deaktivieren",

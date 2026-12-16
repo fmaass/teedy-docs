@@ -608,6 +608,7 @@
       "edit_user": "編輯 {username}",
       "all_fields_required": "所有欄位皆為必填",
       "new_password_hint": "留空以保留目前密碼",
+      "password_policy_hint": "8 到 50 個字元，須包含大寫字母、小寫字母和數字，且不得與使用者名稱相同。",
       "password": "密碼",
       "totp_enabled": "已啟用兩步驟驗證",
       "disable_totp_btn": "停用雙重身份驗證",

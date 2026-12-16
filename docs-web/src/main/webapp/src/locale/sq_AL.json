@@ -608,6 +608,7 @@
       "edit_user": "Redakto {username}",
       "all_fields_required": "Të gjitha fushat janë të detyrueshme",
       "new_password_hint": "lëreni bosh për të ruajtur aktualin",
+      "password_policy_hint": "Nga 8 deri në 50 karaktere, me një shkronjë të madhe, një shkronjë të vogël dhe një shifër; nuk duhet të përputhet me emrin e përdoruesit.",
       "password": "Fjalëkalimi",
       "totp_enabled": "2FA i aktivizuar",
       "disable_totp_btn": "Çaktivizo vërtetimin me dy faktorë",

@@ -93,8 +93,7 @@ async function handleAdd() {
     showAddDialog.value = false
     toast.add({ severity: 'success', summary: t('ui.users.user_created'), life: 2000 })
   } catch (error: unknown) {
-    const msg = getCreateUserErrorMessage(error)
-    toast.add({ severity: 'error', summary: msg, life: 3000 })
+    toast.add({ severity: 'error', ...getCreateUserErrorToast(error), life: 3000 })
   } finally {
     addLoading.value = false
   }
@@ -272,10 +271,13 @@ function getErrorType(error: unknown): string | undefined {
   return (error as { response?: { data?: { type?: string } } })?.response?.data?.type
 }
 
-function getCreateUserErrorMessage(error: unknown): string {
-  return getErrorType(error) === 'AlreadyExistingUsername'
-    ? t('ui.users.username_taken')
-    : t('ui.users.failed_create')
+function getCreateUserErrorToast(error: unknown): { summary: string; detail: string | undefined } {
+  if (getErrorType(error) === 'AlreadyExistingUsername') {
+    return { summary: t('ui.users.username_taken'), detail: undefined }
+  }
+  // A refused password (ValidationError) used to surface as a bare "failed to create", leaving the
+  // admin guessing which rule was broken (#342); the backend's reason rides along as the detail.
+  return { summary: t('ui.users.failed_create'), detail: apiErrorMessage(error) }
 }
 
 function userRowClass(data: UserListItem): string {
@@ -381,7 +383,8 @@ function canDelete(data: UserListItem): boolean {
         </div>
         <div class="form-field">
           <label for="add-user-pass">{{ t('ui.users.password') }} *</label>
-          <Password v-model="addForm.password" inputId="add-user-pass" :feedback="false" toggleMask :inputProps="{ autocomplete: 'new-password', name: 'new-password' }" inputClass="w-full" class="w-full" />
+          <Password v-model="addForm.password" inputId="add-user-pass" :feedback="false" toggleMask :inputProps="{ autocomplete: 'new-password', name: 'new-password', 'aria-describedby': 'add-user-pass-hint' }" inputClass="w-full" class="w-full" />
+          <small id="add-user-pass-hint" class="field-hint">{{ t('ui.users.password_policy_hint') }}</small>
         </div>
         <div class="form-field">
           <label for="add-user-quota">{{ t('ui.users.storage_quota') }}</label>
@@ -457,6 +460,11 @@ function canDelete(data: UserListItem): boolean {
 </template>
 
 <style scoped>
+.field-hint {
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color);
+}
+
 .users-header {
   display: flex;
   align-items: center;

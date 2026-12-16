@@ -608,6 +608,7 @@
       "edit_user": "Edit {username}",
       "all_fields_required": "All fields are required",
       "new_password_hint": "leave blank to keep current",
+      "password_policy_hint": "8 to 50 characters, with an uppercase letter, a lowercase letter and a digit; must not match the username.",
       "password": "Password",
       "totp_enabled": "2FA enabled",
       "disable_totp_btn": "Disable two-factor authentication",
