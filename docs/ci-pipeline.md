@@ -232,10 +232,11 @@ CodeQL baseline finding (`.github/baselines/codeql-known.json`):
 ```
 
 **(c) Currently baselined findings and their remediation.** Every baseline entry carries a
-near-term `expires` that forces re-triage (CodeQL entries: **2026-10-15**; the Trivy
-shadow-utils exception: **2027-03-17**):
+near-term `expires` that forces re-triage (CodeQL entries: **2027-03-17**, last re-triaged
+2026-12-17; the Trivy shadow-utils exception: **2027-03-17**):
 
-- **SAST (CodeQL):** 23 entries in `codeql-known.json`, one per finding dispositioned
+- **SAST (CodeQL):** 23 entries in `codeql-known.json` (count confirmed against the 2026-12-17
+  re-triage, one-to-one with the analysed SARIF), one per finding dispositioned
   **ALREADY-MITIGATED** in the committed triage record `docs/security/sast-triage-2026-07.md`
   (GitHub #104) with the neutralizing invariant stated per entry (mostly `java/path-injection`,
   plus command-line-injection, polynomial-redos and the two bounded regex-injection sinks,
