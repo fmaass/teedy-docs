@@ -206,6 +206,7 @@
       "title": "Historial de versiones",
       "title_named": "Historial de versiones — {name}",
       "read_only_hint": "Las versiones anteriores se conservan automáticamente. Subir un reemplazo crea una nueva versión; el historial es de solo lectura.",
+      "writable_hint": "Las versiones anteriores se conservan automáticamente. Subir un reemplazo crea una nueva versión; una versión anterior se puede eliminar, pero no editar.",
       "version": "Versión",
       "version_number": "v{n}",
       "date": "Fecha",
@@ -217,7 +218,12 @@
       "upload_new": "Subir nueva versión",
       "uploaded_new": "Nueva versión subida",
       "upload_new_failed": "No se pudo subir la nueva versión",
-      "stale_base": "El archivo ha cambiado; recargue la página e inténtelo de nuevo"
+      "stale_base": "El archivo ha cambiado; recargue la página e inténtelo de nuevo",
+      "delete": "Eliminar esta versión",
+      "delete_confirm_title": "Eliminar versión",
+      "delete_confirm": "¿Eliminar la {version} de este archivo? Las demás versiones se conservan.",
+      "deleted": "Versión eliminada",
+      "delete_failed": "No se pudo eliminar la versión"
     },
     "conflict": {
       "title": "El archivo ya existe",

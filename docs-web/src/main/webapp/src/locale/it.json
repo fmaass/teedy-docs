@@ -206,6 +206,7 @@
       "title": "Cronologia versioni",
       "title_named": "Cronologia versioni — {name}",
       "read_only_hint": "Le versioni precedenti vengono conservate automaticamente. Il caricamento di una sostituzione crea una nuova versione; la cronologia è di sola lettura.",
+      "writable_hint": "Le versioni precedenti vengono conservate automaticamente. Il caricamento di una sostituzione crea una nuova versione; una versione precedente può essere eliminata, ma non modificata.",
       "version": "Versione",
       "version_number": "v{n}",
       "date": "Data",
@@ -217,7 +218,12 @@
       "upload_new": "Carica nuova versione",
       "uploaded_new": "Nuova versione caricata",
       "upload_new_failed": "Impossibile caricare la nuova versione",
-      "stale_base": "Il file è cambiato — ricarica la pagina e riprova"
+      "stale_base": "Il file è cambiato — ricarica la pagina e riprova",
+      "delete": "Elimina questa versione",
+      "delete_confirm_title": "Elimina versione",
+      "delete_confirm": "Eliminare la {version} di questo file? Le altre versioni vengono mantenute.",
+      "deleted": "Versione eliminata",
+      "delete_failed": "Impossibile eliminare la versione"
     },
     "conflict": {
       "title": "Il file esiste già",

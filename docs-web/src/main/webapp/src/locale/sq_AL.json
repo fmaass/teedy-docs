@@ -206,6 +206,7 @@
       "title": "Historiku i versioneve",
       "title_named": "Historiku i versioneve — {name}",
       "read_only_hint": "Versionet e mëparshme ruhen automatikisht. Ngarkimi i një zëvendësimi krijon një version të ri; historiku është vetëm për lexim.",
+      "writable_hint": "Versionet e mëparshme ruhen automatikisht. Ngarkimi i një zëvendësimi krijon një version të ri; një version më i vjetër mund të fshihet, por jo të ndryshohet.",
       "version": "Version",
       "version_number": "v{n}",
       "date": "Data",
@@ -217,7 +218,12 @@
       "upload_new": "Ngarko version të ri",
       "uploaded_new": "Versioni i ri u ngarkua",
       "upload_new_failed": "Ngarkimi i versionit të ri dështoi",
-      "stale_base": "Skedari ndryshoi — rifreskoni faqen dhe provoni përsëri"
+      "stale_base": "Skedari ndryshoi — rifreskoni faqen dhe provoni përsëri",
+      "delete": "Fshi këtë version",
+      "delete_confirm_title": "Fshi versionin",
+      "delete_confirm": "Të fshihet {version} e këtij skedari? Versionet e tjera ruhen.",
+      "deleted": "Versioni u fshi",
+      "delete_failed": "Fshirja e versionit dështoi"
     },
     "conflict": {
       "title": "Skedari ekziston tashmë",

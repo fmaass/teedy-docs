@@ -206,6 +206,7 @@
       "title": "Historia wersji",
       "title_named": "Historia wersji — {name}",
       "read_only_hint": "Poprzednie wersje są zachowywane automatycznie. Przesłanie zamiennika tworzy nową wersję; historia jest tylko do odczytu.",
+      "writable_hint": "Poprzednie wersje są zachowywane automatycznie. Przesłanie zamiennika tworzy nową wersję; starszą wersję można usunąć, ale nie można jej edytować.",
       "version": "Wersja",
       "version_number": "v{n}",
       "date": "Data",
@@ -217,7 +218,12 @@
       "upload_new": "Prześlij nową wersję",
       "uploaded_new": "Przesłano nową wersję",
       "upload_new_failed": "Nie udało się przesłać nowej wersji",
-      "stale_base": "Plik uległ zmianie — odśwież stronę i spróbuj ponownie"
+      "stale_base": "Plik uległ zmianie — odśwież stronę i spróbuj ponownie",
+      "delete": "Usuń tę wersję",
+      "delete_confirm_title": "Usuń wersję",
+      "delete_confirm": "Usunąć {version} tego pliku? Pozostałe wersje zostaną zachowane.",
+      "deleted": "Wersja usunięta",
+      "delete_failed": "Nie udało się usunąć wersji"
     },
     "conflict": {
       "title": "Plik już istnieje",

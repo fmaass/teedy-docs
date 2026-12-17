@@ -206,6 +206,7 @@
       "title": "Versionsverlauf",
       "title_named": "Versionsverlauf — {name}",
       "read_only_hint": "Frühere Versionen bleiben automatisch erhalten. Lädst du eine Datei als Ersatz hoch, entsteht eine neue Version. Der Versionsverlauf ist schreibgeschützt.",
+      "writable_hint": "Frühere Versionen bleiben automatisch erhalten. Lädst du eine Datei als Ersatz hoch, entsteht eine neue Version. Eine ältere Version kann gelöscht, aber nicht bearbeitet werden.",
       "version": "Version",
       "version_number": "v{n}",
       "date": "Datum",
@@ -217,7 +218,12 @@
       "upload_new": "Neue Version hochladen",
       "uploaded_new": "Neue Version hochgeladen",
       "upload_new_failed": "Neue Version konnte nicht hochgeladen werden",
-      "stale_base": "Die Datei wurde geändert – lade die Seite neu und versuche es erneut."
+      "stale_base": "Die Datei wurde geändert – lade die Seite neu und versuche es erneut.",
+      "delete": "Diese Version löschen",
+      "delete_confirm_title": "Version löschen",
+      "delete_confirm": "{version} dieser Datei löschen? Die anderen Versionen bleiben erhalten.",
+      "deleted": "Version gelöscht",
+      "delete_failed": "Version konnte nicht gelöscht werden"
     },
     "conflict": {
       "title": "Datei existiert bereits",

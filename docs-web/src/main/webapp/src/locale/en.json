@@ -206,6 +206,7 @@
       "title": "Version history",
       "title_named": "Version history — {name}",
       "read_only_hint": "Previous versions are kept automatically. Uploading a replacement creates a new version; history is read-only.",
+      "writable_hint": "Previous versions are kept automatically. Uploading a replacement creates a new version; an older version can be deleted, but not edited.",
       "version": "Version",
       "version_number": "v{n}",
       "date": "Date",
@@ -217,7 +218,12 @@
       "upload_new": "Upload new version",
       "uploaded_new": "New version uploaded",
       "upload_new_failed": "Failed to upload new version",
-      "stale_base": "The file changed — reload the page and try again"
+      "stale_base": "The file changed — reload the page and try again",
+      "delete": "Delete this version",
+      "delete_confirm_title": "Delete version",
+      "delete_confirm": "Delete {version} of this file? The other versions are kept.",
+      "deleted": "Version deleted",
+      "delete_failed": "Failed to delete version"
     },
     "conflict": {
       "title": "File already exists",

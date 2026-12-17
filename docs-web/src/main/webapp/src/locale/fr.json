@@ -206,6 +206,7 @@
       "title": "Historique des versions",
       "title_named": "Historique des versions — {name}",
       "read_only_hint": "Les versions précédentes sont conservées automatiquement. Le téléversement d'un remplacement crée une nouvelle version ; l'historique est en lecture seule.",
+      "writable_hint": "Les versions précédentes sont conservées automatiquement. Le téléversement d'un remplacement crée une nouvelle version ; une version antérieure peut être supprimée, mais pas modifiée.",
       "version": "Version",
       "version_number": "v{n}",
       "date": "Date",
@@ -217,7 +218,12 @@
       "upload_new": "Téléverser une nouvelle version",
       "uploaded_new": "Nouvelle version téléversée",
       "upload_new_failed": "Échec du téléversement de la nouvelle version",
-      "stale_base": "Le fichier a changé — rechargez la page et réessayez"
+      "stale_base": "Le fichier a changé — rechargez la page et réessayez",
+      "delete": "Supprimer cette version",
+      "delete_confirm_title": "Supprimer la version",
+      "delete_confirm": "Supprimer la {version} de ce fichier ? Les autres versions sont conservées.",
+      "deleted": "Version supprimée",
+      "delete_failed": "Échec de la suppression de la version"
     },
     "conflict": {
       "title": "Le fichier existe déjà",

@@ -206,6 +206,7 @@
       "title": "版本历史",
       "title_named": "版本历史 — {name}",
       "read_only_hint": "旧版本会自动保留。上传替换文件会创建新版本；历史记录为只读。",
+      "writable_hint": "旧版本会自动保留。上传替换文件会创建新版本；旧版本可以删除，但不能编辑。",
       "version": "版本",
       "version_number": "v{n}",
       "date": "日期",
@@ -217,7 +218,12 @@
       "upload_new": "上传新版本",
       "uploaded_new": "新版本已上传",
       "upload_new_failed": "上传新版本失败",
-      "stale_base": "文件已更改——请刷新页面后重试"
+      "stale_base": "文件已更改——请刷新页面后重试",
+      "delete": "删除此版本",
+      "delete_confirm_title": "删除版本",
+      "delete_confirm": "删除此文件的 {version}？其他版本将保留。",
+      "deleted": "版本已删除",
+      "delete_failed": "删除版本失败"
     },
     "conflict": {
       "title": "文件已存在",

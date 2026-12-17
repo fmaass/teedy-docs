@@ -206,6 +206,7 @@
       "title": "Histórico de versões",
       "title_named": "Histórico de versões — {name}",
       "read_only_hint": "As versões anteriores são mantidas automaticamente. Ao carregar uma substituição cria-se uma nova versão; o histórico é apenas de leitura.",
+      "writable_hint": "As versões anteriores são mantidas automaticamente. Ao carregar uma substituição cria-se uma nova versão; uma versão anterior pode ser eliminada, mas não editada.",
       "version": "Versão",
       "version_number": "v{n}",
       "date": "Data",
@@ -217,7 +218,12 @@
       "upload_new": "Carregar nova versão",
       "uploaded_new": "Nova versão carregada",
       "upload_new_failed": "Falha ao carregar a nova versão",
-      "stale_base": "O ficheiro foi alterado — recarregue a página e tente novamente"
+      "stale_base": "O ficheiro foi alterado — recarregue a página e tente novamente",
+      "delete": "Eliminar esta versão",
+      "delete_confirm_title": "Eliminar versão",
+      "delete_confirm": "Eliminar a {version} deste ficheiro? As outras versões são mantidas.",
+      "deleted": "Versão eliminada",
+      "delete_failed": "Falha ao eliminar a versão"
     },
     "conflict": {
       "title": "O ficheiro já existe",

@@ -206,6 +206,7 @@
       "title": "版本記錄",
       "title_named": "版本記錄 — {name}",
       "read_only_hint": "系統會自動保留先前的版本。上傳替換檔案會建立新版本；記錄為唯讀。",
+      "writable_hint": "系統會自動保留先前的版本。上傳替換檔案會建立新版本；舊版本可以刪除，但無法編輯。",
       "version": "版本",
       "version_number": "v{n}",
       "date": "日期",
@@ -217,7 +218,12 @@
       "upload_new": "上傳新版本",
       "uploaded_new": "已上傳新版本",
       "upload_new_failed": "上傳新版本失敗",
-      "stale_base": "檔案已變更 — 請重新載入頁面後再試一次"
+      "stale_base": "檔案已變更 — 請重新載入頁面後再試一次",
+      "delete": "刪除此版本",
+      "delete_confirm_title": "刪除版本",
+      "delete_confirm": "刪除此檔案的 {version}？其他版本將會保留。",
+      "deleted": "版本已刪除",
+      "delete_failed": "刪除版本失敗"
     },
     "conflict": {
       "title": "檔案已存在",

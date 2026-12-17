@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useToast } from 'primevue/usetoast'
+import { useQueryClient } from '@tanstack/vue-query'
 import Dialog from 'primevue/dialog'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
@@ -8,26 +10,38 @@ import Button from 'primevue/button'
 import Skeleton from 'primevue/skeleton'
 import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
-import { getFileVersions, getFileUrl, type FileVersion } from '../api/file'
+import { getFileVersions, getFileUrl, deleteFile, type FileVersion } from '../api/file'
+import { queryKeys } from '../api/queryKeys'
 import { formatDate } from '../utils/formatters'
 import { createGeneration } from '../utils/staleGuard'
 import { useVersionUpload } from '../composables/useVersionUpload'
+import { useConfirmDanger } from '../composables/useConfirmDanger'
+import { injectDocument } from '../views/document/documentKey'
+import { apiErrorMessage } from '../utils/apiError'
 
 const props = defineProps<{
   fileId: string | null
   fileName?: string
-  // Writable gate: the upload-new-version footer action is offered only when the
-  // document is writable (a read-only viewer still sees the read-only history).
+  // Writable gate: the upload-new-version footer action and the per-version delete are
+  // offered only when the document is writable (a read-only viewer still sees the history).
   writable?: boolean
 }>()
 
 const visible = defineModel<boolean>('visible', { required: true })
 
 const { t } = useI18n()
+const toast = useToast()
+const queryClient = useQueryClient()
+const doc = injectDocument()
+const { confirmDanger } = useConfirmDanger()
 
 const versions = ref<FileVersion[]>([])
 const loading = ref(false)
 const error = ref(false)
+// The id the list was last read through. It starts as `fileId` but moves to a surviving
+// version once the dialog's own version is deleted: the deleted id would 404 on every
+// later reload (retry, upload-new-version), while any live version reads the same chain.
+const chainId = ref<string | null>(null)
 
 // Generation guard against out-of-order async completion. The caller
 // (DocumentViewContent) reuses ONE dialog instance, so opening file A then quickly
@@ -39,6 +53,7 @@ const gen = createGeneration()
 
 async function load(id: string) {
   const myGen = gen.next()
+  chainId.value = id
   loading.value = true
   error.value = false
   try {
@@ -76,12 +91,63 @@ function versionUrl(version: FileVersion) {
 // after the list refreshes. On success the version list reloads to show v(n+1).
 const { input: versionInput, uploading: uploadingVersion, pick: pickNewVersion, onPicked } =
   useVersionUpload(() => {
-    if (props.fileId) load(props.fileId)
+    if (chainId.value) load(chainId.value)
   })
 
 function onVersionPicked(event: Event) {
   const base = versions.value[0]?.id
   if (base) return onPicked(event, base)
+}
+
+// #344 — a writer may delete one version. With a single version left, deleting it is the
+// ordinary file delete (file list action), which also handles the document's cover, so
+// the per-row control is offered only while at least one other version would remain.
+const canDeleteVersions = computed(() => !!props.writable && versions.value.length > 1)
+const deletingId = ref<string | null>(null)
+
+function confirmDeleteVersion(version: FileVersion) {
+  confirmDanger({
+    header: t('ui.versions.delete_confirm_title'),
+    message: t('ui.versions.delete_confirm', {
+      version: t('ui.versions.version_number', { n: version.version + 1 }),
+    }),
+    accept: () => deleteVersion(version),
+  })
+}
+
+async function deleteVersion(version: FileVersion) {
+  // Newest-first order makes the first survivor the version the server promotes to latest
+  // when the deleted one was the latest, so the reload reads the chain the user now has.
+  const survivor = versions.value.find((v) => v.id !== version.id)
+  // The one dialog instance is reused across files, so by the time the DELETE answers the
+  // user may have closed it or opened another file's history; captured up front so the
+  // completion still refreshes the document it came from but never reloads a chain the
+  // dialog no longer shows. Chain identity is the SET of its version ids: a reopen of the
+  // same file can arrive through any of them (the file list names the chain by its head).
+  const originIds = new Set(versions.value.map((v) => v.id))
+  const originDocId = doc.value?.id
+  deletingId.value = version.id
+  try {
+    await deleteFile(version.id)
+    if (originDocId) {
+      // The document's file list may now serve a different version id, and the list row's
+      // thumbnail follows the served version (#343).
+      void queryClient.invalidateQueries({ queryKey: queryKeys.document(originDocId) })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.documents() })
+    }
+    toast.add({ severity: 'success', summary: t('ui.versions.deleted'), life: 2000 })
+    const sameChain = chainId.value !== null && originIds.has(chainId.value)
+    if (survivor && visible.value && sameChain) await load(survivor.id)
+  } catch (e) {
+    toast.add({
+      severity: 'error',
+      summary: t('ui.versions.delete_failed'),
+      detail: apiErrorMessage(e),
+      life: 4000,
+    })
+  } finally {
+    deletingId.value = null
+  }
 }
 </script>
 
@@ -97,7 +163,7 @@ function onVersionPicked(event: Event) {
       <Skeleton v-for="n in 3" :key="n" height="2.25rem" class="version-row-skeleton" />
     </div>
 
-    <ErrorState v-else-if="error" :message="t('ui.versions.load_failed')" @retry="fileId && load(fileId)" />
+    <ErrorState v-else-if="error" :message="t('ui.versions.load_failed')" @retry="chainId && load(chainId)" />
 
     <EmptyState
       v-else-if="!versions.length"
@@ -106,7 +172,7 @@ function onVersionPicked(event: Event) {
     />
 
     <template v-else>
-      <p class="versions-hint">{{ t('ui.versions.read_only_hint') }}</p>
+      <p class="versions-hint">{{ writable ? t('ui.versions.writable_hint') : t('ui.versions.read_only_hint') }}</p>
       <DataTable :value="versions" dataKey="id" size="small" class="versions-table">
         <Column :header="t('ui.versions.version')" style="width: 6rem">
           <template #body="{ data }">
@@ -121,19 +187,34 @@ function onVersionPicked(event: Event) {
             <span class="version-mime">{{ data.mimetype }}</span>
           </template>
         </Column>
-        <Column header="" style="width: 5rem">
+        <Column header="" :style="{ width: canDeleteVersions ? '7rem' : '5rem' }">
           <template #body="{ data }">
-            <a :href="versionUrl(data)" target="_blank" rel="noopener">
+            <div class="version-actions">
+              <a :href="versionUrl(data)" target="_blank" rel="noopener">
+                <Button
+                  icon="pi pi-download"
+                  text
+                  rounded
+                  size="small"
+                  severity="secondary"
+                  v-tooltip="t('ui.versions.view')"
+                  :aria-label="t('ui.versions.view')"
+                />
+              </a>
               <Button
-                icon="pi pi-download"
+                v-if="canDeleteVersions"
+                icon="pi pi-trash"
                 text
                 rounded
                 size="small"
-                severity="secondary"
-                v-tooltip="t('ui.versions.view')"
-                :aria-label="t('ui.versions.view')"
+                severity="danger"
+                :loading="deletingId === data.id"
+                :disabled="deletingId !== null || uploadingVersion"
+                v-tooltip="t('ui.versions.delete')"
+                :aria-label="t('ui.versions.delete')"
+                @click="confirmDeleteVersion(data)"
               />
-            </a>
+            </div>
           </template>
         </Column>
       </DataTable>
@@ -147,6 +228,7 @@ function onVersionPicked(event: Event) {
             icon="pi pi-upload"
             text
             :loading="uploadingVersion"
+            :disabled="deletingId !== null"
             @click="pickNewVersion"
           />
           <input
@@ -185,6 +267,11 @@ function onVersionPicked(event: Event) {
 .version-mime {
   font-size: 0.8125rem;
   color: var(--p-text-muted-color);
+}
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 .versions-footer {
   display: flex;
