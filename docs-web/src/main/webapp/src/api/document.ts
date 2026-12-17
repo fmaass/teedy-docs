@@ -93,6 +93,8 @@ export interface DocumentDetail extends DocumentListItem {
     version: number
     create_date: number
     creator: string | null
+    // Live: true while the file's text and rasters are still being generated.
+    processing?: boolean
   }>
   acls?: Acl[]
   inherited_acls?: InheritedAcl[]

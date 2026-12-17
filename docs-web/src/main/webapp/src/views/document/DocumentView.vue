@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { getDocument, deleteDocument, duplicateDocument, type DocumentDetail } from '../../api/document'
 import { tagCountKeys } from '../../api/queryKeys'
 import { getFileUrl, getDocumentZipUrl } from '../../api/file'
+import { fetchWatchingThumbnails } from '../../api/thumbnailReadiness'
 import { languageLabel } from '../../constants/languages'
 import Button from 'primevue/button'
 import Tabs from 'primevue/tabs'
@@ -48,7 +49,10 @@ const { data: doc, isLoading: loading, error } = useQuery({
   // relation link moves it to another document, and a later refetch of the previous document's
   // query (the post-upload settle runs one after the view has moved on) would otherwise fetch the
   // NEW document and cache it under the old key.
-  queryFn: ({ queryKey }) => getDocument(queryKey[1] as string).then((r) => r.data),
+  // Every detail fetch feeds the thumbnail watch, including the post-upload ones that run after
+  // this view is gone.
+  queryFn: ({ queryKey }) =>
+    fetchWatchingThumbnails(() => getDocument(queryKey[1] as string).then((r) => r.data)),
 })
 
 provide(DocumentKey, doc)

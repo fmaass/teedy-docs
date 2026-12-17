@@ -36,6 +36,7 @@ import TagReductionDialog from '../../components/TagReductionDialog.vue'
 import type { TagReductionReport } from '../../api/tag'
 import { updateDocument, deleteDocument, duplicateDocument } from '../../api/document'
 import { getFileList, zipFilesBlob } from '../../api/file'
+import { fetchWatchingThumbnails } from '../../api/thumbnailReadiness'
 import { triggerBlobDownload } from '../../utils/download'
 import { formatBytes } from '../../utils/formatters'
 import { useAuthStore } from '../../stores/auth'
@@ -329,7 +330,9 @@ const { data: slideOverDoc, isLoading: slideOverLoading, error: slideOverError }
   // The id comes from the query's own key, not the live ref: this ['document', id] query is shared
   // with the document view, and a refetch of a document the panel has since moved away from must
   // still fetch THAT document, never the one the panel shows now.
-  queryFn: ({ queryKey }) => getDocument(queryKey[1]).then((r) => r.data),
+  // Same thumbnail watch as the document view's queryFn: whichever observer mounted last owns the
+  // shared query's function, so both must feed it.
+  queryFn: ({ queryKey }) => fetchWatchingThumbnails(() => getDocument(queryKey[1]).then((r) => r.data)),
   enabled: computed(() => !!slideOverDocId.value && slideOverOpen.value),
 })
 

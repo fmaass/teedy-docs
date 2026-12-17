@@ -1,3 +1,4 @@
+import { reactive } from 'vue'
 import api from './client'
 
 /**
@@ -78,12 +79,30 @@ export function uploadFile(
   })
 }
 
+// fileId → how many times its thumbnail was seen to finish generating in this page's lifetime.
+// Reactive so every rendered thumbnail URL re-evaluates when it changes (see thumbnailReadiness).
+const thumbnailGenerations = reactive(new Map<string, number>())
+
+/** Record that a file's thumbnail now exists, so its thumbnail URL changes and is asked again. */
+export function markThumbnailGenerated(fileId: string): void {
+  thumbnailGenerations.set(fileId, (thumbnailGenerations.get(fileId) ?? 0) + 1)
+}
+
+/** Test seam: forget every recorded generation. */
+export function resetThumbnailGenerations(): void {
+  thumbnailGenerations.clear()
+}
+
 /**
  * Build the URL for a file's data. For the derived `web`/`thumb` rasters a `rotation` bakes into
  * the served bytes, so a `?v=<rotation>` cache-bust key is appended when a rotation is supplied —
  * the raster is cached long-lived (private, ~1yr), so every consumer must vary the URL by rotation
  * to pick up the freshly-oriented image after a rotate. The key is omitted for the original file
  * (`content`/no size — never rotated) and when rotation is 0/absent (keeps existing URLs stable).
+ *
+ * A `thumb` URL also carries `g=<n>` once this page has seen the file's thumbnail finish
+ * generating: before that the same URL answered with the stand-in, which the browser would keep
+ * re-using (#343). Files never seen processing keep their URL unchanged.
  */
 export function getFileUrl(
   fileId: string,
@@ -95,6 +114,8 @@ export function getFileUrl(
   if (size) query.set('size', size)
   if (shareId) query.set('share', shareId)
   if ((size === 'web' || size === 'thumb') && rotation) query.set('v', String(rotation))
+  const generation = size === 'thumb' ? thumbnailGenerations.get(fileId) : undefined
+  if (generation) query.set('g', String(generation))
   const suffix = query.toString()
   return `api/file/${fileId}/data${suffix ? `?${suffix}` : ''}`
 }

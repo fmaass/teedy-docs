@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { getCurrentUser, login as apiLogin, logout as apiLogout, type UserInfo } from '../api/user'
 import { setLocale } from '../i18n'
+import { resetThumbnailSession } from '../api/thumbnailReadiness'
 
 // #245: how long to wait before the single retry of a failed /api/user. Long enough to clear a
 // server that is still finishing its boot (the observed trigger — a request that arrives while the
@@ -70,6 +71,15 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  // Who the session belongs to; anonymous and no user at all are the same nobody.
+  function accountOf(u: UserInfo | null): string | null {
+    return u && !u.anonymous ? u.username : null
+  }
+
+  // The account the server last CONFIRMED. Kept apart from `user`, which an outage clears: an
+  // outage says nothing about who is signed in, so it must not become the baseline.
+  let lastConfirmedAccount: string | null = null
+
   async function fetchCurrentUser() {
     let fetched: UserInfo | null = null
     serverUnavailable.value = false
@@ -82,6 +92,13 @@ export const useAuthStore = defineStore('auth', () => {
       // keeps isAnonymous false, so nothing downstream renders "you are logged out".
       user.value = null
       serverUnavailable.value = isAvailabilityFailure(error)
+    }
+    // A different account (or none) now holds the browser: per-session client state must not carry
+    // over. An outage says nothing about the account, so it ends nothing.
+    if (!serverUnavailable.value) {
+      const account = accountOf(user.value)
+      if (account !== lastConfirmedAccount) resetThumbnailSession()
+      lastConfirmedAccount = account
     }
     initialized.value = true
 
@@ -119,6 +136,9 @@ export const useAuthStore = defineStore('auth', () => {
   // propagates to the caller so the login view can reveal the code field / show a
   // wrong-code error.
   async function login(username: string, password: string, remember: boolean, code?: string) {
+    // Before the credential changes: the login response installs the new cookie before /user says
+    // whose it is, and a poll in between would ask about the previous account's documents with it.
+    resetThumbnailSession()
     await apiLogin(username, password, remember, code)
     await fetchCurrentUser()
   }
@@ -134,6 +154,8 @@ export const useAuthStore = defineStore('auth', () => {
     } finally {
       user.value = null
       initialized.value = false
+      lastConfirmedAccount = null
+      resetThumbnailSession()
       // A deliberate sign-out clears the outage state too: the next fetch decides afresh, and an
       // outage flag surviving into a logged-out app would show the error surface instead of the form.
       serverUnavailable.value = false
