@@ -14,6 +14,9 @@ const qs = require('querystring');
 // (e.g. the auth_token session cookie and the csrf_token cookie returned by /api/user/login) and
 // replays them on later requests, replacing the previous behaviour of request.defaults({ jar: true }).
 const { createCookieJar } = require('./cookies');
+const { buildDocumentData, toBoolean } = require('./document-data');
+// Every ora spinner uses this name, because ora throws on a name the installed cli-spinners lacks.
+const SPINNER = 'flip';
 const jar = createCookieJar();
 const cookies = jar.cookies;
 const storeCookies = jar.storeCookies;
@@ -104,7 +107,7 @@ const askBaseUrl = () => {
     // Test base URL
     const spinner = ora({
       text: 'Checking connection to Teedy',
-      spinner: 'flips'
+      spinner: SPINNER
     }).start();
     request(answers.baseUrl + '/api/app', function (error, response) {
       if (!response || response.statusCode !== 200) {
@@ -144,7 +147,7 @@ const askCredentials = () => {
     // Test credentials
     const spinner = ora({
       text: 'Checking connection to Teedy',
-      spinner: 'flips'
+      spinner: SPINNER
     }).start();
     request.post({
       url: prefs.importer.baseUrl + '/api/user/login',
@@ -184,7 +187,7 @@ const askPath = () => {
     // Test path
     const spinner = ora({
       text: 'Checking import path',
-      spinner: 'flips'
+      spinner: SPINNER
     }).start();
     fs.lstat(answers.path, (error, stats) => {
       if (error || !stats.isDirectory()) {
@@ -235,7 +238,7 @@ const askTag = () => {
   // Load tags
   const spinner = ora({
     text: 'Loading tags',
-    spinner: 'flips'
+    spinner: SPINNER
   }).start();
 
   request.get({
@@ -278,7 +281,7 @@ const askAddTag = () => {
       type: 'confirm',
       name: 'addtags',
       message: 'Do you want to add tags from the filename given with # ?',
-      default: prefs.importer.addtags === true
+      default: toBoolean(prefs.importer.addtags)
     }
   ]).then(answers => {
     // Save daemon
@@ -296,7 +299,7 @@ const askLang = () => {
   // Load tags
   const spinner = ora({
     text: 'Loading default language',
-    spinner: 'flips'
+    spinner: SPINNER
   }).start();
 
   request.get({
@@ -343,7 +346,7 @@ const askCopyFolder = () => {
     // Test path
     const spinner = ora({
       text: 'Checking copy folder path',
-      spinner: 'flips'
+      spinner: SPINNER
     }).start();
     fs.lstat(answers.copyFolder, (error, stats) => {
       if (error || !stats.isDirectory()) {
@@ -447,7 +450,7 @@ const importFiles = (remove, filesImported) => {
 const importFile = (file, remove, resolve) => {
   const spinner = ora({
     text: 'Importing: ' + file,
-    spinner: 'flips'
+    spinner: SPINNER
   }).start();
 
   // Remove path of file
@@ -489,21 +492,14 @@ const importFile = (file, remove, resolve) => {
       foundtags.push(prefs.importer.tag);
     }
     
-    let data = {}
-    if (prefs.importer.addtags) {
-      data = {
-        title: prefs.importer.addtags ? filename : file.replace(/^.*[\\\/]/, '').substring(0, 100),
-        language: prefs.importer.lang || 'eng',
-        tags: foundtags 
-      }
-    }
-    else {
-      data = {
-        title: prefs.importer.addtags ? filename : file.replace(/^.*[\\\/]/, '').substring(0, 100),
-        language: prefs.importer.lang || 'eng',
-        tags: prefs.importer.tag === '' ? undefined : prefs.importer.tag
-      }
-    }
+    const data = buildDocumentData({
+      addtags: prefs.importer.addtags,
+      file,
+      filename,
+      lang: prefs.importer.lang,
+      tag: prefs.importer.tag,
+      foundtags
+    });
     // Create document
     request.put({
       url: prefs.importer.baseUrl + '/api/document',
@@ -557,7 +553,7 @@ if (argv.hasOwnProperty('d')) {
     'Username: ' + prefs.importer.username + '\n' +
     'Password: ***********\n' +
     'Tag: ' + prefs.importer.tag + '\n' +
-    'Add tags given #: ' + prefs.importer.addtags + '\n' +
+    'Add tags given #: ' + toBoolean(prefs.importer.addtags) + '\n' +
     'Language: ' + prefs.importer.lang + '\n' +
     'Daemon mode: ' + prefs.importer.daemon + '\n' +
     'Copy folder: ' + prefs.importer.copyFolder + '\n' +
