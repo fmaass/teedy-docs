@@ -1,6 +1,8 @@
 package com.sismics.docs.rest.util;
 
 import com.sismics.docs.core.constant.ConfigType;
+import com.sismics.docs.core.dao.TagDao;
+import com.sismics.docs.core.dao.criteria.TagCriteria;
 import com.sismics.docs.core.dao.dto.TagDto;
 import com.sismics.docs.core.util.ConfigUtil;
 
@@ -88,6 +90,41 @@ public class TagUtil {
             }
         }
         return result;
+    }
+
+    /**
+     * {@link #subtreeDocumentCounts} over every document the caller can read. Lives here, not in
+     * the resource, because resources may not gain new DAO calls (DocumentSliceArchitectureTest
+     * rule 7).
+     *
+     * @param targetIdList The caller's ACL target IDs
+     * @return Tag ID to distinct subtree document count
+     */
+    public static Map<String, Long> subtreeStats(List<String> targetIdList) {
+        TagDao tagDao = new TagDao();
+        return subtreeDocumentCounts(
+                tagDao.findByCriteria(new TagCriteria().setTargetIdList(targetIdList), null),
+                tagDao.getTagDocumentIds(targetIdList, null));
+    }
+
+    /**
+     * {@link #subtreeDocumentCounts} over the documents matching the selected tags (all of them, or
+     * any of them in OR mode), without the excluded tags' documents.
+     *
+     * @param selectedTagIds Selected tag IDs
+     * @param targetIdList The caller's ACL target IDs
+     * @param excludeTagIds Excluded tag IDs
+     * @param orMode True to match documents carrying any selected tag
+     * @return Tag ID to distinct subtree document count, selected tags included
+     */
+    public static Map<String, Long> subtreeFacets(List<String> selectedTagIds, List<String> targetIdList,
+                                                  List<String> excludeTagIds, boolean orMode) {
+        TagDao tagDao = new TagDao();
+        return subtreeDocumentCounts(
+                tagDao.findByCriteria(new TagCriteria().setTargetIdList(targetIdList), null),
+                orMode
+                        ? tagDao.getCoOccurringTagDocumentIdsOr(selectedTagIds, targetIdList, excludeTagIds)
+                        : tagDao.getCoOccurringTagDocumentIds(selectedTagIds, targetIdList, excludeTagIds));
     }
 
     /**

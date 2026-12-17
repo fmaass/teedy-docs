@@ -914,9 +914,7 @@ public class TagResource extends BaseResource {
         TagDao tagDao = new TagDao();
         List<String> targetIdList = getTargetIdList(null);
         java.util.Map<String, Long> counts = tagDao.getTagDocumentCounts(targetIdList);
-        java.util.Map<String, Long> subtreeCounts = TagUtil.subtreeDocumentCounts(
-                tagDao.findByCriteria(new TagCriteria().setTargetIdList(targetIdList), null),
-                tagDao.getTagDocumentIds(targetIdList, null));
+        java.util.Map<String, Long> subtreeCounts = TagUtil.subtreeStats(targetIdList);
 
         return Response.ok().entity(Json.createObjectBuilder()
                 .add("stats", countObject(counts))
@@ -1006,11 +1004,8 @@ public class TagResource extends BaseResource {
                 : orMode ? tagDao.countDocumentsWithAnyTag(selectedTagIds, targetIdList, excludeTagIds)
                          : tagDao.countDocumentsWithAllTags(selectedTagIds, targetIdList, excludeTagIds);
 
-        java.util.Map<String, Long> subtreeCounts = TagUtil.subtreeDocumentCounts(
-                tagDao.findByCriteria(new TagCriteria().setTargetIdList(targetIdList), null),
-                orMode
-                        ? tagDao.getCoOccurringTagDocumentIdsOr(selectedTagIds, targetIdList, excludeTagIds)
-                        : tagDao.getCoOccurringTagDocumentIds(selectedTagIds, targetIdList, excludeTagIds));
+        java.util.Map<String, Long> subtreeCounts =
+                TagUtil.subtreeFacets(selectedTagIds, targetIdList, excludeTagIds, orMode);
         // The selected tags' own documents took part in the union above (a selected child still
         // fills its parent's subtree); like `facets`, the answer names no selected tag itself.
         for (String selectedTagId : selectedTagIds) {
