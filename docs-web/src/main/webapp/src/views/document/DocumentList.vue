@@ -326,7 +326,10 @@ const slideOverDocId = ref<string | null>(null)
 
 const { data: slideOverDoc, isLoading: slideOverLoading, error: slideOverError } = useQuery({
   queryKey: computed(() => queryKeys.document(slideOverDocId.value!)),
-  queryFn: () => getDocument(slideOverDocId.value!).then((r) => r.data),
+  // The id comes from the query's own key, not the live ref: this ['document', id] query is shared
+  // with the document view, and a refetch of a document the panel has since moved away from must
+  // still fetch THAT document, never the one the panel shows now.
+  queryFn: ({ queryKey }) => getDocument(queryKey[1]).then((r) => r.data),
   enabled: computed(() => !!slideOverDocId.value && slideOverOpen.value),
 })
 

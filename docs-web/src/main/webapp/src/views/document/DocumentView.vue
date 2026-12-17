@@ -43,7 +43,11 @@ function goBack() {
 
 const { data: doc, isLoading: loading, error } = useQuery({
   queryKey: computed(() => ['document', props.id]),
-  queryFn: () => getDocument(props.id).then((r) => r.data),
+  // The id comes from the query's OWN key, never the live prop: this view is reused when a
+  // relation link moves it to another document, and a later refetch of the previous document's
+  // query (the post-upload settle runs one after the view has moved on) would otherwise fetch the
+  // NEW document and cache it under the old key.
+  queryFn: ({ queryKey }) => getDocument(queryKey[1] as string).then((r) => r.data),
 })
 
 provide(DocumentKey, doc)

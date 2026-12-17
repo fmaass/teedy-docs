@@ -43,7 +43,7 @@ vi.mock('@tanstack/vue-query', () => ({
   // getQueryData is part of the client surface the view uses: after an upload it reads the
   // refetched document back to decide whether the served-file pointer still needs settling
   // (#199). A mock without it rejects out of a detached promise instead of failing a test.
-  useQueryClient: () => ({ invalidateQueries: invalidateMock, getQueryData: () => undefined }),
+  useQueryClient: () => ({ invalidateQueries: invalidateMock, getQueryData: () => undefined, cancelQueries: () => Promise.resolve() }),
 }))
 vi.mock('../../composables/useConfirmDanger', () => ({
   useConfirmDanger: () => ({ confirmDanger: vi.fn() }),

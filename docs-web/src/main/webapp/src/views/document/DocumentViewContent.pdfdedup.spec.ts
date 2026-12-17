@@ -82,7 +82,7 @@ vi.mock('pdfjs-dist', () => ({
 }))
 
 vi.mock('@tanstack/vue-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: vi.fn(), getQueryData: () => undefined }),
+  useQueryClient: () => ({ invalidateQueries: vi.fn(), getQueryData: () => undefined, cancelQueries: () => Promise.resolve() }),
 }))
 vi.mock('../../composables/useConfirmDanger', () => ({
   useConfirmDanger: () => ({ confirmDanger: vi.fn() }),

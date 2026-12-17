@@ -1,3 +1,103 @@
+<script lang="ts">
+// Module scope, not component scope: the post-upload pointer reconciliation must outlive the
+// document view. A user who goes back to the list right after the upload unmounts this view
+// while the server has not yet recorded the served file, and the list it lands on then caches
+// the row without its thumbnail (#343). The reconciliation is what refreshes that list, so it
+// cannot die with the component — it is bounded by its own attempt count instead.
+import type { QueryClient } from '@tanstack/vue-query'
+import type { DocumentDetail } from '../../api/document'
+import { queryKeys } from '../../api/queryKeys'
+
+// How many times an upload-complete invalidation is repeated while the document still
+// reports files but no served-file pointer, and how long to wait between attempts.
+const POINTER_SETTLE_ATTEMPTS = 3
+const POINTER_SETTLE_DELAY_MS = 500
+
+// The live settle per document id. Tokens come from one monotonic counter, never reused, so a
+// settle that was superseded and is still parked in an await can never mistake a later settle's
+// token for its own. A finished settle removes its entry, so the map only holds in-flight ones.
+let pointerSettleCounter = 0
+const pointerSettleTokens = new Map<string, number>()
+
+/**
+ * Start a pointer reconciliation for one document, superseding any settle still in flight
+ * for that same document.
+ *
+ * SINGLE-FLIGHT WITH RESTART, not coalesce: `runUploads` fires once per batch (the
+ * conflict path runs a second batch after the fresh one) and a new drop can start once
+ * `busy` clears, so overlapping settles are reachable. Two live settlers would invalidate
+ * the same exact key concurrently and cancel each other's refetch (vue-query's default
+ * `cancelRefetch: true`), so at most one may run. Restart rather than coalesce because the
+ * later wave is the one whose files still need a pointer: a settle already running for an
+ * earlier batch can exit on ITS observation (e.g. the fresh batch's pointer landed) and
+ * would leave a later batch — the one that actually added the first file — unreconciled.
+ */
+function schedulePointerSettle(queryClient: QueryClient, documentId: string) {
+  const token = ++pointerSettleCounter
+  pointerSettleTokens.set(documentId, token)
+  void settleServingPointer(queryClient, documentId, token)
+}
+
+/**
+ * Refetch the document until its served-file pointer catches up with the upload (#199),
+ * then refresh the document list once (#343).
+ *
+ * `file_id` is NOT written by PUT /file: DocumentUpdatedAsyncEvent →
+ * DocumentUpdatedAsyncListener fills DOC_IDFILE_C after the request returns, so a single
+ * invalidation has no happens-after relation to that write. Losing that race caches a
+ * null pointer as fresh for the query's staleTime, and every consumer of the pointer (the
+ * header Download link, list/gallery thumbnails) stays empty until something else
+ * refetches. Re-invalidate a bounded number of times while the refetched document says it
+ * HAS files but still carries no pointer.
+ *
+ * `refetchType: 'all'`: once the view is gone nothing observes the document query, and the
+ * default (active only) would turn every further attempt into a no-op that can never see the
+ * pointer land. The query stays cached well past the last attempt (gcTime), so its stored
+ * query function is still there to call.
+ *
+ * Gated on `file_count > 0`: after a total upload failure a null pointer is the truth, and
+ * looping on it would refetch three times for nothing. Scope is the first-file /
+ * null-pointer case only — a version replace (non-null → non-null pointer) is not covered
+ * here and is tracked separately (see useVersionUpload).
+ *
+ * The list refresh comes once the loop ends — pointer seen, nothing left to wait for, or
+ * attempts exhausted — because a list loaded while the pointer was still unset holds that
+ * row fresh for its staleTime. A superseded settle returns at its next checkpoint without
+ * touching anything: the settle that replaced it owns the final refresh.
+ */
+async function settleServingPointer(queryClient: QueryClient, documentId: string, token: number) {
+  // exact: ['document', id] is a leaf key; a prefix match would also invalidate unrelated
+  // ['document', id, …] queries a future feature may add.
+  const key = queryKeys.document(documentId)
+  const isCurrent = () => pointerSettleTokens.get(documentId) === token
+  try {
+    for (let attempt = 0; attempt < POINTER_SETTLE_ATTEMPTS; attempt++) {
+      if (attempt > 0) {
+        await new Promise((resolve) => setTimeout(resolve, POINTER_SETTLE_DELAY_MS))
+      }
+      if (!isCurrent()) return
+      // Awaited: invalidateQueries resolves once the refetch has settled, so the cache read
+      // below sees the response this attempt asked for, not the previous one.
+      await queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: 'all' })
+      // The await above can span a newer batch; re-check before deciding whether another
+      // round is warranted off data that is no longer this loop's concern.
+      if (!isCurrent()) return
+      const fresh = queryClient.getQueryData<DocumentDetail>(key)
+      // No cached document (evicted), or the pointer is settled — nothing left to wait for.
+      if (!fresh || !(fresh.file_count > 0 && !fresh.file_id)) break
+    }
+    // Cancel first: a list request already in flight may have read the row before the file was
+    // recorded, and when that list has no data yet TanStack folds a plain invalidation into the
+    // pending request instead of starting a new one — its file-less answer would then be fresh
+    // for the staleTime. Cancelling guarantees the refresh is a request issued from here on.
+    await queryClient.cancelQueries({ queryKey: queryKeys.documents() })
+    void queryClient.invalidateQueries({ queryKey: queryKeys.documents() })
+  } finally {
+    if (isCurrent()) pointerSettleTokens.delete(documentId)
+  }
+}
+</script>
+
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -16,12 +116,7 @@ import {
   buildRelationsParams,
   swapRelation,
   type DocumentListItem,
-  type DocumentDetail,
 } from '../../api/document'
-import { queryKeys } from '../../api/queryKeys'
-// pdf.js (~pulled in by PdfViewer) is heavy and only needed when a PDF file is
-// actually displayed, so the viewer is loaded on demand into its own chunk.
-const PdfViewer = defineAsyncComponent(() => import('../../components/PdfViewer.vue'))
 import EmptyState from '../../components/EmptyState.vue'
 import FileVersionsDialog from '../../components/FileVersionsDialog.vue'
 import Button from 'primevue/button'
@@ -56,6 +151,9 @@ import {
 import { injectDocument } from './documentKey'
 import { injectAccessCounts } from './accessCountsKey'
 import { fileAccessCountMap } from '../../composables/useAccessCounts'
+// pdf.js (~pulled in by PdfViewer) is heavy and only needed when a PDF file is
+// actually displayed, so the viewer is loaded on demand into its own chunk.
+const PdfViewer = defineAsyncComponent(() => import('../../components/PdfViewer.vue'))
 
 const doc = injectDocument()
 
@@ -418,79 +516,12 @@ async function runUploads(documentId: string, jobs: UploadJob[]) {
     // and skipping the refetch would leave them invisible (users re-upload dupes).
     // Detached (not awaited) so the reconciliation never holds `busy` — the add-file
     // affordances and the conflict prompt must not wait on a background pointer write.
-    schedulePointerSettle(documentId)
-  }
-}
-
-// How many times an upload-complete invalidation is repeated while the document still
-// reports files but no served-file pointer, and how long to wait between attempts.
-const POINTER_SETTLE_ATTEMPTS = 3
-const POINTER_SETTLE_DELAY_MS = 500
-
-// Lifecycle token for the pointer reconciliation, owned by this component instance.
-// Every scheduled settle captures the generation it was started with and abandons itself
-// as soon as the live value moves on, which makes the loop both SINGLE-FLIGHT and
-// cancellable with one primitive.
-let pointerSettleGeneration = 0
-
-/**
- * Start a pointer reconciliation, superseding any settle still in flight.
- *
- * SINGLE-FLIGHT WITH RESTART, not coalesce: `runUploads` fires once per batch (the
- * conflict path runs a second batch after the fresh one) and a new drop can start once
- * `busy` clears, so overlapping settles are reachable. Two live settlers would invalidate
- * the same exact key concurrently and cancel each other's refetch (vue-query's default
- * `cancelRefetch: true`), so at most one may run. Restart rather than coalesce because the
- * later wave is the one whose files still need a pointer: a settle already running for an
- * earlier batch can exit on ITS observation (e.g. the fresh batch's pointer landed) and
- * would leave a later batch — the one that actually added the first file — unreconciled.
- */
-function schedulePointerSettle(documentId: string) {
-  pointerSettleGeneration += 1
-  void settleServingPointer(documentId, pointerSettleGeneration)
-}
-
-/**
- * Refetch the document until its served-file pointer catches up with the upload (#199).
- *
- * `file_id` is NOT written by PUT /file: DocumentUpdatedAsyncEvent →
- * DocumentUpdatedAsyncListener fills DOC_IDFILE_C after the request returns, so a single
- * invalidation has no happens-after relation to that write. Losing that race caches a
- * null pointer as fresh for the query's staleTime, and every consumer of the pointer (the
- * header Download link, list/gallery thumbnails) stays empty until something else
- * refetches. Re-invalidate a bounded number of times while the refetched document says it
- * HAS files but still carries no pointer.
- *
- * Gated on `file_count > 0`: after a total upload failure a null pointer is the truth, and
- * looping on it would refetch three times for nothing. Scope is the first-file /
- * null-pointer case only — a version replace (non-null → non-null pointer) is not covered
- * here and is tracked separately (see useVersionUpload).
- *
- * Only ever entered through `schedulePointerSettle`, which owns the generation token. Each
- * step re-checks that token after every await, so a superseding schedule or an unmount
- * stops the loop at its next checkpoint: nothing is invalidated, and the last armed timer
- * fires into a stale generation and returns without touching anything.
- */
-async function settleServingPointer(documentId: string, generation: number) {
-  // exact: ['document', id] is a leaf key; a prefix match would also invalidate unrelated
-  // ['document', id, …] queries a future feature may add.
-  const key = ['document', documentId]
-  const isCurrent = () => generation === pointerSettleGeneration
-  for (let attempt = 0; attempt < POINTER_SETTLE_ATTEMPTS; attempt++) {
-    if (attempt > 0) {
-      await new Promise((resolve) => setTimeout(resolve, POINTER_SETTLE_DELAY_MS))
-    }
-    if (!isCurrent()) return
-    // Awaited: invalidateQueries resolves once the active refetch has settled, so the
-    // cache read below sees the response this attempt asked for, not the previous one.
-    await queryClient.invalidateQueries({ queryKey: key, exact: true })
-    // The await above can span an unmount or a newer batch; re-check before deciding
-    // whether another round is warranted off data that is no longer this loop's concern.
-    if (!isCurrent()) return
-    const fresh = queryClient.getQueryData<DocumentDetail>(key)
-    // No cached document (navigated away, or nothing observing it) — nothing to settle.
-    if (!fresh) return
-    if (!(fresh.file_count > 0 && !fresh.file_id)) return
+    schedulePointerSettle(queryClient, documentId)
+    // The document list caches each row's served file (its thumbnail) for the query staleTime.
+    // A list opened after the document was created but before this batch would otherwise come
+    // back showing the file-less row (#343). Once per batch, here rather than per file, so a
+    // multi-file drop marks the list stale once instead of refetching it after every file.
+    void queryClient.invalidateQueries({ queryKey: queryKeys.documents() })
   }
 }
 
@@ -1162,6 +1193,8 @@ function confirmDelete(file: { id: string; name: string | null }) {
       try {
         await deleteFile(file.id)
         queryClient.invalidateQueries({ queryKey: ['document', doc.value?.id] })
+        // Removing the served file changes (or clears) the list row's thumbnail too (#343).
+        queryClient.invalidateQueries({ queryKey: queryKeys.documents() })
         toast.add({ severity: 'success', summary: t('ui.file_removed'), life: 2000 })
       } catch {
         toast.add({ severity: 'error', summary: t('ui.failed_remove_file'), life: 3000 })
@@ -1431,10 +1464,9 @@ onUnmounted(() => {
   revokeAllObjectUrls()
   observer?.disconnect()
   observer = null
-  // Retire any in-flight pointer reconciliation: its remaining steps see a stale
-  // generation and return without invalidating (an upload started seconds before a
-  // navigation would otherwise keep refetching a document nobody is looking at).
-  pointerSettleGeneration += 1
+  // An in-flight pointer reconciliation is deliberately NOT retired here: it lives at module
+  // scope and is bounded on its own, because leaving the document is exactly when the list
+  // still needs its final refresh (#343).
 })
 
 </script>

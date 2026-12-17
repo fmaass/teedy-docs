@@ -72,7 +72,7 @@ vi.mock('../../components/PdfViewer.vue', () => ({
   default: { name: 'PdfViewer', render: () => null },
 }))
 vi.mock('@tanstack/vue-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: vi.fn(), getQueryData: () => undefined }),
+  useQueryClient: () => ({ invalidateQueries: vi.fn(), getQueryData: () => undefined, cancelQueries: () => Promise.resolve() }),
 }))
 vi.mock('../../composables/useConfirmDanger', () => ({
   useConfirmDanger: () => ({ confirmDanger: vi.fn() }),

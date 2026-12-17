@@ -8,7 +8,7 @@ import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
 import ConfirmationService from 'primevue/confirmationservice'
 import en from '../../locale/en.json'
-import { duplicateDocument } from '../../api/document'
+import { duplicateDocument, getDocument } from '../../api/document'
 import type { Tag } from '../../api/tag'
 import { useTagFilterStore } from '../../stores/tagFilter'
 
@@ -409,5 +409,33 @@ describe('DocumentView — duplicate action (#184)', () => {
     expect(vi.mocked(duplicateDocument)).toHaveBeenCalledWith('doc1')
     expect(router.currentRoute.value.name).toBe('document-view')
     expect(router.currentRoute.value.params.id).toBe('copy-1')
+  })
+})
+
+// #343 fold: the post-upload pointer settle refetches ['document', A] even once nothing observes
+// it. DocumentView is REUSED when a relation link moves it from A to B, so a query function that
+// read the live prop would fetch B and cache it under A's key — reopening A would show B.
+describe('DocumentView — a document query always fetches the id in its own key', () => {
+  it('refetching the inactive A query after the view moved to B still fetches A', async () => {
+    vi.mocked(getDocument).mockImplementation(
+      (id: string) => Promise.resolve({ data: { ...DOC, id, title: `Title ${id}` } }) as never,
+    )
+    try {
+      const wrapper = await mountView()
+      expect(queryClient.getQueryData<{ id: string }>(['document', 'doc1'])?.id).toBe('doc1')
+
+      await wrapper.setProps({ id: 'docB' })
+      await flushPromises()
+      expect(queryClient.getQueryData<{ id: string }>(['document', 'docB'])?.id).toBe('docB')
+
+      // Exactly what the settle does after the user has left document A.
+      await queryClient.invalidateQueries({ queryKey: ['document', 'doc1'], exact: true, refetchType: 'all' })
+      await flushPromises()
+
+      expect(vi.mocked(getDocument)).toHaveBeenLastCalledWith('doc1')
+      expect(queryClient.getQueryData<{ id: string }>(['document', 'doc1'])?.id, 'A is still cached as A').toBe('doc1')
+    } finally {
+      vi.mocked(getDocument).mockImplementation(() => Promise.resolve({ data: servedDoc }) as never)
+    }
   })
 })
