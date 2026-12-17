@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -350,6 +351,63 @@ public class TestLuceneSearchPasses extends BaseTransactionalTest {
                 "the search for a usable fragment stays bounded per page row: " + contentDeliveries.get());
     }
 
+    /**
+     * A number is an identifier, not a word: a year, an invoice or a policy number one digit away
+     * from the searched one is a DIFFERENT record, so edit-distance tolerance turned {@code 2024} into
+     * "almost every document that carries any year".
+     *
+     * <p>The year sits in a title for two of the documents and only in the OCR content for the
+     * others, so both kinds of field are held to it. The prefix arm stays: a trailing number still
+     * finds a longer token starting with it, which is how a dotted date is typed incrementally.
+     */
+    @Test
+    public void aNumericTermMatchesThatNumberAndNotItsNeighbours() throws Exception {
+        String title2021 = createDocument("Steuererklaerung 2021");
+        String title2024 = createDocument("Steuererklaerung 2024");
+        String content2023 = createDocument("Kontoauszug");
+        indexFile(content2023, "Abrechnungsjahr 2023 Saldo");
+        String content2024 = createDocument("Versicherungspolice");
+        indexFile(content2024, "Policenjahr 2024 Beitrag");
+        String datedPrefix = createDocument("Beleg");
+        indexFile(datedPrefix, "Datum 2024.03.15 bezahlt");
+        String content2025 = createDocument("Mahnung");
+        indexFile(content2025, "Faellig 2025 offen");
+        flush();
+
+        Assertions.assertEquals(Set.of(title2024, content2024, datedPrefix), resultIds(search("2024", 50)),
+                "2024 must find the documents carrying 2024 (exactly, or as the start of a longer number)"
+                        + " and none of 2021 " + title2021 + ", 2023 " + content2023 + " or 2025 " + content2025);
+        // A number that is NOT the last term gets no prefix arm either, so it is held to the whole token.
+        Assertions.assertEquals(Set.of(title2024), resultIds(search("2024 steuererklaerung", 50)),
+                "a leading number must match exactly too, not the 2021 return " + title2021);
+    }
+
+    /** The exactness is for numbers only: a misspelled word still finds its document. */
+    @Test
+    public void aMisspelledWordStillFindsItsDocument() throws Exception {
+        String insurance = createDocument("Versicherung Hausrat");
+        createDocument("Steuererklaerung 2024");
+        flush();
+
+        Assertions.assertEquals(Set.of(insurance), resultIds(search("Versicherunng", 50)),
+                "a word term keeps its typo tolerance");
+    }
+
+    /**
+     * An explicit {@code ~} is the user asking for edit distance, so it keeps the stock parser's
+     * fuzzy match even on a number.
+     */
+    @Test
+    public void anExplicitFuzzyNumberStillMatchesItsNeighbours() throws Exception {
+        String title2021 = createDocument("Steuererklaerung 2021");
+        String title2024 = createDocument("Steuererklaerung 2024");
+        String title1999 = createDocument("Steuererklaerung 1999");
+        flush();
+
+        Assertions.assertEquals(Set.of(title2021, title2024), resultIds(search("2024~", 50)),
+                "2024~ must still fuzzy-match 2021 and leave 1999 " + title1999 + " out");
+    }
+
     // --- Fixtures ---------------------------------------------------------------------------------------
 
     private String uniqueTerm(String prefix) {
@@ -428,6 +486,14 @@ public class TestLuceneSearchPasses extends BaseTransactionalTest {
         } finally {
             reader.decRef();
         }
+    }
+
+    private static Set<String> resultIds(PaginatedList<DocumentDto> paginatedList) {
+        Set<String> ids = new HashSet<>();
+        for (DocumentDto documentDto : paginatedList.getResultList()) {
+            ids.add(documentDto.getId());
+        }
+        return ids;
     }
 
     private void flush() {

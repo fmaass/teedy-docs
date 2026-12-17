@@ -38,6 +38,8 @@ import java.util.List;
  *
  * <p>The fuzzy edit budget is length-gated per term: 0 edits below 4 chars, 1 for 4-7, 2 for 8+, and
  * every fuzzy arm requires the first two characters to match exactly (see {@link #FUZZY_PREFIX_LENGTH}).
+ * A numeric term (see {@link #isNumericTerm}) gets no fuzzy arm at all; an explicit {@code ~} on the
+ * operator route still asks for one.
  * Only the LAST term gets a prefix clause (matches "search-as-you-type" on the trailing word while
  * keeping earlier terms strict).
  */
@@ -149,8 +151,8 @@ public final class LuceneSearchQueryBuilder {
     }
 
     /**
-     * exact^3 OR (last term only, >=2 chars) prefix^1 OR (length-gated) fuzzy^0.5 for a single
-     * analyzed term.
+     * exact^3 OR (last term only, >=2 chars) prefix^1 OR (length-gated, never for a number) fuzzy^0.5
+     * for a single analyzed term.
      *
      * <p>Tier ordering (exact &gt; prefix &gt; fuzzy) MUST be deterministic and independent of
      * term rarity. Boosts alone do not guarantee it: {@link PrefixQuery} rewrites to a
@@ -175,7 +177,9 @@ public final class LuceneSearchQueryBuilder {
             builder.add(new BoostQuery(new PrefixQuery(t), PREFIX_BOOST), BooleanClause.Occur.SHOULD);
         }
 
-        int maxEdits = fuzzyEdits(term.codePointCount(0, term.length()));
+        // A number one edit away from the searched one is a different year, invoice or amount,
+        // not a misspelling of it: edit distance made 2024 match nearly every dated document.
+        int maxEdits = isNumericTerm(term) ? 0 : fuzzyEdits(term.codePointCount(0, term.length()));
         if (maxEdits > 0) {
             // Constant-score the fuzzy arm so it contributes a FLAT FUZZY_BOOST regardless of the
             // matched term's IDF — this is what guarantees prefix (1.0) strictly > fuzzy (0.5).
@@ -184,6 +188,32 @@ public final class LuceneSearchQueryBuilder {
         }
 
         return builder.build();
+    }
+
+    /**
+     * True if the analyzed term is a number: decimal digits, optionally grouped by single
+     * {@code .} or {@code ,} separators between digits ({@code 2024}, {@code 12.50},
+     * {@code 1.234,56}) - the amount and number runs the standard tokenizer keeps as one token;
+     * a hyphen splits a token, so {@code 2024-01} and {@code INV-2024} arrive here as separate
+     * terms, while a token mixing letters and digits ({@code 2024a}) is not a number.
+     */
+    static boolean isNumericTerm(String term) {
+        if (term.isEmpty()) {
+            return false;
+        }
+        boolean previousWasDigit = false;
+        for (int i = 0; i < term.length(); ) {
+            int codePoint = term.codePointAt(i);
+            if (Character.isDigit(codePoint)) {
+                previousWasDigit = true;
+            } else if ((codePoint == '.' || codePoint == ',') && previousWasDigit) {
+                previousWasDigit = false;
+            } else {
+                return false;
+            }
+            i += Character.charCount(codePoint);
+        }
+        return previousWasDigit;
     }
 
     /**

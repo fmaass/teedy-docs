@@ -528,4 +528,97 @@ public class TestLuceneQueryBuilder {
         Assertions.assertEquals(1, hits(forgivingQuery("fscompoundbh-1712345678 -gamma")),
                 "the excluded document must be dropped");
     }
+
+    // ----------------------------------------------------------------------------------------
+    // NUMBERS — exact (plus the trailing-term prefix), never edit distance
+    // ----------------------------------------------------------------------------------------
+
+    @Test
+    public void aYearDoesNotMatchTheNeighbouringYear() throws Exception {
+        index("Steuererklaerung 2021", "");
+        index("Steuererklaerung 2024", "");
+        Assertions.assertEquals(1, hits(forgivingQuery("2024")), "2024 must not fuzzy-match 2021");
+    }
+
+    @Test
+    public void aDecimalAmountDoesNotMatchTheNeighbouringAmount() throws Exception {
+        // The standard tokenizer keeps a digit-separator-digit run as ONE token, so 12.50 is a
+        // single term, and so are the comma and the thousands-grouped forms.
+        index("Betrag 12.60", "");
+        index("Betrag 12,51", "");
+        index("Betrag 1.234,57", "");
+        index("Betrag 12.50 und 12,50 und 1.234,56", "");
+        Assertions.assertEquals(1, hits(forgivingQuery("12.50")), "12.50 must not fuzzy-match 12.60");
+        Assertions.assertEquals(1, hits(forgivingQuery("12,50")), "12,50 must not fuzzy-match 12,51");
+        Assertions.assertEquals(1, hits(forgivingQuery("1.234,56")), "1.234,56 must not fuzzy-match 1.234,57");
+    }
+
+    @Test
+    public void aHyphenatedYearMonthIsHeldToItsYear() throws Exception {
+        // 2024-01 is two tokens, 2024 and 01: the leading number used to fuzzy-match 2023.
+        index("Kontoauszug 2023-01", "");
+        index("Kontoauszug 2024-01", "");
+        Assertions.assertEquals(1, hits(forgivingQuery("2024-01")), "2024-01 must not match 2023-01");
+    }
+
+    @Test
+    public void aPrefixedInvoiceNumberIsHeldToItsNumber() throws Exception {
+        // INV-2024 is two tokens, inv and 2024: the number part used to fuzzy-match INV-2023.
+        index("Rechnung INV-2023", "");
+        index("Rechnung INV-2024", "");
+        Assertions.assertEquals(1, hits(forgivingQuery("INV-2024")), "INV-2024 must not match INV-2023");
+    }
+
+    @Test
+    public void aMixedAlphanumericTokenKeepsItsFuzzyArm() throws Exception {
+        // 2024a is one token that is not a number; it keeps exactly the tolerance it had.
+        index("Anlage 2024b", "");
+        Assertions.assertEquals(1, hits(forgivingQuery("2024a")),
+                "a mixed letter-digit token keeps its one-edit fuzzy match");
+    }
+
+    @Test
+    public void aSingleDigitMatchesOnlyThatDigit() throws Exception {
+        index("Seite 7", "");
+        index("Seite 8", "");
+        index("Seite 70", "");
+        Assertions.assertEquals(1, hits(forgivingQuery("7")),
+                "a single digit gets neither prefix nor fuzzy: only the 7 itself");
+    }
+
+    @Test
+    public void aTrailingNumberKeepsItsPrefixArm() throws Exception {
+        index("Beleg 2024.03.15", "");
+        index("Beleg 2023.03.15", "");
+        Assertions.assertEquals(1, hits(forgivingQuery("2024")),
+                "a trailing number still finds the longer number it starts, and only that one");
+    }
+
+    @Test
+    public void numericTermShapes() {
+        Assertions.assertTrue(LuceneSearchQueryBuilder.isNumericTerm("2024"));
+        Assertions.assertTrue(LuceneSearchQueryBuilder.isNumericTerm("7"));
+        Assertions.assertTrue(LuceneSearchQueryBuilder.isNumericTerm("12.50"));
+        Assertions.assertTrue(LuceneSearchQueryBuilder.isNumericTerm("12,50"));
+        Assertions.assertTrue(LuceneSearchQueryBuilder.isNumericTerm("1.234,56"));
+        Assertions.assertTrue(LuceneSearchQueryBuilder.isNumericTerm("\u0662\u0660\u0662\u0664"),
+                "a year in Arabic-Indic digits is a number too");
+        Assertions.assertFalse(LuceneSearchQueryBuilder.isNumericTerm(""));
+        Assertions.assertFalse(LuceneSearchQueryBuilder.isNumericTerm("2024a"));
+        Assertions.assertFalse(LuceneSearchQueryBuilder.isNumericTerm("a2024"));
+        Assertions.assertFalse(LuceneSearchQueryBuilder.isNumericTerm("inv"));
+        Assertions.assertFalse(LuceneSearchQueryBuilder.isNumericTerm("."));
+        Assertions.assertFalse(LuceneSearchQueryBuilder.isNumericTerm("12."));
+        Assertions.assertFalse(LuceneSearchQueryBuilder.isNumericTerm(".5"));
+        Assertions.assertFalse(LuceneSearchQueryBuilder.isNumericTerm("12..50"));
+    }
+
+    @Test
+    public void numericTermBuildsNoFuzzyArm() {
+        List<org.apache.lucene.search.FuzzyQuery> fuzzy = new java.util.ArrayList<>();
+        collectFuzzyClauses(LuceneSearchQueryBuilder.build(analyzer, "content", "12.50 2024"), fuzzy);
+        Assertions.assertTrue(fuzzy.isEmpty(), "no number may carry a fuzzy arm: " + fuzzy);
+        collectFuzzyClauses(LuceneSearchQueryBuilder.build(analyzer, "content", "2024 hello"), fuzzy);
+        Assertions.assertEquals(1, fuzzy.size(), "the word beside it keeps its own: " + fuzzy);
+    }
 }
