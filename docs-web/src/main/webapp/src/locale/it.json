@@ -436,6 +436,7 @@
       "cleanup_none": "Nessun tag inutilizzato — niente da pulire.",
       "cleanup_confirm": "Elimina ({count})",
       "cleanup_subtree_size": "Sotto-tag: {count}",
+      "direct_count": "Documenti con questo tag assegnato direttamente (esclusi i sotto-tag): {count}",
       "cleanup_result": "Tag eliminati: {count}",
       "blocked_other": "Questo tag non può essere eliminato",
       "blocked_trash": "Un documento nel cestino usa ancora questo tag",

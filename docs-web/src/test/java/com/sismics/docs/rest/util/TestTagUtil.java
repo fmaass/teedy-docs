@@ -426,4 +426,61 @@ public class TestTagUtil extends BaseTransactionalTest {
         );
         assertIds(TagUtil.findByName("Auto", tags), INSURANCE);
     }
+
+    private static TagDto child(String id, String parentId) {
+        return new TagDto().setId(id).setName(id).setParentId(parentId);
+    }
+
+    @Test
+    public void subtreeCountCountsADocumentOnAParentAndItsChildOnce() {
+        List<TagDto> tags = List.of(child("p", null), child("c", "p"), child("g", "c"), child("lonely", null));
+        java.util.Map<String, java.util.Set<String>> docs = java.util.Map.of(
+                "p", java.util.Set.of("d1"),
+                "c", java.util.Set.of("d1", "d2"),
+                "g", java.util.Set.of("d3"));
+
+        java.util.Map<String, Long> counts = TagUtil.subtreeDocumentCounts(tags, docs);
+
+        Assertions.assertEquals(3L, counts.get("p"));
+        Assertions.assertEquals(3L, counts.get("c"));
+        Assertions.assertEquals(1L, counts.get("g"));
+        Assertions.assertFalse(counts.containsKey("lonely"), "an unused subtree has no entry");
+        Assertions.assertEquals(3, counts.size());
+    }
+
+    @Test
+    public void subtreeCountIsEmptyWithoutTagsOrDocuments() {
+        Assertions.assertTrue(TagUtil.subtreeDocumentCounts(List.of(), java.util.Map.of()).isEmpty());
+        Assertions.assertTrue(TagUtil.subtreeDocumentCounts(List.of(child("p", null)), java.util.Map.of()).isEmpty());
+    }
+
+    @Test
+    public void subtreeCountWalksOnlyTheCallersTags() {
+        // "hidden" is not in the caller's list, so its child is not reached through it,
+        // exactly as findChildren (the search) does not reach it.
+        List<TagDto> tags = List.of(child("p", null), child("orphan", "hidden"));
+        java.util.Map<String, java.util.Set<String>> docs = java.util.Map.of(
+                "p", java.util.Set.of("d1"),
+                "orphan", java.util.Set.of("d2"));
+
+        java.util.Map<String, Long> counts = TagUtil.subtreeDocumentCounts(tags, docs);
+
+        Assertions.assertEquals(1L, counts.get("p"));
+        Assertions.assertEquals(1L, counts.get("orphan"));
+        Assertions.assertFalse(counts.containsKey("hidden"));
+    }
+
+    @Test
+    public void subtreeCountSurvivesAParentLoop() {
+        List<TagDto> tags = List.of(child("a", "b"), child("b", "a"));
+        java.util.Map<String, java.util.Set<String>> docs = java.util.Map.of(
+                "a", java.util.Set.of("d1"),
+                "b", java.util.Set.of("d1", "d2"));
+
+        java.util.Map<String, Long> counts = Assertions.assertTimeoutPreemptively(
+                java.time.Duration.ofSeconds(5), () -> TagUtil.subtreeDocumentCounts(tags, docs));
+
+        Assertions.assertEquals(2L, counts.get("a"));
+        Assertions.assertEquals(2L, counts.get("b"));
+    }
 }

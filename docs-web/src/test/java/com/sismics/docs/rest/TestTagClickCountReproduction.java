@@ -73,7 +73,7 @@ public class TestTagClickCountReproduction extends BaseJerseyTest {
                 int expectedFilterSize = observation.role.equals("unrelated") ? 0 : 1;
                 assertions.add(() -> Assertions.assertEquals(expectedFilterSize, observation.filterSize,
                         "Parent tag clicks must include visible descendant-tagged documents"));
-                // The client's subtreeCount rollup closes this intentional server-side gap in the UI.
+                // The sidebar tree reads subtree_stats instead, which closes this gap (TestTagSubtreeCounts).
             } else {
                 assertions.add(() -> Assertions.assertEquals(observation.statsCount, observation.filterSize,
                         observation.fixture + " " + observation.mode + " " + observation.role

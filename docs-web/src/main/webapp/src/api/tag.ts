@@ -142,8 +142,18 @@ export function deleteTag(id: string) {
   return api.delete(`/tag/${id}`)
 }
 
+/**
+ * `stats` counts the documents tagged DIRECTLY with each tag (Manage tags shows it as such);
+ * `subtree_stats` counts the distinct documents tagged with a tag or any of its descendants,
+ * which is what a click on a parent in the tag tree lists.
+ */
+export interface TagStatsResponse {
+  stats: Record<string, number>
+  subtree_stats?: Record<string, number>
+}
+
 export function getTagStats() {
-  return api.get<{ stats: Record<string, number> }>('/tag/stats')
+  return api.get<TagStatsResponse>('/tag/stats')
 }
 
 /**
@@ -277,7 +287,7 @@ export function getTagFacets(tagIds?: string[], mode?: 'and' | 'or', excludedTag
   if (excludedTagIds?.length) {
     for (const id of excludedTagIds) params.append('exclude', id)
   }
-  return api.get<{ facets: Record<string, number>; total: number }>('/tag/facets', { params })
+  return api.get<{ facets: Record<string, number>; subtree_facets?: Record<string, number>; total: number }>('/tag/facets', { params })
 }
 
 /**

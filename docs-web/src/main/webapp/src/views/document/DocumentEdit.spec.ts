@@ -86,6 +86,8 @@ beforeAll(() => {
 
 import DocumentEdit from './DocumentEdit.vue'
 import { getDocument, listDocuments, createDocument, updateDocument } from '../../api/document'
+import { uploadFile } from '../../api/file'
+import { tagCountKeys } from '../../api/queryKeys'
 
 const router = createRouter({
   history: createMemoryHistory(),
@@ -506,5 +508,54 @@ describe('DocumentEdit — create a tag from the tags field (#288)', () => {
     wrapper.findComponent({ name: 'TagCreatePanel' }).vm.$emit('update:visible', false)
     await flushPromises()
     expect(wrapper.findComponent({ name: 'TagCreatePanel' }).props('visible')).toBe(false)
+  })
+})
+
+// TEEDY-237: a full edit or create persists the document's tags, which changes every cached tag
+// count — the tree's direct and subtree numbers and the facet answers. They must go stale once
+// the document is persisted, even when a following file upload fails (the tags already landed).
+describe('DocumentEdit — a save stales every cached tag count (TEEDY-237)', () => {
+  type SubmitVm = { handleSubmit: () => Promise<void>; pendingFiles: File[] }
+
+  beforeEach(() => {
+    tagApiMock.listTags.mockReset().mockResolvedValue({ data: { tags: TAGS } })
+    tagApiMock.getTagStats.mockReset().mockResolvedValue({ data: { stats: [] } })
+    tagApiMock.getTagFacets.mockReset().mockResolvedValue({ data: { tags: [] } })
+    tagApiMock.getTagCoOccurrence.mockReset().mockResolvedValue({ data: { pairs: [] } })
+    vi.mocked(getDocument).mockReset().mockResolvedValue(docDetail([]) as never)
+    vi.mocked(updateDocument).mockReset().mockResolvedValue({ data: { id: 'doc-1' } } as never)
+    vi.mocked(createDocument).mockReset().mockResolvedValue({ data: { id: 'doc-new' } } as never)
+    vi.mocked(uploadFile).mockReset()
+  })
+
+  it('invalidates tagCountKeys after an edit is saved', async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+    try {
+      const wrapper = await mountEdit({ id: 'doc-1' })
+      await (wrapper.vm as unknown as SubmitVm).handleSubmit()
+      await flushPromises()
+      expect(vi.mocked(updateDocument)).toHaveBeenCalled()
+      for (const key of tagCountKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
+    } finally {
+      invalidate.mockRestore()
+    }
+  })
+
+  it('invalidates tagCountKeys after a create even when the file upload then fails', async () => {
+    vi.mocked(uploadFile).mockRejectedValue(new Error('upload failed'))
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+    try {
+      const wrapper = await mountEdit()
+      const vm = wrapper.vm as unknown as SubmitVm
+      ;(wrapper.vm as unknown as { form: { title: string } }).form.title = 'New doc'
+      vm.pendingFiles = [new File(['x'], 'a.txt', { type: 'text/plain' })]
+      await vm.handleSubmit()
+      await flushPromises()
+      expect(vi.mocked(createDocument)).toHaveBeenCalled()
+      expect(vi.mocked(uploadFile)).toHaveBeenCalled()
+      for (const key of tagCountKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
+    } finally {
+      invalidate.mockRestore()
+    }
   })
 })

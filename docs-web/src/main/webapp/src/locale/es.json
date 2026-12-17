@@ -436,6 +436,7 @@
       "cleanup_none": "No hay etiquetas sin usar — nada que limpiar.",
       "cleanup_confirm": "Eliminar ({count})",
       "cleanup_subtree_size": "Subetiquetas: {count}",
+      "direct_count": "Documentos con esta etiqueta asignada directamente (sin subetiquetas): {count}",
       "cleanup_result": "Etiquetas eliminadas: {count}",
       "blocked_other": "Esta etiqueta no se puede eliminar",
       "blocked_trash": "Un documento en la papelera todavía usa esta etiqueta",

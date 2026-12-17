@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { getDocument, deleteDocument, duplicateDocument, type DocumentDetail } from '../../api/document'
+import { tagCountKeys } from '../../api/queryKeys'
 import { getFileUrl, getDocumentZipUrl } from '../../api/file'
 import { languageLabel } from '../../constants/languages'
 import Button from 'primevue/button'
@@ -167,6 +168,8 @@ async function handleDuplicate() {
   try {
     const { data } = await duplicateDocument(props.id)
     queryClient.invalidateQueries({ queryKey: ['documents'] })
+    // The copy carries the original's tags, so every cached tag count grew (TEEDY-237).
+    for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
     toast.add({ severity: 'success', summary: t('ui.document_duplicated'), life: 2000 })
     router.push({ name: 'document-view', params: { id: data.id } })
   } catch {
@@ -183,6 +186,8 @@ function handleDelete() {
         await deleteDocument(props.id)
         queryClient.invalidateQueries({ queryKey: ['documents'] })
         queryClient.invalidateQueries({ queryKey: ['trash'] })
+        // A deleted document drops its tags off the tree, subtree and facet counts (TEEDY-237).
+        for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
         toast.add({ severity: 'success', summary: t('ui.document_deleted'), life: 2000 })
         router.push({ name: 'documents' })
       } catch {

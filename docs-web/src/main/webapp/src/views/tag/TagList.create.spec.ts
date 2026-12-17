@@ -66,6 +66,7 @@ beforeAll(() => {
 })
 
 import TagList from './TagList.vue'
+import { queryKeys } from '../../api/queryKeys'
 
 const router = createRouter({
   history: createMemoryHistory(),
@@ -487,5 +488,21 @@ describe('TagList — the icon is pickable on the compact create row (#324)', ()
     await clickCreate(wrapper)
     // The icon just applied belongs to the tag that now exists — it must not follow the next one.
     expect(wrapper.find('#tag-new-icon-emoji').exists(), 'the field is back on "None"').toBe(false)
+  })
+})
+
+// TEEDY-237 review: a freshly created tag has no entry in the maintenance verdict until that
+// query refetches, and a tag with no entry reads as not deletable — the new, empty tag could
+// not be deleted. The create must stale the verdict as well as the tag list.
+describe('TagList — a created tag is deletable at once (TEEDY-237)', () => {
+  it('invalidates the tag list and the maintenance verdict after the create', async () => {
+    const { wrapper, invalidate } = await mountList()
+    await openFullForm(wrapper)
+    await typeName(wrapper, 'Fresh empty tag')
+    await clickCreate(wrapper)
+
+    expect(tagApi.createTag).toHaveBeenCalled()
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.tags() })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.tagMaintenance() })
   })
 })

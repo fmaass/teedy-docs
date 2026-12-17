@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tanstack/vue-query'
 import { useClampedOffset } from '../../composables/useClampedOffset'
 import { listTrash, restoreDocument, permanentDeleteDocument, emptyTrash, type TrashItem } from '../../api/document'
+import { tagCountKeys } from '../../api/queryKeys'
 import { useAppInfo } from '../../composables/useAppInfo'
 import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
 import Column from 'primevue/column'
@@ -54,11 +55,18 @@ function purgeCountdown(deleteDate: number): number | null {
   return daysUntilPurge(deleteDate, retentionDays.value)
 }
 
+// Counts are active-documents-only and the tag management verdict tells "only in the trash" apart
+// from "unused": a restore, a permanent delete and an emptied trash each change them (TEEDY-237).
+function invalidateTagCounts() {
+  for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
+}
+
 const restoreMutation = useMutation({
   mutationFn: (id: string) => restoreDocument(id),
   onSuccess: () => {
     queryClient.invalidateQueries({ queryKey: ['trash'] })
     queryClient.invalidateQueries({ queryKey: ['documents'] })
+    invalidateTagCounts()
     toast.add({ severity: 'success', summary: t('ui.document_restored'), life: 3000 })
   },
   onError: () => {
@@ -70,6 +78,7 @@ const permanentDeleteMutation = useMutation({
   mutationFn: (id: string) => permanentDeleteDocument(id),
   onSuccess: () => {
     queryClient.invalidateQueries({ queryKey: ['trash'] })
+    invalidateTagCounts()
     toast.add({ severity: 'success', summary: t('ui.document_deleted'), life: 3000 })
   },
   onError: () => {
@@ -81,6 +90,7 @@ const emptyTrashMutation = useMutation({
   mutationFn: () => emptyTrash(),
   onSuccess: (res) => {
     queryClient.invalidateQueries({ queryKey: ['trash'] })
+    invalidateTagCounts()
     toast.add({ severity: 'success', summary: t('ui.documents_deleted', { count: res.data.deleted_count }), life: 3000 })
   },
   onError: () => {

@@ -7,6 +7,7 @@ import { getRoutes, startRoute, cancelRoute, routeKeys, type Route, type RouteSt
 import { listRouteModels, routeModelKeys, type RouteModelListItem } from '../../api/routeModel'
 import { stepRender, transitionSeverity, routeStatusSeverity, canStartRoute, startableModels, timeAgo } from '../../utils/routeHistory'
 import { useRouteActions } from '../../composables/useRouteActions'
+import { tagCountKeys } from '../../api/queryKeys'
 import { apiErrorDetail } from '../../utils/apiError'
 import { injectDocument } from './documentKey'
 import Button from 'primevue/button'
@@ -85,7 +86,14 @@ async function handleStart() {
 const { pending, isDisabled, act } = useRouteActions(documentId.value, currentStep)
 const comment = ref('')
 
+// A transition may run ADD_TAG / REMOVE_TAG actions on the document (RouteResource), which
+// changes every cached tag count (TEEDY-237).
+function invalidateTagCounts() {
+  for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
+}
+
 async function refetchAll() {
+  invalidateTagCounts()
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: routeKeys.all(documentId.value) }),
     queryClient.invalidateQueries({ queryKey: ['document', documentId.value] }),
@@ -104,6 +112,7 @@ async function submit(transition: RouteStepTransition) {
     case 'access-ended':
       // The caller lost read access as a side effect: tell them explicitly and leave, rather than
       // refetching the document into the generic not-found flow.
+      invalidateTagCounts()
       toast.add({ severity: 'info', summary: t('ui.workflow.access_ended'), life: 4000 })
       router.push({ name: 'documents' })
       break

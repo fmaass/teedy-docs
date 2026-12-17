@@ -436,6 +436,7 @@
       "cleanup_none": "Nuk ka etiketa të papërdorura — asgjë për të pastruar.",
       "cleanup_confirm": "Fshi ({count})",
       "cleanup_subtree_size": "Nënetiketa: {count}",
+      "direct_count": "Dokumente me këtë etiketë drejtpërdrejt (pa nënetiketat): {count}",
       "cleanup_result": "Etiketa të fshira: {count}",
       "blocked_other": "Kjo etiketë nuk mund të fshihet",
       "blocked_trash": "Një dokument në kosh e përdor ende këtë etiketë",

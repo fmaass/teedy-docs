@@ -12,7 +12,7 @@ import { shouldResetTags } from '../../utils/tagsReset'
 import { useTagFilterStore } from '../../stores/tagFilter'
 import { SUPPORTED_LANGUAGES } from '../../constants/languages'
 import { getAppInfo } from '../../api/app'
-import { queryKeys } from '../../api/queryKeys'
+import { queryKeys, tagCountKeys } from '../../api/queryKeys'
 import { formatFileSize } from '../../utils/formatters'
 import { displayName } from '../../utils/fileName'
 import InputText from 'primevue/inputtext'
@@ -446,6 +446,9 @@ async function handleSubmit() {
       createdId.value = resultId
     }
     documentPersisted = true
+    // The document's tags are stored now, whatever the file uploads below do: every cached tag
+    // count (tree, subtree, facets) is stale from this point (TEEDY-237).
+    for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
 
     if (pendingFiles.value.length) {
       uploadingFiles.value = true

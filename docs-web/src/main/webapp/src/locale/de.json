@@ -436,6 +436,7 @@
       "cleanup_none": "Keine unbenutzten Tags — nichts aufzuräumen.",
       "cleanup_confirm": "Löschen ({count})",
       "cleanup_subtree_size": "Unter-Tags: {count}",
+      "direct_count": "Dokumente direkt mit diesem Tag (ohne Unter-Tags): {count}",
       "cleanup_result": "Gelöschte Tags: {count}",
       "blocked_other": "Dieses Tag kann nicht gelöscht werden",
       "blocked_trash": "Ein Dokument im Papierkorb verwendet dieses Tag noch",

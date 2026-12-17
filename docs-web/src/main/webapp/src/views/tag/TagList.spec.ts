@@ -76,7 +76,8 @@ function countByLabel(wrapper: Awaited<ReturnType<typeof mountList>>): Record<st
   for (const node of wrapper.findAll('.tag-node')) {
     const label = node.find('.tag-label').text()
     const count = node.find('.tag-count')
-    out[label] = count.exists() ? count.text().trim() : null
+    // The visible number only; the badge also carries hidden wording for screen readers.
+    out[label] = count.exists() ? count.find('[aria-hidden="true"]').text().trim() : null
   }
   return out
 }
@@ -110,6 +111,15 @@ describe('TagList — per-tag document count in the management tree (#298)', () 
     // what a subtree roll-up would print.
     expect(countByLabel(wrapper).Alpha).toBe('7')
     expect(countByLabel(wrapper).Alpha).not.toBe('10')
+  })
+
+  it('says the count is the direct one, to sighted and screen-reader users alike (TEEDY-237)', async () => {
+    const wrapper = await mountList()
+    const alpha = wrapper.findAll('.tag-node').find((n) => n.find('.tag-label').text() === 'Alpha')!
+    const badge = alpha.find('.tag-count')
+    const wording = 'Documents tagged directly with this tag (not its sub-tags): 7'
+    expect(badge.attributes('title')).toBe(wording)
+    expect(badge.find('.p-hidden-accessible').text()).toBe(wording)
   })
 
   it('fetches the stats once for the whole tree, not per node', async () => {

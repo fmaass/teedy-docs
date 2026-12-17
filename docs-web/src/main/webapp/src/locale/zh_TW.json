@@ -436,6 +436,7 @@
       "cleanup_none": "沒有未使用的標籤 — 無需清理。",
       "cleanup_confirm": "刪除（{count}）",
       "cleanup_subtree_size": "子標籤數：{count}",
+      "direct_count": "直接帶有此標籤的文件數（不含子標籤）：{count}",
       "cleanup_result": "已刪除標籤數：{count}",
       "blocked_other": "無法刪除此標籤",
       "blocked_trash": "回收筒中的文件仍在使用此標籤",

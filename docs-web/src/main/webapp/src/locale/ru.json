@@ -436,6 +436,7 @@
       "cleanup_none": "Неиспользуемых тегов нет — очищать нечего.",
       "cleanup_confirm": "Удалить ({count})",
       "cleanup_subtree_size": "Подтегов: {count}",
+      "direct_count": "Документов непосредственно с этим тегом (без подтегов): {count}",
       "cleanup_result": "Удалено тегов: {count}",
       "blocked_other": "Этот тег нельзя удалить",
       "blocked_trash": "Документ в корзине всё ещё использует этот тег",

@@ -18,7 +18,11 @@ export const queryKeys = {
   document: (id: string) => ['document', id] as const,
   /** Full tag list. */
   tags: () => ['tags'] as const,
-  /** Per-tag document counts (sidebar tree counts). */
+  /**
+   * The whole /tag/stats body (direct per-tag counts and subtree counts). Every reader caches
+   * the WHOLE body and picks its field with `select`: a reader that cached only one field would
+   * hand every other reader of this shared key a body of the wrong shape.
+   */
   tagStats: () => ['tagStats'] as const,
   /** Per-tag "may this subtree be deleted" verdict (tag management screen, #298). */
   tagMaintenance: () => ['tagMaintenance'] as const,

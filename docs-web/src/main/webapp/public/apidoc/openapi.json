@@ -3707,6 +3707,7 @@
           "tag"
         ],
         "summary": "Get tag statistics",
+        "description": "Returns document counts per tag: stats counts the documents tagged directly with each tag, subtree_stats the distinct documents tagged with it or any of its descendants.",
         "operationId": "get_tag_stats",
         "responses": {
           "200": {
@@ -3830,6 +3831,7 @@
           "tag"
         ],
         "summary": "Get tag facet counts",
+        "description": "Returns co-occurring tags for faceted navigation. Given selected tags, returns other tags that appear on matching documents with counts; subtree_facets counts each matching document once across a tag and its descendants.",
         "operationId": "get_tag_facets",
         "parameters": [
           {

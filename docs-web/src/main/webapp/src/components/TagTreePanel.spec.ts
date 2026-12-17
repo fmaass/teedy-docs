@@ -131,11 +131,13 @@ describe('TagTreePanel — bounded dense render (#12)', () => {
 })
 
 describe('TagTreePanel — parent count roll-up (#66)', () => {
-  // A tree-mode node's own document count is sourced from the flat `tagCounts`
-  // map (server /tag/stats — per-tag, NO hierarchical roll-up). An unused tag
-  // has no entry. The bug: a PARENT whose descendants carry documents showed
-  // only its own (often absent) count, so a parent of used-but-nested tags
-  // rendered blank. The fix rolls descendants up (unused = 0).
+  // A tree-mode leaf's count is sourced from the flat `tagCounts` map (server
+  // /tag/stats `stats` — per-tag, NO hierarchical roll-up). An unused tag has no
+  // entry. The bug: a PARENT whose descendants carry documents showed only its own
+  // (often absent) count, so a parent of used-but-nested tags rendered blank. A
+  // parent now shows the server's rolled-up `subtree_stats` entry (TEEDY-237: the
+  // roll-up moved server-side to count each document once); a wholly unused subtree
+  // has no entry there either.
   //
   //   parent (own: none)
   //   ├─ usedChild        (3 docs)
@@ -160,6 +162,8 @@ describe('TagTreePanel — parent count roll-up (#66)', () => {
   }
 
   const tagCounts = { usedChild: 3, deepUsed: 2, soloUsed: 5 }
+  // What the server answers for this fixture: no document carries two of these tags.
+  const subtreeCounts = { parent: 5, midParent: 2, usedChild: 3, deepUsed: 2, soloUsed: 5 }
 
   // Map a tag key → its rendered `.tag-count` text (or null when the row shows
   // no count badge). Every node is expanded so the whole subtree renders.
@@ -176,7 +180,7 @@ describe('TagTreePanel — parent count roll-up (#66)', () => {
   const allExpanded = { parent: true, midParent: true, lonelyParent: true }
 
   it('a parent of used (nested) tags shows the rolled-up sum, not blank', async () => {
-    const wrapper = mountPanel(nestedNodes(), { tagCounts, expandedKeys: allExpanded })
+    const wrapper = mountPanel(nestedNodes(), { tagCounts, subtreeCounts, expandedKeys: allExpanded })
     await flushPromises()
     const counts = countByKey(wrapper)
     // parent = usedChild(3) + midParent-subtree(deepUsed 2) = 5
@@ -186,7 +190,7 @@ describe('TagTreePanel — parent count roll-up (#66)', () => {
   })
 
   it('leaves keep own counts; unused leaves stay blank', async () => {
-    const wrapper = mountPanel(nestedNodes(), { tagCounts, expandedKeys: allExpanded })
+    const wrapper = mountPanel(nestedNodes(), { tagCounts, subtreeCounts, expandedKeys: allExpanded })
     await flushPromises()
     const counts = countByKey(wrapper)
     expect(counts.usedChild).toBe('3')
@@ -198,10 +202,52 @@ describe('TagTreePanel — parent count roll-up (#66)', () => {
   })
 
   it('a parent whose whole subtree is unused stays blank (roll-up is 0)', async () => {
-    const wrapper = mountPanel(nestedNodes(), { tagCounts, expandedKeys: allExpanded })
+    const wrapper = mountPanel(nestedNodes(), { tagCounts, subtreeCounts, expandedKeys: allExpanded })
     await flushPromises()
     const counts = countByKey(wrapper)
     expect(counts.lonelyParent).toBeNull()
+  })
+})
+
+describe('TagTreePanel — a parent counts each document once (TEEDY-237)', () => {
+  // One document carries BOTH the parent and its child, a second only the child. A click on
+  // the parent lists 2 documents; adding up the per-tag counts (1 + 2) says 3. The tree must
+  // show the server's distinct subtree count instead.
+  const nodes = () => {
+    const mk = (key: string, children: unknown[] = []) =>
+      ({ key, label: key, data: { id: key, name: key, color: '#111', parent: null }, children })
+    return [mk('P', [mk('C')])]
+  }
+
+  function badge(wrapper: ReturnType<typeof mountPanel>, label: string): string | null {
+    const row = wrapper.findAll('.tag-tree-node[role="button"]').find((r) => r.find('.tag-name').text() === label)
+    const count = row?.find('.tag-count')
+    return count?.exists() ? count.text().trim() : null
+  }
+
+  it('shows the distinct subtree count for a parent, not the sum of its tags', async () => {
+    const wrapper = mountPanel(nodes(), {
+      tagCounts: { P: 1, C: 2 },
+      subtreeCounts: { P: 2, C: 2 },
+      expandedKeys: { P: true },
+      viewMode: 'tree',
+    })
+    await flushPromises()
+    expect(badge(wrapper, 'P')).toBe('2')
+    expect(badge(wrapper, 'C')).toBe('2')
+  })
+
+  it('facets view keeps the own count of a root (its children are co-occurrences, not sub-tags)', async () => {
+    const mk = (key: string, children: unknown[] = []) =>
+      ({ key, label: key, data: { id: key, name: key, color: '#111', parent: null, coCount: 1 }, children })
+    const wrapper = mountPanel([mk('R', [mk('R__X')])], {
+      tagCounts: { R: 4, X: 7 },
+      subtreeCounts: { R: 9 },
+      expandedKeys: { R: true },
+      viewMode: 'facets',
+    })
+    await flushPromises()
+    expect(badge(wrapper, 'R')).toBe('4')
   })
 })
 

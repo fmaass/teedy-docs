@@ -4,9 +4,15 @@ import com.sismics.docs.core.constant.ConfigType;
 import com.sismics.docs.core.dao.dto.TagDto;
 import com.sismics.docs.core.util.ConfigUtil;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Tag utilities.
@@ -37,6 +43,51 @@ public class TagUtil {
         }
 
         return childrenTagDtoList;
+    }
+
+    /**
+     * Per tag, the number of distinct documents carrying the tag or any of its descendants — the
+     * number of documents a {@code tag:<name>} search for it lists, since that search takes in
+     * every descendant (see {@link #findChildren}). Adding up per-tag counts instead counts a
+     * document tagged with a parent AND its child twice.
+     *
+     * @param allTagDtoList The caller's tags; the hierarchy is walked through these only, as the
+     *                      search does
+     * @param documentsByTag Tag ID to the IDs of the documents carrying it directly
+     * @return Tag ID to distinct subtree document count; a tag whose subtree carries no document
+     *         has no entry
+     */
+    public static Map<String, Long> subtreeDocumentCounts(List<TagDto> allTagDtoList,
+                                                          Map<String, Set<String>> documentsByTag) {
+        Map<String, List<String>> childIdsByParent = new HashMap<>();
+        for (TagDto tagDto : allTagDtoList) {
+            if (tagDto.getParentId() != null) {
+                childIdsByParent.computeIfAbsent(tagDto.getParentId(), k -> new ArrayList<>()).add(tagDto.getId());
+            }
+        }
+
+        Map<String, Long> result = new HashMap<>();
+        for (TagDto tagDto : allTagDtoList) {
+            Set<String> documentIds = new HashSet<>();
+            // A visited set, not recursion: a parent loop in the data must not hang the request.
+            Set<String> visited = new HashSet<>();
+            Deque<String> pending = new ArrayDeque<>();
+            pending.push(tagDto.getId());
+            while (!pending.isEmpty()) {
+                String tagId = pending.pop();
+                if (!visited.add(tagId)) {
+                    continue;
+                }
+                documentIds.addAll(documentsByTag.getOrDefault(tagId, Collections.emptySet()));
+                for (String childId : childIdsByParent.getOrDefault(tagId, Collections.emptyList())) {
+                    pending.push(childId);
+                }
+            }
+            if (!documentIds.isEmpty()) {
+                result.put(tagDto.getId(), (long) documentIds.size());
+            }
+        }
+        return result;
     }
 
     /**

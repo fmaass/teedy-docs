@@ -17,6 +17,7 @@ import com.sismics.docs.rest.util.TagIconUtil;
 import com.sismics.docs.rest.util.TagMaintenanceUtil;
 import com.sismics.docs.rest.util.TagReductionUtil;
 import com.sismics.docs.rest.util.TagSynonymUtil;
+import com.sismics.docs.rest.util.TagUtil;
 import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.exception.ForbiddenClientException;
 import com.sismics.rest.exception.ServerException;
@@ -896,7 +897,9 @@ public class TagResource extends BaseResource {
     @Path("/stats")
     @Operation(
             summary = "Get tag statistics",
-            description = "Returns document counts per tag.",
+            description = "Returns document counts per tag: stats counts the documents tagged directly "
+                    + "with each tag, subtree_stats the distinct documents tagged with it or any of its "
+                    + "descendants.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Success",
                             content = @Content(schema = @Schema(implementation = TagStatsResult.class))),
@@ -909,15 +912,23 @@ public class TagResource extends BaseResource {
         }
 
         TagDao tagDao = new TagDao();
-        java.util.Map<String, Long> counts = tagDao.getTagDocumentCounts(getTargetIdList(null));
-
-        JsonObjectBuilder stats = Json.createObjectBuilder();
-        for (java.util.Map.Entry<String, Long> entry : counts.entrySet()) {
-            stats.add(entry.getKey(), entry.getValue());
-        }
+        List<String> targetIdList = getTargetIdList(null);
+        java.util.Map<String, Long> counts = tagDao.getTagDocumentCounts(targetIdList);
+        java.util.Map<String, Long> subtreeCounts = TagUtil.subtreeDocumentCounts(
+                tagDao.findByCriteria(new TagCriteria().setTargetIdList(targetIdList), null),
+                tagDao.getTagDocumentIds(targetIdList, null));
 
         return Response.ok().entity(Json.createObjectBuilder()
-                .add("stats", stats).build()).build();
+                .add("stats", countObject(counts))
+                .add("subtree_stats", countObject(subtreeCounts)).build()).build();
+    }
+
+    private static JsonObjectBuilder countObject(java.util.Map<String, Long> counts) {
+        JsonObjectBuilder builder = Json.createObjectBuilder();
+        for (java.util.Map.Entry<String, Long> entry : counts.entrySet()) {
+            builder.add(entry.getKey(), entry.getValue());
+        }
+        return builder;
     }
 
     /**
@@ -936,7 +947,8 @@ public class TagResource extends BaseResource {
     @Operation(
             summary = "Get tag facet counts",
             description = "Returns co-occurring tags for faceted navigation. Given selected tags, "
-                    + "returns other tags that appear on matching documents with counts.",
+                    + "returns other tags that appear on matching documents with counts; subtree_facets "
+                    + "counts each matching document once across a tag and its descendants.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "Success",
                             content = @Content(schema = @Schema(implementation = TagFacetsResult.class))),
@@ -994,13 +1006,20 @@ public class TagResource extends BaseResource {
                 : orMode ? tagDao.countDocumentsWithAnyTag(selectedTagIds, targetIdList, excludeTagIds)
                          : tagDao.countDocumentsWithAllTags(selectedTagIds, targetIdList, excludeTagIds);
 
-        JsonObjectBuilder facets = Json.createObjectBuilder();
-        for (java.util.Map.Entry<String, Long> entry : counts.entrySet()) {
-            facets.add(entry.getKey(), entry.getValue());
+        java.util.Map<String, Long> subtreeCounts = TagUtil.subtreeDocumentCounts(
+                tagDao.findByCriteria(new TagCriteria().setTargetIdList(targetIdList), null),
+                orMode
+                        ? tagDao.getCoOccurringTagDocumentIdsOr(selectedTagIds, targetIdList, excludeTagIds)
+                        : tagDao.getCoOccurringTagDocumentIds(selectedTagIds, targetIdList, excludeTagIds));
+        // The selected tags' own documents took part in the union above (a selected child still
+        // fills its parent's subtree); like `facets`, the answer names no selected tag itself.
+        for (String selectedTagId : selectedTagIds) {
+            subtreeCounts.remove(selectedTagId);
         }
 
         return Response.ok().entity(Json.createObjectBuilder()
-                .add("facets", facets)
+                .add("facets", countObject(counts))
+                .add("subtree_facets", countObject(subtreeCounts))
                 .add("total", total).build()).build();
     }
 
@@ -1433,14 +1452,20 @@ public class TagResource extends BaseResource {
 
     @Schema(name = "TagStatsResult", description = "Document counts per tag (tag ID to count)")
     private static class TagStatsResult {
-        @Schema(description = "Tag ID to document count mapping")
+        @Schema(description = "Tag ID to the number of documents tagged directly with it")
         public Map<String, Long> stats;
+        @Schema(description = "Tag ID to the number of distinct documents tagged with it or any of its "
+                + "descendants (what a tag:<name> search lists); absent when that number is 0")
+        public Map<String, Long> subtree_stats;
     }
 
     @Schema(name = "TagFacetsResult", description = "Facet counts and total matching documents")
     private static class TagFacetsResult {
         @Schema(description = "Tag ID to co-occurrence count mapping")
         public Map<String, Long> facets;
+        @Schema(description = "Tag ID to the number of distinct matching documents tagged with it or any of "
+                + "its descendants; absent when that number is 0")
+        public Map<String, Long> subtree_facets;
         @Schema(description = "Total matching documents")
         public Long total;
     }

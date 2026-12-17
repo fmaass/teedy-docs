@@ -8,7 +8,18 @@ import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
 import ConfirmationService from 'primevue/confirmationservice'
 import en from '../../locale/en.json'
-import { duplicateDocument, getDocument } from '../../api/document'
+import { deleteDocument, duplicateDocument, getDocument } from '../../api/document'
+import { tagCountKeys } from '../../api/queryKeys'
+
+// The delete asks first; capturing the question lets a test answer it without a mounted dialog.
+const confirmDangerMock = vi.hoisted(() => ({ lastAccept: null as null | (() => void | Promise<void>) }))
+vi.mock('../../composables/useConfirmDanger', () => ({
+  useConfirmDanger: () => ({
+    confirmDanger: (opts: { accept: () => void | Promise<void> }) => {
+      confirmDangerMock.lastAccept = opts.accept
+    },
+  }),
+}))
 import type { Tag } from '../../api/tag'
 import { useTagFilterStore } from '../../stores/tagFilter'
 
@@ -437,5 +448,35 @@ describe('DocumentView — a document query always fetches the id in its own key
     } finally {
       vi.mocked(getDocument).mockImplementation(() => Promise.resolve({ data: servedDoc }) as never)
     }
+  })
+})
+
+// TEEDY-237: a duplicate copies the document's tags and a delete moves it (and its tags) to the
+// trash — both change every cached tag count, the tree's subtree numbers and the facets included.
+describe('DocumentView — duplicate and delete stale every cached tag count (TEEDY-237)', () => {
+  it('invalidates tagCountKeys after a duplicate', async () => {
+    const wrapper = await mountView()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const dup = wrapper.findAll('.doc-header-actions button').find((b) => b.text().includes('Duplicate'))
+    await dup!.trigger('click')
+    await flushPromises()
+
+    expect(vi.mocked(duplicateDocument)).toHaveBeenCalledWith('doc1')
+    for (const key of tagCountKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
+  })
+
+  it('invalidates tagCountKeys after a delete', async () => {
+    vi.mocked(deleteDocument).mockResolvedValue({ data: { status: 'ok' } } as never)
+    const wrapper = await mountView()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    confirmDangerMock.lastAccept = null
+    const del = wrapper.findAll('.doc-header-actions button').find((b) => b.text().includes('Delete'))
+    await del!.trigger('click')
+    await flushPromises()
+    await confirmDangerMock.lastAccept!()
+    await flushPromises()
+
+    expect(vi.mocked(deleteDocument)).toHaveBeenCalledWith('doc1')
+    for (const key of tagCountKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
   })
 })

@@ -486,3 +486,46 @@ describe('TagEdit — splitting a synonym into its own tag (TEEDY-154)', () => {
     )
   })
 })
+
+// TEEDY-237: the tree's parent numbers are computed on the server from the hierarchy, so moving
+// a tag under another parent, or deleting one, changes the counts of tags this page never edits.
+// Every cached count must go stale, the facet answers included.
+describe('TagEdit — a move or a delete stales every cached count (TEEDY-237)', () => {
+  beforeEach(() => {
+    tagApiMock.listTags.mockReset().mockResolvedValue({ data: { tags: TAGS } })
+    tagApiMock.getTag.mockReset().mockResolvedValue({
+      data: { id: 'b', name: 'Bravo', creator: 'admin', color: '#222222', parent: null, writable: true, acls: [], synonyms: [] },
+    })
+    tagApiMock.getTagStats.mockReset().mockResolvedValue({ data: { stats: {} } })
+    tagApiMock.updateTag.mockReset().mockResolvedValue({ data: { id: 'b' } })
+    tagApiMock.deleteTag.mockReset().mockResolvedValue({ data: { status: 'ok' } })
+  })
+
+  it('invalidates tagCountKeys after a save that moves the tag', async () => {
+    const queryClient = freshQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const wrapper = await mountEdit(queryClient)
+    wrapper.findComponent(TagForm).vm.$emit('update:parent', 'a')
+    await flushPromises()
+
+    await wrapper.findAll('button').find((b) => b.text().includes('Save'))!.trigger('click')
+    await flushPromises()
+
+    expect(tagApiMock.updateTag).toHaveBeenCalledWith('b', 'Bravo', '#222222', 'a', null, [])
+    for (const key of tagCountKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
+  })
+
+  it('invalidates tagCountKeys after the tag is deleted', async () => {
+    const queryClient = freshQueryClient()
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const wrapper = await mountEdit(queryClient)
+    await wrapper.findAll('button').find((b) => b.text().includes('Delete'))!.trigger('click')
+    await flushPromises()
+
+    await confirmMock.lastOptions!.accept()
+    await flushPromises()
+
+    expect(tagApiMock.deleteTag).toHaveBeenCalledWith('b')
+    for (const key of tagCountKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
+  })
+})

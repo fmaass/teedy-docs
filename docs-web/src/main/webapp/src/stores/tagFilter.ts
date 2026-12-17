@@ -57,7 +57,17 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
 
   const { data: statsData } = useQuery({
     queryKey: queryKeys.tagStats(),
-    queryFn: () => getTagStats().then((r) => r.data.stats),
+    queryFn: () => getTagStats().then((r) => r.data),
+    select: (body) => body.stats,
+    staleTime: 30_000,
+  })
+
+  // Same request as statsData (one shared cache entry); a parent's tree number is the distinct
+  // count of its subtree, which the client cannot derive from per-tag counts.
+  const { data: subtreeStatsData } = useQuery({
+    queryKey: queryKeys.tagStats(),
+    queryFn: () => getTagStats().then((r) => r.data),
+    select: (body) => body.subtree_stats ?? {},
     staleTime: 30_000,
   })
 
@@ -85,6 +95,15 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
       return facetData.value.facets
     }
     return statsData.value ?? {}
+  })
+
+  // Always from the same answer as tagCounts, so a parent and its children never mix the
+  // unfiltered and the filtered numbers.
+  const subtreeCounts = computed<Record<string, number>>(() => {
+    if (selectedTagIds.value.size > 0 && facetData.value) {
+      return facetData.value.subtree_facets ?? {}
+    }
+    return subtreeStatsData.value ?? {}
   })
 
   // --- Derived state ---
@@ -502,6 +521,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     selectedTagIdArray,
     excludedTagIdArray,
     tagCounts,
+    subtreeCounts,
     selectedTags,
     excludedTags,
     combinedSearch,

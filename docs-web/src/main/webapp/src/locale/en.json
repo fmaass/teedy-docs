@@ -436,6 +436,7 @@
       "cleanup_none": "No unused tags — nothing to clean up.",
       "cleanup_confirm": "Delete ({count})",
       "cleanup_subtree_size": "Sub-tags: {count}",
+      "direct_count": "Documents tagged directly with this tag (not its sub-tags): {count}",
       "cleanup_result": "Tags deleted: {count}",
       "blocked_other": "This tag cannot be deleted",
       "blocked_trash": "A document in the trash still uses this tag",

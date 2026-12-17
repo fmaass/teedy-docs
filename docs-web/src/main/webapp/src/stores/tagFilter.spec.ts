@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { ref, reactive, nextTick } from 'vue'
+import { ref, reactive, nextTick, computed } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import type { Tag } from '../api/tag'
 
@@ -38,6 +38,8 @@ const tagsRef = ref<Tag[]>([])
 // explicitly.
 const tagsFetchedRef = ref(true)
 const statsRef = ref<Record<string, number> | undefined>(undefined)
+const subtreeStatsRef = ref<Record<string, number> | undefined>(undefined)
+const facetsDataRef = ref<Record<string, unknown> | undefined>(undefined)
 const coOccurrenceRef = ref<Array<{ tagA: string; tagB: string; count: number }> | undefined>(
   undefined,
 )
@@ -45,7 +47,7 @@ const coOccurrenceRef = ref<Array<{ tagA: string; tagB: string; count: number }>
 // (reactive) query key and invoke its queryFn to observe the params it sends.
 // The captured tagFacets useQuery options: queryKey is a computed ref of the reactive
 // key array, queryFn runs the facet fetch. Typed narrowly so tests avoid `any`.
-type QueryOpts = { queryKey: { value: unknown[] }; queryFn: () => unknown }
+type QueryOpts = { queryKey: { value: unknown[] }; queryFn: () => unknown; select?: (data: unknown) => unknown }
 let facetsQueryOpts: QueryOpts | null = null
 vi.mock('@tanstack/vue-query', () => ({
   useQuery: (opts: QueryOpts) => {
@@ -55,11 +57,23 @@ vi.mock('@tanstack/vue-query', () => ({
       key && typeof key === 'object' && 'value' in key ? (key as { value: unknown }).value : key
     const name = Array.isArray(resolved) ? resolved[0] : resolved
     if (name === 'tags') return { data: tagsRef, isSuccess: tagsFetchedRef }
-    if (name === 'tagStats') return { data: statsRef }
+    // The /tag/stats body is shared by every reader of the key; a reader that picks its
+    // field with `select` gets that field of the body the refs describe, as TanStack does.
+    if (name === 'tagStats') {
+      if (!opts.select) return { data: statsRef }
+      const pick = opts.select
+      return {
+        data: computed(() =>
+          statsRef.value === undefined && subtreeStatsRef.value === undefined
+            ? undefined
+            : pick({ stats: statsRef.value ?? {}, subtree_stats: subtreeStatsRef.value }),
+        ),
+      }
+    }
     if (name === 'tagCoOccurrence') return { data: coOccurrenceRef }
     if (name === 'tagFacets') {
       facetsQueryOpts = opts
-      return { data: ref(undefined) }
+      return { data: facetsDataRef }
     }
     return { data: ref(undefined) }
   },
@@ -105,6 +119,8 @@ describe('tagFilter store', () => {
     tagsRef.value = TAGS
     tagsFetchedRef.value = true
     statsRef.value = undefined
+    subtreeStatsRef.value = undefined
+    facetsDataRef.value = undefined
     coOccurrenceRef.value = undefined
   })
 
@@ -385,6 +401,26 @@ describe('tagFilter store', () => {
       expect(store.selectedTags.map((t) => t.id)).toContain('m')
       // ...but it is NOT re-suggested to itself.
       expect(store.relatedTags.map((e) => e.tag.id)).not.toContain('m')
+    })
+  })
+
+  describe('subtree counts for tree parents (TEEDY-237)', () => {
+    it('without a selection, takes the distinct subtree counts from /tag/stats', () => {
+      statsRef.value = { a: 1, b: 2 }
+      subtreeStatsRef.value = { a: 2, b: 2 }
+      const store = useTagFilterStore()
+      expect(store.tagCounts).toEqual({ a: 1, b: 2 })
+      expect(store.subtreeCounts).toEqual({ a: 2, b: 2 })
+    })
+
+    it('with a selection, takes them from the /tag/facets answer the direct counts come from', () => {
+      statsRef.value = { a: 1, b: 2, c: 5 }
+      subtreeStatsRef.value = { a: 2, b: 2, c: 5 }
+      facetsDataRef.value = { facets: { a: 1, b: 1 }, subtree_facets: { a: 1, b: 1 }, total: 1 }
+      const store = useTagFilterStore()
+      store.selectedTagIds = new Set(['c'])
+      expect(store.tagCounts).toEqual({ a: 1, b: 1 })
+      expect(store.subtreeCounts).toEqual({ a: 1, b: 1 })
     })
   })
 

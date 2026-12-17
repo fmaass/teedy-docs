@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { listTags, getTag, getTagStats, updateTag, deleteTag, splitSynonym } from '../../api/tag'
-import { queryKeys } from '../../api/queryKeys'
+import { queryKeys, tagCountKeys } from '../../api/queryKeys'
 import type { AclEntry } from '../../api/acl'
 import Button from 'primevue/button'
 import { useToast } from 'primevue/usetoast'
@@ -54,7 +54,8 @@ const { data: detail, refetch: refetchDetail } = useQuery({
 // stood when this page was first opened.
 const { data: tagStats } = useQuery({
   queryKey: queryKeys.tagStats(),
-  queryFn: () => getTagStats().then((r) => r.data.stats),
+  queryFn: () => getTagStats().then((r) => r.data),
+  select: (body) => body.stats,
   staleTime: 60_000,
 })
 
@@ -190,6 +191,9 @@ const { mutate: save, isPending: loading } = useMutation({
     ),
   onSuccess: () => {
     queryClient.invalidateQueries({ queryKey: ['tags'] })
+    // A parent's tree number is its whole subtree's, computed on the server: moving this tag
+    // changes the numbers of both the old and the new parent (TEEDY-237).
+    for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
     // Re-read the tag so the chips show what was actually stored, and so a later save is judged
     // against the state the server now holds.
     refetchDetail()
@@ -282,6 +286,8 @@ function handleDelete() {
     accept: () => {
       deleteTag(props.id).then(() => {
         queryClient.invalidateQueries({ queryKey: ['tags'] })
+        // The deleted tag's documents leave its ancestors' subtree numbers and every facet answer.
+        for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
         toast.add({ severity: 'success', summary: t('ui.tag_edit.tag_deleted'), life: 2000 })
         router.push({ name: 'tags' })
       }).catch(() => {

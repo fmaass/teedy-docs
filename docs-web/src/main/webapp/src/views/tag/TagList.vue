@@ -98,7 +98,8 @@ const tagList = computed(() => tags.value ?? [])
 // (tags.spec.ts, #281).
 const { data: tagStats, isSuccess: tagStatsLoaded } = useQuery({
   queryKey: queryKeys.tagStats(),
-  queryFn: () => getTagStats().then((r) => r.data.stats),
+  queryFn: () => getTagStats().then((r) => r.data),
+  select: (body) => body.stats,
   staleTime: 60_000,
   refetchOnMount: 'always',
 })
@@ -203,6 +204,9 @@ async function handleAddTag() {
     // follow the next one into a second tag.
     resetCreateGrants()
     queryClient.invalidateQueries({ queryKey: queryKeys.tags() })
+    // A tag absent from the maintenance verdict reads as not deletable; the new, empty tag
+    // must be deletable at once. Its counts are 0, so no other count is stale.
+    queryClient.invalidateQueries({ queryKey: queryKeys.tagMaintenance() })
     toast.add(
       outcome.grantFailed
         ? { severity: 'error', summary: t('ui.acl_editor.failed_add'), life: 3000 }
@@ -613,7 +617,15 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
               <span class="tag-dot" :style="{ background: node.data.color }" />
               <TagIconMark :icon="node.data.icon" />
               <span class="tag-label">{{ node.label }}</span>
-              <span v-if="countsLoaded" class="tag-count">{{ docCount(node.key) }}</span>
+              <!-- Direct, unlike the sidebar tree's number for a parent: the label says so, so the two
+                   are not read as disagreeing (TEEDY-237). The treeitem's own name is the tag name
+                   alone, so the wording travels as hidden text beside the number, not as aria-label. -->
+              <span
+                v-if="countsLoaded"
+                class="tag-count"
+                :title="t('ui.tags_page.direct_count', { count: docCount(node.key) })"
+              ><span aria-hidden="true">{{ docCount(node.key) }}</span><span class="p-hidden-accessible">{{
+                t('ui.tags_page.direct_count', { count: docCount(node.key) }) }}</span></span>
               <!-- The row affordance beside the right-click menu: a context menu has no touch
                    equivalent, so on a phone this button is the ONLY way to reach the action. -->
               <Button

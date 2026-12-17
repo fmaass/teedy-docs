@@ -53,6 +53,7 @@ beforeAll(() => {
 })
 
 import SettingsConfig from './SettingsConfig.vue'
+import { queryKeys, tagCountKeys } from '../../api/queryKeys'
 
 function mountView() {
   const i18n = createI18n({ legacy: false, locale: 'en', fallbackLocale: 'en', messages: { en } })
@@ -121,5 +122,35 @@ describe('SettingsConfig clean-storage dry-run confirm (#60)', () => {
     // Preview failed → no confirm opened, no real cleanup.
     expect(apiMock.cleanStorage).not.toHaveBeenCalled()
     expect(confirmMock.confirmDanger).not.toHaveBeenCalled()
+  })
+})
+
+// TEEDY-237: the cleanup also deletes orphan tags and removes their links from surviving
+// documents, so the tag list and every cached tag count (tree, subtree, facets, maintenance)
+// are stale once it ran.
+describe('SettingsConfig clean storage stales the tag list and every tag count (TEEDY-237)', () => {
+  beforeEach(() => {
+    apiMock.cleanStorage.mockReset().mockResolvedValue({ status: 'ok', file_count: 2, bytes: 8192 })
+    apiMock.cleanStorageDryRun.mockReset().mockResolvedValue({
+      total: 2, reclaimed_bytes: 8192, primary_pointer_cleared_count: 1, limit: 100, offset: 0, files: [],
+    })
+    confirmMock.lastOptions = null
+  })
+
+  it('invalidates the tag list and tagCountKeys after the cleanup ran', async () => {
+    const invalidate = vi.spyOn(QueryClient.prototype, 'invalidateQueries')
+    try {
+      const wrapper = mountView()
+      await flushPromises()
+      await clickCleanup(wrapper)
+      await (confirmMock.lastOptions as { accept: () => Promise<void> }).accept()
+      await flushPromises()
+
+      expect(apiMock.cleanStorage).toHaveBeenCalledTimes(1)
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.tags() })
+      for (const key of tagCountKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
+    } finally {
+      invalidate.mockRestore()
+    }
   })
 })

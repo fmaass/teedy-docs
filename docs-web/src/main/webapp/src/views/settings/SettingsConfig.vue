@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { reactive, ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useMutation, useQuery } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
+import { queryKeys, tagCountKeys } from '../../api/queryKeys'
 import api from '../../api/client'
 import { getSmtpConfig, saveSmtpConfig, smtpEnvManagedFields, cleanStorage, cleanStorageDryRun, saveFooterLinks, type SmtpConfig, type SmtpEnvManagedField, type FooterLink } from '../../api/app'
 import { SUPPORTED_LANGUAGES } from '../../constants/languages'
@@ -21,6 +22,7 @@ import { useConfirmDanger } from '../../composables/useConfirmDanger'
 const { t } = useI18n()
 const toast = useToast()
 const { confirmDanger } = useConfirmDanger()
+const queryClient = useQueryClient()
 const invalidateAppInfo = useInvalidateAppInfo()
 // #256: the OCR hint names the instance rather than the product. Shared theme query — the
 // same cache entry the sidebar and About dialog already read, so no extra request.
@@ -226,6 +228,10 @@ async function handleCleanStorage() {
           life: 5000,
         })
         invalidateAppInfo()
+        // The cleanup also deletes orphan tags and unlinks them from surviving documents, so the
+        // tag list and every cached tag count are stale (TEEDY-237).
+        queryClient.invalidateQueries({ queryKey: queryKeys.tags() })
+        for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
       } catch {
         toast.add({ severity: 'error', summary: t('ui.config.clean_storage_failed'), life: 3000 })
       } finally {
