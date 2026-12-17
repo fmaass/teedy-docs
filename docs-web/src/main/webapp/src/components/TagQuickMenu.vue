@@ -176,10 +176,80 @@ function clampPanelIntoViewport() {
   const container = popover.value?.container as HTMLElement | undefined
   if (!container) return
 
+  // The marker first: the block-axis clamp reads the margin the flip marker sets, and a stale
+  // marker would have it correct a phantom edge.
+  reconcileFlipMarker(container)
   // Both axes, every time: they correct independent insets, so an inline axis that is already
   // where it belongs must not return before the block axis has been looked at.
   clampPanelInlineAxis(container)
   clampPanelBlockAxis(container)
+}
+
+// TEEDY-132. `alignOverlay` ADDS `.p-popover-flipped` (and `data-p-popover-flipped`) whenever
+// the panel it just placed starts above its anchor, and has no branch that takes them off. A
+// flipped menu whose filtered list then shrinks is re-placed BELOW the row by the very next
+// `alignOverlay` — the content ResizeObserver runs it — yet keeps the downward arrow and the
+// -10px flip margin that only make sense above it.
+//
+// The test is PrimeVue's own, mirrored rather than re-derived: the panel's rendered top against
+// the anchor's, the comparison `alignOverlay` adds the marker on (its `getOffset` adds the same
+// scroll offset to both sides, so client rects compare the same). Asking afresh "would it fit
+// below?" would be a second authority that can disagree with the placement actually written;
+// this only removes a marker the current placement no longer earns, and the next flip puts it
+// back. It rides the placement watch below, so it runs when the popover realigns — on a
+// content-size change — and never on a keystroke that leaves the panel's size alone.
+//
+// One more condition, and it never flips anything — it only declines to un-flip. PrimeVue's fit
+// test leaves the popover margin out, so a panel it places below with less than the gutter to
+// spare ends up to 10px past the viewport bottom once it wears the ordinary +10px margin; the
+// stale flip's -10px is what was holding it on screen. There the marker stays: a wrong arrow on
+// a reachable panel beats a panel cut off at the bottom. Measured by putting the ordinary margin
+// on and reading it back, so the theme's gutter is never restated here.
+//
+// The same interval reached from the other side: once the marker is off, the list can widen
+// again by less than it takes PrimeVue to flip, into that same too-little-gutter band, and the
+// panel would end past the bottom. So the marker this pass took off goes back on there — the
+// state is then the one this panel would have had had the filter narrowed straight to its
+// current size, whichever way it got there. Restoring rather than shrinking the gap: a reduced
+// inline margin would override the flip class's own margin on PrimeVue's next real flip unless
+// cleared at exactly the right moment, and a gap under the arrow's height lays the arrow over
+// the row. Only a marker removed here is restored; a menu that never flipped keeps PrimeVue's
+// placement as it is.
+let droppedFlipMarker: { withClass: boolean } | null = null
+
+function reconcileFlipMarker(container: HTMLElement) {
+  const flippedClass = container.classList.contains('p-popover-flipped')
+  const flipped = flippedClass || container.hasAttribute('data-p-popover-flipped')
+  if (!flipped && !droppedFlipMarker) return
+  // No anchor, no evidence that the panel sits below it: leave PrimeVue's marker as it is.
+  const anchor = popover.value?.target as HTMLElement | null | undefined
+  if (!anchor) return
+  if (container.getBoundingClientRect().top < anchor.getBoundingClientRect().top) return
+
+  if (!flipped) {
+    if (fitsAboveViewportBottom(container)) return
+    if (droppedFlipMarker?.withClass) container.classList.add('p-popover-flipped')
+    container.setAttribute('data-p-popover-flipped', 'true')
+    return
+  }
+
+  container.classList.remove('p-popover-flipped')
+  if (!fitsAboveViewportBottom(container)) {
+    if (flippedClass) container.classList.add('p-popover-flipped')
+    return
+  }
+  container.removeAttribute('data-p-popover-flipped')
+  droppedFlipMarker = { withClass: flippedClass }
+}
+
+// LAYOUT metrics, for the reason given on the inline-axis clamp: the enter animation's
+// `scale(0.93)` makes the client rect read up to 7% short for its first frames.
+function fitsAboveViewportBottom(container: HTMLElement): boolean {
+  const placed = Number.parseFloat(container.style.top)
+  if (Number.isNaN(placed)) return false
+  const margin = Number.parseFloat(getComputedStyle(container).marginTop) || 0
+  const bottom = placed - window.scrollY + margin + container.offsetHeight
+  return bottom <= document.documentElement.clientHeight + 0.5
 }
 
 function clampPanelInlineAxis(container: HTMLElement) {
@@ -277,17 +347,30 @@ function clampPanelBlockAxis(container: HTMLElement) {
 // inline style on the popover's container, which is what `absolutePosition` documents itself
 // as doing, rather than any particular internal call order.
 let panelStyleObserver: MutationObserver | null = null
+// The style watch alone misses one case (TEEDY-132): a panel that shrinks again while already
+// placed below its row is re-placed by `alignOverlay` with byte-identical inline styles, and an
+// unchanged style is no mutation — so a flip marker kept on the previous size (it would not
+// have fit with the gutter) is never looked at again, though the smaller panel now fits. Its
+// SIZE did change, so the same pass also runs on resize. It cannot feed itself: it writes only
+// the insets and the flip class, and neither changes the border box being observed.
+let panelSizeObserver: ResizeObserver | null = null
 
 function watchPanelPlacement() {
   const container = popover.value?.container as HTMLElement | undefined
   if (!container || panelStyleObserver) return
   panelStyleObserver = new MutationObserver(clampPanelIntoViewport)
   panelStyleObserver.observe(container, { attributeFilter: ['style'] })
+  panelSizeObserver = new ResizeObserver(clampPanelIntoViewport)
+  panelSizeObserver.observe(container)
 }
 
 function unwatchPanelPlacement() {
   panelStyleObserver?.disconnect()
   panelStyleObserver = null
+  panelSizeObserver?.disconnect()
+  panelSizeObserver = null
+  // The next open is a new panel with no marker of this pass's to restore.
+  droppedFlipMarker = null
 }
 
 // Dismissal on an outside RIGHT-click (#234). PrimeVue dismisses a Popover on an outside

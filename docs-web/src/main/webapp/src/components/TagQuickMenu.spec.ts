@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import PrimeVue from 'primevue/config'
+import RealPopover from 'primevue/popover'
 import TagQuickMenu from './TagQuickMenu.vue'
 import { type Tag } from '../api/tag'
 import { type DocumentListItem } from '../api/document'
@@ -104,6 +105,18 @@ function mountMenu(
 function optionByText(wrapper: ReturnType<typeof mountMenu>, name: string) {
   return wrapper.findAll('.tqm-option').find((o) => o.text() === name)
 }
+
+// jsdom has no ResizeObserver; the component watches the open panel's size with one. Suites that
+// exercise that watch swap in a recording observer of their own.
+beforeAll(() => {
+  if (typeof globalThis.ResizeObserver !== 'function') {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+  }
+})
 
 beforeEach(() => {
   popoverShow.mockClear()
@@ -580,5 +593,436 @@ describe('TagQuickMenu — synonym matches (#280)', () => {
     await input.trigger('keydown.enter')
 
     expect(wrapper.emitted('addTag')).toEqual([['t1']])
+  })
+})
+
+// TEEDY-132 — PrimeVue's `alignOverlay` tags a panel it placed ABOVE its anchor
+// `.p-popover-flipped` (inverted arrow, negative block margin) but never takes the tag off. Its
+// own content ResizeObserver re-runs it whenever the panel changes size, so a flipped menu whose
+// filtered list shrank gets placed BELOW the row again while still wearing the flipped arrow and
+// margin. The placement here is PrimeVue's real `alignOverlay` (and through it the real
+// `absolutePosition`), so the flip decision under test is PrimeVue's own, not a restatement of it.
+describe('TagQuickMenu — the flip marker follows the placement (TEEDY-132)', () => {
+  const realAlignOverlay = (RealPopover as unknown as { methods: { alignOverlay(this: unknown): void } })
+    .methods.alignOverlay
+
+  // The popover stub, plus the two pieces of state the real `alignOverlay` reads off its
+  // instance and the realign itself — invoked by the test exactly where PrimeVue invokes it:
+  // once on enter, then on every content-size change its ResizeObserver delivers.
+  const RealigningPopoverStub = {
+    ...PopoverStub,
+    data() {
+      return { container: null as HTMLElement | null, target: null as HTMLElement | null, isUnstyled: false }
+    },
+    methods: {
+      ...PopoverStub.methods,
+      show(this: { target: HTMLElement | null }, event: Event, target?: HTMLElement) {
+        popoverShow(event, target)
+        this.target = target ?? null
+      },
+      alignOverlay(this: unknown) {
+        realAlignOverlay.call(this)
+      },
+    },
+  }
+
+  // jsdom has no layout engine, so the geometry the browser would report is supplied here: an
+  // 800px-tall viewport, the right-clicked row at 600–640px, and a panel whose rendered top is
+  // the inset PrimeVue wrote plus its computed top margin. The margins are the theme's, put in
+  // a real stylesheet so the component reads them back the way it does in a browser: the 10px
+  // popover gutter pushes the panel down, and the flip marker turns it into a 10px pull up.
+  const VIEWPORT = { width: 1024, height: 800 }
+  const ROW = { top: 600, height: 40, left: 20, width: 900 }
+  const GUTTER = 10
+  // Room below the row: a panel up to this tall fits under it, one pixel more flips.
+  const ROOM_BELOW = VIEWPORT.height - ROW.top - ROW.height
+
+  const restore: Array<() => void> = []
+  function stubProperty(target: object, key: string, value: unknown) {
+    const own = Object.getOwnPropertyDescriptor(target, key)
+    Object.defineProperty(target, key, { value, configurable: true })
+    restore.push(() => (own ? Object.defineProperty(target, key, own) : delete (target as Record<string, unknown>)[key]))
+  }
+
+  // jsdom has no ResizeObserver either. This one records what the component observes, so a
+  // size change can be delivered to it the way a browser would: only for a box whose size
+  // actually changed, and only while the observer is still connected.
+  const resizeObservers = new Set<RecordingResizeObserver>()
+  class RecordingResizeObserver {
+    readonly targets = new Set<Element>()
+    constructor(readonly callback: ResizeObserverCallback) {
+      resizeObservers.add(this)
+    }
+    observe(target: Element) {
+      this.targets.add(target)
+    }
+    unobserve(target: Element) {
+      this.targets.delete(target)
+    }
+    disconnect() {
+      this.targets.clear()
+    }
+  }
+  function observersOf(target: Element) {
+    return [...resizeObservers].filter((observer) => observer.targets.has(target))
+  }
+  async function deliverResize(target: Element) {
+    for (const observer of observersOf(target)) {
+      observer.callback([{ target } as ResizeObserverEntry], observer as unknown as ResizeObserver)
+      await flushPromises()
+    }
+  }
+
+  beforeEach(() => {
+    resizeObservers.clear()
+    stubProperty(globalThis, 'ResizeObserver', RecordingResizeObserver)
+    stubProperty(window, 'innerWidth', VIEWPORT.width)
+    stubProperty(window, 'innerHeight', VIEWPORT.height)
+    stubProperty(document.documentElement, 'clientWidth', VIEWPORT.width)
+    stubProperty(document.documentElement, 'clientHeight', VIEWPORT.height)
+    const theme = document.createElement('style')
+    theme.textContent =
+      `.popover-stub { margin-top: ${GUTTER}px } .popover-stub.p-popover-flipped { margin-top: -${GUTTER}px }`
+    document.head.appendChild(theme)
+    restore.push(() => theme.remove())
+  })
+  afterEach(() => restore.splice(0).reverse().forEach((undo) => undo()))
+
+  function rect(top: number, left: number, height: number, width: number): DOMRect {
+    return { top, left, height, width, bottom: top + height, right: left + width, x: left, y: top } as DOMRect
+  }
+
+  function layoutRow(row: HTMLElement) {
+    row.getBoundingClientRect = () => rect(ROW.top, ROW.left, ROW.height, ROW.width)
+    Object.defineProperty(row, 'offsetHeight', { value: ROW.height, configurable: true })
+    Object.defineProperty(row, 'offsetWidth', { value: ROW.width, configurable: true })
+  }
+
+  function isFlipped(panel: HTMLElement): boolean {
+    return panel.classList.contains('p-popover-flipped')
+  }
+
+  function layoutPanel(panel: HTMLElement, size: { height: number }) {
+    const width = 300
+    panel.getBoundingClientRect = () => {
+      const inset = Number.parseFloat(panel.style.top) || 0
+      const margin = Number.parseFloat(getComputedStyle(panel).marginTop) || 0
+      return rect(inset + margin, ROW.left, size.height, width)
+    }
+    Object.defineProperty(panel, 'offsetHeight', { get: () => size.height, configurable: true })
+    Object.defineProperty(panel, 'offsetWidth', { value: width, configurable: true })
+    // A rendered panel has an offset parent. Without one, `absolutePosition` measures it by
+    // toggling its inline `visibility`/`display`, and those writes are style mutations a browser
+    // never makes for an open menu — they would wake the style observer on every realign and
+    // hide a realign that changes nothing in the inline styles.
+    Object.defineProperty(panel, 'offsetParent', { value: document.body, configurable: true })
+  }
+
+  // Opens the menu on a laid-out row and lets PrimeVue place a panel of `height`, as its enter
+  // hook does, before emitting `show`.
+  async function openAt(height: number) {
+    const wrapper = mount(TagQuickMenu, {
+      props: { document: makeDoc(['t1']), allTags, tagCounts: {} },
+      attachTo: document.body,
+      global: { plugins: [PrimeVue, makeRouter()], stubs: { Popover: RealigningPopoverStub } },
+    })
+    attachedMenus.push(wrapper)
+    const row = attachedRow()
+    layoutRow(row)
+    wrapper.vm.show(rightClickOn(row))
+    await afterFrame()
+    await flushPromises()
+
+    const stub = wrapper.findComponent(RealigningPopoverStub)
+    const vm = stub.vm as unknown as { container: HTMLElement; target: HTMLElement | null; alignOverlay(): void }
+    const size = { height }
+    layoutPanel(vm.container, size)
+    vm.alignOverlay()
+    stub.vm.$emit('show')
+    await flushPromises()
+
+    // A browser's resize delivery when the panel changes size. The popover's own content
+    // ResizeObserver is created in its enter hook, before `show`, so it is delivered first and
+    // realigns; every observer the component holds on the panel follows in the same delivery,
+    // each after a microtask checkpoint (where the style MutationObserver runs). A size that does
+    // not change is not delivered at all. `componentFirst` reverses the order, for an engine
+    // that does not deliver in creation order.
+    const resizeTo = async (next: number, { componentFirst = false } = {}) => {
+      if (next === size.height) return
+      size.height = next
+      if (componentFirst) await deliverResize(vm.container)
+      vm.alignOverlay()
+      await flushPromises()
+      if (!componentFirst) await deliverResize(vm.container)
+    }
+    return { wrapper, row, vm, stub, panel: vm.container, resizeTo }
+  }
+
+  it('drops the flip marker once the shrunk panel is placed below its row again, and lets PrimeVue re-flip it', async () => {
+    const { panel, resizeTo } = await openAt(400)
+    expect(isFlipped(panel), 'PREMISE: a 400px panel under a row 160px off the bottom flips above it').toBe(true)
+
+    await resizeTo(100)
+
+    expect(Number.parseFloat(panel.style.top), 'PrimeVue itself placed the shrunk panel below the row').toBe(
+      ROW.top + ROW.height,
+    )
+    expect(isFlipped(panel), 'the panel placed below its row no longer carries the flipped arrow and margin').toBe(false)
+    expect(panel.hasAttribute('data-p-popover-flipped')).toBe(false)
+    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(ROW.top + ROW.height)
+
+    // The marker is PrimeVue's to set: a panel that grows back past the room below flips again.
+    await resizeTo(400)
+    expect(isFlipped(panel), 'grown past the room below, PrimeVue flips it again').toBe(true)
+  })
+
+  it('leaves a panel that never flipped exactly as PrimeVue placed it when it shrinks', async () => {
+    const { panel, resizeTo } = await openAt(120)
+    expect(isFlipped(panel)).toBe(false)
+    const placedTop = panel.style.top
+
+    await resizeTo(60)
+
+    expect(isFlipped(panel)).toBe(false)
+    expect(panel.hasAttribute('data-p-popover-flipped')).toBe(false)
+    expect(panel.style.top).toBe(placedTop)
+  })
+
+  // PrimeVue's fit test leaves the margin out, so a panel it places below with less than the
+  // gutter to spare only stays on screen because the stale flip's margin is pulling it up by
+  // the same amount. Dropping the marker there trades a wrong arrow for a panel cut off at the
+  // bottom; it is dropped only where the panel, with the gutter, really fits under the row.
+  it.each([0, 1, 5, 9])(
+    'keeps a panel with %ipx to spare under its row on screen, flip marker and all',
+    async (spare) => {
+      const { panel, resizeTo } = await openAt(400)
+      await resizeTo(ROOM_BELOW - spare)
+
+      expect(Number.parseFloat(panel.style.top), 'PrimeVue placed it below the row').toBe(ROW.top + ROW.height)
+      expect(panel.getBoundingClientRect().bottom, 'the panel ends inside the viewport').toBeLessThanOrEqual(
+        VIEWPORT.height,
+      )
+      expect(isFlipped(panel), 'without the marker it would end past the viewport bottom').toBe(true)
+    },
+  )
+
+  it('un-flips once the panel fits under its row with the gutter, and leaves PrimeVue\'s own flip boundary alone', async () => {
+    const fits = await openAt(400)
+    await fits.resizeTo(ROOM_BELOW - GUTTER)
+    expect(isFlipped(fits.panel), `a ${ROOM_BELOW - GUTTER}px panel plus the gutter fits the ${ROOM_BELOW}px below`).toBe(
+      false,
+    )
+    expect(fits.panel.getBoundingClientRect().bottom).toBe(VIEWPORT.height)
+
+    const tooTall = await openAt(400)
+    await tooTall.resizeTo(ROOM_BELOW + 1)
+    expect(isFlipped(tooTall.panel), `a ${ROOM_BELOW + 1}px panel still goes above`).toBe(true)
+  })
+
+  // A flipped panel taller than the room ABOVE its row is pinned by PrimeVue to the viewport
+  // top, where the flip margin pulls it 10px off screen; the block-axis clamp (#284 follow-up)
+  // puts it back, and has to again after every realign.
+  it('keeps a flipped panel pinned to the viewport top on screen across a realign', async () => {
+    const { panel, resizeTo } = await openAt(700)
+    expect(isFlipped(panel), 'PREMISE: a 700px panel flips').toBe(true)
+    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(0)
+
+    await resizeTo(650)
+
+    expect(isFlipped(panel)).toBe(true)
+    expect(panel.getBoundingClientRect().top, 'the realigned panel starts inside the viewport').toBeGreaterThanOrEqual(0)
+  })
+
+  it('judges the placement that stands once a burst of realigns settles, not the first of them', async () => {
+    const { panel, vm } = await openAt(400)
+    const size = { height: 100 }
+    layoutPanel(panel, size)
+    vm.alignOverlay()
+    size.height = 400
+    vm.alignOverlay()
+    await flushPromises()
+
+    expect(isFlipped(panel), 'the shrink was overtaken by a regrow before the observer ran').toBe(true)
+  })
+
+  it('leaves the marker alone when there is no anchor to measure against', async () => {
+    const { panel, vm } = await openAt(400)
+    expect(isFlipped(panel)).toBe(true)
+    vm.target = null
+    panel.style.top = `${ROW.top + ROW.height}px`
+    await flushPromises()
+
+    expect(isFlipped(panel), 'no anchor means no evidence the panel fits below').toBe(true)
+  })
+
+  it('touches only its own panel, never another flipped popover on the page', async () => {
+    const other = document.createElement('div')
+    other.className = 'p-popover p-popover-flipped'
+    document.body.appendChild(other)
+    try {
+      const { panel, resizeTo } = await openAt(400)
+      await resizeTo(100)
+      expect(isFlipped(panel)).toBe(false)
+      expect(other.classList.contains('p-popover-flipped')).toBe(true)
+    } finally {
+      other.remove()
+    }
+  })
+
+  // A second shrink that PrimeVue places exactly where the first one was writes byte-identical
+  // inline styles, so nothing about the panel's style changes; only its size does.
+  it('drops the marker on a second shrink that leaves the inline placement unchanged', async () => {
+    const { panel, resizeTo } = await openAt(400)
+    await resizeTo(ROOM_BELOW - 5)
+    expect(isFlipped(panel), 'PREMISE: 155px plus the gutter would end past the bottom, so it stays flipped').toBe(true)
+    const placedAfterFirstShrink = panel.getAttribute('style')
+
+    await resizeTo(100)
+
+    expect(panel.getAttribute('style'), 'PREMISE: PrimeVue re-placed the panel with identical inline styles').toBe(
+      placedAfterFirstShrink,
+    )
+    expect(isFlipped(panel), 'a 100px panel with 60px to spare below its row drops the flip marker').toBe(false)
+    expect(panel.hasAttribute('data-p-popover-flipped')).toBe(false)
+    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(ROW.top + ROW.height)
+    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(VIEWPORT.height)
+  })
+
+  it.each([
+    [ROOM_BELOW - GUTTER, false],
+    [ROOM_BELOW - GUTTER + 1, true],
+  ])('on a size-only change to %ipx, un-flips only where the panel still ends on screen (flipped: %s)', async (height, flipped) => {
+    const { panel, resizeTo } = await openAt(400)
+    await resizeTo(ROOM_BELOW - 5)
+    expect(isFlipped(panel), 'PREMISE: the first shrink keeps the marker').toBe(true)
+
+    await resizeTo(height)
+
+    expect(isFlipped(panel)).toBe(flipped)
+    expect(panel.getBoundingClientRect().bottom, 'the panel ends inside the viewport').toBeLessThanOrEqual(VIEWPORT.height)
+  })
+
+  it.each([false, true])('reaches the same placement whichever resize callback runs first (component first: %s)', async (componentFirst) => {
+    const { panel, resizeTo } = await openAt(400)
+    await resizeTo(ROOM_BELOW - 5, { componentFirst })
+    await resizeTo(100, { componentFirst })
+    expect(isFlipped(panel)).toBe(false)
+
+    await resizeTo(400, { componentFirst })
+    expect(isFlipped(panel), 'grown past the room below, PrimeVue flips it again').toBe(true)
+  })
+
+  it('holds one size watch on the panel while the menu is up and none after it closes', async () => {
+    const { panel, stub } = await openAt(400)
+    expect(observersOf(panel), 'one watch while open').toHaveLength(1)
+
+    stub.vm.$emit('show')
+    await flushPromises()
+    expect(observersOf(panel), 'a repeated show does not stack a second watch').toHaveLength(1)
+
+    stub.vm.$emit('hide')
+    await flushPromises()
+    expect(observersOf(panel), 'closing the menu releases the watch').toHaveLength(0)
+  })
+
+  // The other way a realign can land: the panel keeps its size but PrimeVue writes a DIFFERENT
+  // placement — here the anchor row has moved up, so the same panel now fits below it. No size
+  // changed, so no resize is delivered; only the style watch sees the new placement.
+  it('re-evaluates when PrimeVue re-places the panel with new inline styles and no size change', async () => {
+    const { row, vm, panel } = await openAt(400)
+    expect(isFlipped(panel), 'PREMISE: a 400px panel under a row 160px off the bottom flips above it').toBe(true)
+    const placedAbove = panel.getAttribute('style')
+
+    const movedRowTop = 200
+    row.getBoundingClientRect = () => rect(movedRowTop, ROW.left, ROW.height, ROW.width)
+    vm.alignOverlay()
+    await flushPromises()
+
+    expect(panel.getAttribute('style'), 'PREMISE: PrimeVue wrote a different placement').not.toBe(placedAbove)
+    expect(Number.parseFloat(panel.style.top), 'PREMISE: PrimeVue placed it below the moved row').toBe(
+      movedRowTop + ROW.height,
+    )
+    expect(observersOf(panel), 'PREMISE: the size watch is attached; no resize is delivered to it here').toHaveLength(1)
+    expect(isFlipped(panel), 'the re-placed panel below its row drops the flip marker').toBe(false)
+    expect(panel.hasAttribute('data-p-popover-flipped')).toBe(false)
+  })
+
+  // Below the row, a panel between ROOM_BELOW - GUTTER and ROOM_BELOW tall is where PrimeVue's
+  // fit test (no margin) and the rendered box (+gutter) disagree. Once a menu has flipped in
+  // this open, its state must be a function of its CURRENT height alone, whatever order the
+  // filter narrowed and widened it in: flipped above the room, and inside the disagreement
+  // interval, so it ends on screen; un-flipped only where it fits with the gutter.
+  const expectedFlip = (height: number) => height > ROOM_BELOW - GUTTER
+  const sequencesAfterAFlip: Array<[string, number[]]> = [
+    ['shrink to fit, regrow into the gutter interval', [100, ROOM_BELOW - 5]],
+    ['regrow to exactly the room below', [100, ROOM_BELOW]],
+    ['shrink just inside the fit, regrow by a few px', [ROOM_BELOW - GUTTER - 4, ROOM_BELOW - 5]],
+    ['grow, grow into the interval', [100, ROOM_BELOW - GUTTER, ROOM_BELOW - 1]],
+    ['grow into the interval, then shrink to fit again', [100, ROOM_BELOW - 5, 120]],
+    ['grow past the room, then shrink into the interval', [100, ROOM_BELOW + 1, ROOM_BELOW - 5]],
+    ['interval, fit, interval, fit', [ROOM_BELOW - 5, ROOM_BELOW - GUTTER - 4, ROOM_BELOW - 5, 100]],
+  ]
+  it.each(sequencesAfterAFlip.flatMap(([name, heights]) => [false, true].map((first) => [name, heights, first] as const)))(
+    'after a flip, %s: on screen at every step, flipped only where it must be (component first: %s)',
+    async (_name, heights, componentFirst) => {
+      const { panel, resizeTo } = await openAt(400)
+      expect(isFlipped(panel), 'PREMISE: opened flipped').toBe(true)
+
+      for (const height of heights) {
+        await resizeTo(height, { componentFirst })
+        const box = panel.getBoundingClientRect()
+        expect(box.bottom, `${height}px: the panel ends inside the viewport`).toBeLessThanOrEqual(VIEWPORT.height)
+        expect(box.top, `${height}px: the panel starts inside the viewport`).toBeGreaterThanOrEqual(0)
+        expect(isFlipped(panel), `${height}px: flip marker`).toBe(expectedFlip(height))
+        expect(panel.hasAttribute('data-p-popover-flipped'), `${height}px: flip attribute`).toBe(expectedFlip(height))
+      }
+    },
+  )
+
+  // The menu component outlives one open: the next right-click reuses it. A marker this pass
+  // took off in an earlier open is not this open's to restore.
+  it('forgets a marker it dropped once the menu closes', async () => {
+    const { wrapper, row, vm, stub, panel, resizeTo } = await openAt(400)
+    await resizeTo(100)
+    expect(isFlipped(panel), 'PREMISE: un-flipped in the first open').toBe(false)
+    stub.vm.$emit('hide')
+    await flushPromises()
+
+    wrapper.vm.show(rightClickOn(row))
+    await afterFrame()
+    await flushPromises()
+    vm.alignOverlay()
+    stub.vm.$emit('show')
+    await flushPromises()
+    expect(isFlipped(panel), 'PREMISE: the second open places the 100px panel below').toBe(false)
+
+    await resizeTo(ROOM_BELOW - 5)
+
+    expect(isFlipped(panel), 'a panel that never flipped in this open is left as PrimeVue placed it').toBe(false)
+    expect(panel.hasAttribute('data-p-popover-flipped')).toBe(false)
+  })
+
+  // The other side of the same interval: a menu that never flipped is PrimeVue's placement, left
+  // as it is — no flip is ever introduced here that PrimeVue did not make.
+  it('never flips a panel that never flipped, even when it grows into the gutter interval', async () => {
+    const { panel, resizeTo } = await openAt(100)
+    expect(isFlipped(panel), 'PREMISE: opened below').toBe(false)
+    const placedTop = panel.style.top
+
+    await resizeTo(ROOM_BELOW - 5)
+
+    expect(panel.style.top).toBe(placedTop)
+    expect(isFlipped(panel)).toBe(false)
+    expect(panel.hasAttribute('data-p-popover-flipped')).toBe(false)
+  })
+
+  it('re-evaluates on a realign, not on a keystroke that leaves the panel size unchanged', async () => {
+    const { wrapper, row } = await openAt(400)
+    const reads = vi.spyOn(row, 'getBoundingClientRect')
+
+    await wrapper.find('input.tqm-filter-input').setValue('Rec')
+    await flushPromises()
+
+    expect(reads).not.toHaveBeenCalled()
   })
 })

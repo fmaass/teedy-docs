@@ -476,4 +476,90 @@ test.describe('at a phone width, on an isolated account', () => {
     expect(afterResize.rowCount, 'the list really shrank').toBeLessThan(g.rowCount)
     expectPanelInsideViewport(afterResize, 'after a content resize re-aligned the panel')
   })
+
+  // TEEDY-132. PrimeVue's `alignOverlay` tags a panel it placed above its anchor
+  // `.p-popover-flipped` — downward arrow, negative block margin — and never takes the tag off.
+  // A menu that opened flipped and then shrank under a search was re-placed BELOW the row by the
+  // popover's own ResizeObserver, still pointing down at nothing with its margin pulled up into
+  // the row. The flip needs a viewport short enough that the full list does not fit under the
+  // row but a one-match list does, so that height is CALIBRATED from this account's own row and
+  // panel rather than guessed, and both halves of the premise are asserted.
+  test('a flipped quick menu that shrinks back under its row drops the flip (TEEDY-132)', async ({
+    page,
+    baseURL,
+    cleanup,
+  }) => {
+    test.skip(isMobileViewport(page), NO_TOUCH_CONTEXTMENU)
+    test.setTimeout(60_000)
+
+    const username = await createGeometryUser(baseURL!)
+    const asUser = await openGeometryUserRequest(baseURL!, username)
+    const { docTitle, shortName } = await seed(asUser, cleanup)
+    cleanup.defer('delete the geometry user', () => deleteGeometryUser(baseURL!, username))
+    cleanup.defer('dispose the geometry user API context', () => asUser.dispose())
+
+    const panel = page.locator('.p-popover')
+    const filter = page.locator('.p-popover input.tqm-filter-input')
+    const settled = () =>
+      page.waitForFunction(() => {
+        const el = document.querySelector('.p-popover')
+        return !!el && getComputedStyle(el).transform === 'none'
+      })
+    const place = () =>
+      page.evaluate(() => {
+        const box = document.querySelector<HTMLElement>('.p-popover')!
+        const arrow = getComputedStyle(box, '::before')
+        return {
+          rowTop: document.querySelector('tbody tr')!.getBoundingClientRect().top,
+          rowBottom: document.querySelector('tbody tr')!.getBoundingClientRect().bottom,
+          panelTop: box.getBoundingClientRect().top,
+          panelBottom: box.getBoundingClientRect().bottom,
+          panelHeight: box.offsetHeight,
+          arrowPointsUp: arrow.borderTopColor === 'rgba(0, 0, 0, 0)' && arrow.borderBottomColor !== 'rgba(0, 0, 0, 0)',
+        }
+      })
+
+    await login(page, username, GEOMETRY_USER_PASSWORD)
+    await openQuickMenu(page, docTitle)
+    await expect(page.locator('tbody tr'), 'the fresh account lists only the seeded row').toHaveCount(1)
+    await filter.fill(shortName)
+    await expect(page.locator('.p-popover .tqm-option')).toHaveCount(1)
+    await settled()
+    const narrowed = await place()
+    await filter.press('Escape')
+    await expect(panel).toHaveCount(0)
+
+    // Room under the row for the one-match panel plus the theme's 10px gutter, with margin to
+    // spare — and, as asserted below, not for the full list.
+    const width = page.viewportSize()!.width
+    await page.setViewportSize({ width, height: Math.ceil(narrowed.rowBottom + narrowed.panelHeight + 40) })
+    await openQuickMenu(page, docTitle)
+    await settled()
+    await expect(panel, 'PREMISE: the full list does not fit under the row, so PrimeVue flips it').toHaveClass(
+      /p-popover-flipped/,
+    )
+    const flipped = await place()
+    // Starts above the row — the test `alignOverlay` flips on. It need not END above it: with
+    // less room over the row than the panel is tall, PrimeVue pins the flipped panel to the
+    // viewport top and it overlaps its own row.
+    expect(flipped.panelTop, 'PREMISE: the flipped panel starts above its row').toBeLessThan(flipped.rowTop)
+
+    await filter.fill(shortName)
+    await expect(page.locator('.p-popover .tqm-option')).toHaveCount(1)
+    await expect(panel, 'the shrunk panel, placed under its row again, no longer wears the flip').not.toHaveClass(
+      /p-popover-flipped/,
+    )
+    await settled()
+    const unflipped = await place()
+    expect(unflipped.panelTop, 'the panel renders below its row').toBeGreaterThanOrEqual(unflipped.rowBottom)
+    expect(unflipped.arrowPointsUp, 'the arrow points up at the row again').toBe(true)
+    expect(unflipped.panelBottom, 'and still ends inside the viewport').toBeLessThanOrEqual(
+      page.viewportSize()!.height,
+    )
+
+    // The flip stays PrimeVue's decision: clearing the search grows the panel back past the
+    // room under the row, and it flips again.
+    await filter.fill('')
+    await expect(panel, 'the regrown panel flips above the row again').toHaveClass(/p-popover-flipped/)
+  })
 })
