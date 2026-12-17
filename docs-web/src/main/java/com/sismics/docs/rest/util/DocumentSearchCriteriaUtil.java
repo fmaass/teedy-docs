@@ -17,7 +17,6 @@ import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoField;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
@@ -194,7 +193,14 @@ public class DocumentSearchCriteriaUtil {
             documentCriteria.setSimpleSearch(Joiner.on(" ").join(searchSimple.split(PARAMETER_WITH_MULTIPLE_VALUES_SEPARATOR)));
         }
         if (searchTitle != null) {
-            documentCriteria.getTitleList().addAll(Arrays.asList(searchTitle.split(PARAMETER_WITH_MULTIPLE_VALUES_SEPARATOR)));
+            for (String title : searchTitle.split(PARAMETER_WITH_MULTIPLE_VALUES_SEPARATOR)) {
+                // A blank term is a containment pattern every title, or every title with a space,
+                // matches; leaving it out makes an empty search[title] mean no title filter, like
+                // an empty search[full] or search[simple].
+                if (!title.isBlank()) {
+                    documentCriteria.getTitleList().add(title);
+                }
+            }
         }
         if (searchTag != null) {
             for (String tag : searchTag.split(PARAMETER_WITH_MULTIPLE_VALUES_SEPARATOR)) {

@@ -83,7 +83,7 @@ If a search `VALUE` is considered invalid, the search result will be empty.
   * A `VALUE` that is the name of an existing tag matches that tag only. Otherwise `VALUE` matches every tag whose name starts with it, unless the instance is configured for exact tag matching, in which case it matches nothing
   * An `*` in `VALUE` stands for any run of characters, in any position and as often as needed: `tag:inv*` matches every tag whose name starts with `inv`, `tag:*inv` every tag whose name ends with it, `tag:*inv*` every tag whose name contains it, and `tag:i*e` every tag whose name starts with `i` and ends with `e`. Writing an `*` is an explicit request, so it applies even when a tag is named exactly `VALUE`, and whatever the configured tag matching mode is. A tag actually named `VALUE` still takes precedence and is matched on its own
   * A `VALUE` made of asterisks only leaves nothing to match on, so `tag:*` matches no tag (and therefore no document)
-* Titles: several `title` can be specified, and the document must match any of the titles
-  * `title:VALUE`: the title of the document must be `VALUE`
+* Titles: several `title:` can be specified, and the title must contain all of them
+  * `title:VALUE`: the title of the document must contain `VALUE`, case is ignored and `VALUE` is matched literally
 * User
   * `by:VALUE`: the document creator's username must be `VALUE` with an exact match, the user must not be deleted

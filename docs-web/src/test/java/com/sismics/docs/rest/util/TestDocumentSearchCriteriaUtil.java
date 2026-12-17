@@ -433,6 +433,25 @@ public class TestDocumentSearchCriteriaUtil extends BaseTransactionalTest {
         Assertions.assertEquals(documentCriteria.getTitleList(), Arrays.asList(new String[]{"title1", "title2"}));
     }
 
+    /**
+     * A blank title term would bind as the pattern "%%" (or "% %"): it adds no title filter, like
+     * an empty search[full] or search[simple].
+     */
+    @Test
+    public void testHttpParamsTitleBlankTermsAreDropped() {
+        for (String searchTitle : new String[] {"", " ", ",", " , ,\t"}) {
+            DocumentCriteria documentCriteria = new DocumentCriteria();
+            DocumentSearchCriteriaUtil.addHttpSearchParams(documentCriteria, null, null, null, null, null, null,
+                    null, null, null, null, searchTitle, null, null, null, null, null);
+            Assertions.assertEquals(List.of(), documentCriteria.getTitleList(), "search[title]=\"" + searchTitle + "\"");
+        }
+
+        DocumentCriteria documentCriteria = new DocumentCriteria();
+        DocumentSearchCriteriaUtil.addHttpSearchParams(documentCriteria, null, null, null, null, null, null,
+                null, null, null, null, "title1, ,,title2", null, null, null, null, null);
+        Assertions.assertEquals(List.of("title1", "title2"), documentCriteria.getTitleList());
+    }
+
     @Test
     public void testHttpParamsUpdatedAfter()  {
         DocumentCriteria documentCriteria = new DocumentCriteria();

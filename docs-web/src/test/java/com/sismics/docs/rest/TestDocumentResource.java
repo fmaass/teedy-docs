@@ -262,7 +262,9 @@ public class TestDocumentResource extends BaseJerseyTest {
         Assertions.assertEquals(0, searchDocuments("mime:empty/void", document1Token));
         Assertions.assertEquals(1, searchDocuments("after:2010 before:2040-08 tag:super shared:yes lang:eng simple:title simple:description full:uranium", document1Token));
         Assertions.assertEquals(1, searchDocuments("title:My_super_title_document_3", document3Token));
-        Assertions.assertEquals(2, searchDocuments("title:My_super_title_document_3 title:My_super_title_document_4", document3Token));
+        Assertions.assertEquals(2, searchDocuments("title:My_super_title", document3Token));
+        Assertions.assertEquals(1, searchDocuments("title:My_super_title title:document_4", document3Token));
+        Assertions.assertEquals(0, searchDocuments("title:My_super_title_document_3 title:My_super_title_document_4", document3Token));
 
         // Search documents (nothing)
         Assertions.assertEquals(0, searchDocuments("random", document1Token));
@@ -499,7 +501,118 @@ public class TestDocumentResource extends BaseJerseyTest {
                 .get(JsonObject.class);
         return json.getJsonArray("documents").size();
     }
-    
+
+    /**
+     * Search documents and return the titles found.
+     *
+     * @param query Search query
+     * @param token Authentication token
+     * @return Titles of the documents found
+     */
+    private Set<String> searchTitles(String query, String token) {
+        JsonObject json = target().path("/document/list")
+                .queryParam("search", query)
+                .request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get(JsonObject.class);
+        Set<String> titles = new HashSet<>();
+        for (JsonValue document : json.getJsonArray("documents")) {
+            titles.add(document.asJsonObject().getString("title"));
+        }
+        return titles;
+    }
+
+    /**
+     * title: finds a word inside a multi-word title, case-insensitively, with the user's
+     * term taken literally (LIKE wildcards in it match only themselves).
+     */
+    @Test
+    public void testSearchTitleWord() {
+        clientUtil.createUser("document_title_word");
+        String token = clientUtil.login("document_title_word");
+        for (String title : Arrays.asList(
+                "Rechnung Hornbach 2024",
+                "Lieferschein Obi 2023",
+                "Kontoauszug",
+                "Rabatt 100% Aktion",
+                "Rabatt 1000 Aktion",
+                "a_b Vertrag",
+                "axb Vertrag",
+                "Achtung! Mahnung",
+                "Überweisung Miete")) {
+            target().path("/document").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                    .put(Entity.form(new Form()
+                            .param("title", title)
+                            .param("language", "eng")), JsonObject.class);
+        }
+
+        Assertions.assertEquals(Set.of("Rechnung Hornbach 2024"), searchTitles("title:Rechnung", token));
+        Assertions.assertEquals(Set.of("Rechnung Hornbach 2024"), searchTitles("title:rechnung", token));
+        Assertions.assertEquals(Set.of("Rechnung Hornbach 2024"), searchTitles("title:HORNBACH", token));
+        Assertions.assertEquals(Set.of("Überweisung Miete"), searchTitles("title:überweisung", token));
+        // The whole title still matches: it contains itself.
+        Assertions.assertEquals(Set.of("Kontoauszug"), searchTitles("title:Kontoauszug", token));
+        Assertions.assertEquals(Set.of(), searchTitles("title:Nichtvorhanden", token));
+
+        // Repeated title: terms must all match, like repeated tag: terms.
+        Assertions.assertEquals(Set.of("Rechnung Hornbach 2024"), searchTitles("title:Rechnung title:2024", token));
+        Assertions.assertEquals(Set.of(), searchTitles("title:Rechnung title:Obi", token));
+        Assertions.assertEquals(Set.of("Rechnung Hornbach 2024", "Lieferschein Obi 2023"), searchTitles("title:202", token));
+
+        // LIKE metacharacters and the escape character in the term are literal.
+        Assertions.assertEquals(Set.of("Rabatt 100% Aktion"), searchTitles("title:100%", token));
+        Assertions.assertEquals(Set.of("a_b Vertrag"), searchTitles("title:a_b", token));
+        Assertions.assertEquals(Set.of("Achtung! Mahnung"), searchTitles("title:achtung!", token));
+        Assertions.assertEquals(Set.of("Rabatt 100% Aktion"), searchTitles("title:%", token));
+        Assertions.assertEquals(Set.of("a_b Vertrag"), searchTitles("title:_", token));
+    }
+
+    /**
+     * An empty or blank search[title] adds no title filter: the list is the same as without it.
+     */
+    @Test
+    public void testSearchTitleParamBlank() {
+        clientUtil.createUser("document_title_blank");
+        String token = clientUtil.login("document_title_blank");
+        for (String title : Arrays.asList("Kontoauszug", "Rechnung Hornbach 2024")) {
+            target().path("/document").request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                    .put(Entity.form(new Form()
+                            .param("title", title)
+                            .param("language", "eng")), JsonObject.class);
+        }
+
+        Set<String> all = Set.of("Kontoauszug", "Rechnung Hornbach 2024");
+        Assertions.assertEquals(all, searchTitlesByParam(null, token));
+        for (String blank : new String[] {"", " ", " , "}) {
+            Assertions.assertEquals(all, searchTitlesByParam(blank, token), "search[title]=\"" + blank + "\"");
+        }
+        Assertions.assertEquals(Set.of("Rechnung Hornbach 2024"), searchTitlesByParam(" ,rechnung", token));
+    }
+
+    /**
+     * List documents through the search[title] query parameter and return the titles found.
+     *
+     * @param searchTitle Value of search[title], or null to leave the parameter out
+     * @param token Authentication token
+     * @return Titles of the documents found
+     */
+    private Set<String> searchTitlesByParam(String searchTitle, String token) {
+        jakarta.ws.rs.client.WebTarget target = target().path("/document/list");
+        if (searchTitle != null) {
+            target = target.queryParam("search[title]", searchTitle);
+        }
+        JsonObject json = target.request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get(JsonObject.class);
+        Set<String> titles = new HashSet<>();
+        for (JsonValue document : json.getJsonArray("documents")) {
+            titles.add(document.asJsonObject().getString("title"));
+        }
+        return titles;
+    }
+
     /**
      * Test ODT extraction.
      * 

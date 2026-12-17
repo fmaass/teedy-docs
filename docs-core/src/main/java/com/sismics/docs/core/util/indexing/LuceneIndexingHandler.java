@@ -23,6 +23,8 @@ import com.sismics.docs.core.util.jpa.PaginatedLists;
 import com.sismics.docs.core.util.jpa.QueryParam;
 import com.sismics.docs.core.util.jpa.SortCriteria;
 import com.sismics.util.ClasspathScanner;
+import com.sismics.util.context.ThreadLocalContext;
+import jakarta.persistence.EntityManager;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.standard.StandardAnalyzer;
 import org.apache.lucene.document.DocumentStoredFieldVisitor;
@@ -54,6 +56,9 @@ import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.ByteBuffersDirectory;
 import org.apache.lucene.store.NIOFSDirectory;
 
+import org.hibernate.dialect.Dialect;
+import org.hibernate.dialect.PostgreSQLDialect;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -125,6 +130,20 @@ public class LuceneIndexingHandler implements IndexingHandler {
     private static final Set<String> IDENTIFIER_FIELDS = Set.of("doctype", "id", "document_id");
 
     private static final Set<String> CONTENT_FIELDS = Set.of("content");
+
+    /**
+     * Escape character for LIKE patterns built from user input. Not a backslash: its meaning in a
+     * SQL string literal differs between H2 and PostgreSQL settings, while '!' is plain in both.
+     */
+    private static final char LIKE_ESCAPE = '!';
+
+    /**
+     * PostgreSQL's ICU root collation. lower() takes its case rules from the collation of its
+     * argument, and a database created with the C locale folds only A-Z by default, so "Ü" would
+     * never meet "ü". Folding under this collation gives the full Unicode rules on every such
+     * database, whatever locale it was created with.
+     */
+    private static final String UNICODE_FOLDING_COLLATION = "und-x-icu";
 
     /**
      * How many of a document's best-matching files the page-bounded highlight pass may look at before
@@ -501,9 +520,18 @@ public class LuceneIndexingHandler implements IndexingHandler {
             criteriaList.add("d.DOC_UPDATEDATE_D <= :updateDateMax");
             parameterMap.put("updateDateMax", criteria.getUpdateDateMax());
         }
+        // Each title term must appear somewhere in the title, ignoring case, and all terms must
+        // match: the same narrowing repeated tag: terms give. The term is taken literally, so
+        // "100%" or "a_b" never turn into wildcards.
         if (!criteria.getTitleList().isEmpty()) {
-            criteriaList.add("d.DOC_TITLE_C in :title");
-            parameterMap.put("title", criteria.getTitleList());
+            String collation = hasUnicodeCaseFoldingCollation() ? " collate \"" + UNICODE_FOLDING_COLLATION + "\"" : "";
+            int titleIndex = 0;
+            for (String title : criteria.getTitleList()) {
+                String parameterName = "title" + titleIndex++;
+                criteriaList.add("lower(d.DOC_TITLE_C" + collation + ") like lower(:" + parameterName + collation
+                        + ") escape '" + LIKE_ESCAPE + "'");
+                parameterMap.put(parameterName, "%" + escapeLike(title) + "%");
+            }
         }
         if (!criteria.getTagIdList().isEmpty()) {
             boolean orMode = "or".equalsIgnoreCase(criteria.getTagMode());
@@ -1035,5 +1063,47 @@ public class LuceneIndexingHandler implements IndexingHandler {
          * @throws Exception e
          */
         void run(IndexWriter indexWriter) throws Exception;
+    }
+
+    /**
+     * Whether title matching should fold case under {@link #UNICODE_FOLDING_COLLATION}.
+     *
+     * <p>Only PostgreSQL needs it: H2's lower() already applies Java's Unicode case rules. The
+     * collation exists only on a server built with ICU, and works only on a UTF8 database; a
+     * reference to it anywhere else fails the whole query, so the catalog is asked first and the
+     * search falls back to the database's own lower(). The answer is read per search instead of
+     * being cached, because it belongs to the database the entity manager is connected to.
+     *
+     * @return True if the current database can fold case under that collation
+     */
+    private static boolean hasUnicodeCaseFoldingCollation() {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Dialect dialect = em.getEntityManagerFactory().unwrap(SessionFactoryImplementor.class)
+                .getJdbcServices().getDialect();
+        if (!(dialect instanceof PostgreSQLDialect)) {
+            return false;
+        }
+        Object usable = em.createNativeQuery("select getdatabaseencoding() = 'UTF8' and exists "
+                        + "(select 1 from pg_collation where collname = :collation)")
+                .setParameter("collation", UNICODE_FOLDING_COLLATION)
+                .getSingleResult();
+        return Boolean.TRUE.equals(usable);
+    }
+
+    /**
+     * Make a user's term match only itself inside a LIKE pattern.
+     *
+     * @param term Raw search term
+     * @return Term with the LIKE wildcards and the escape character escaped
+     */
+    private static String escapeLike(String term) {
+        StringBuilder escaped = new StringBuilder(term.length());
+        for (char c : term.toCharArray()) {
+            if (c == LIKE_ESCAPE || c == '%' || c == '_') {
+                escaped.append(LIKE_ESCAPE);
+            }
+            escaped.append(c);
+        }
+        return escaped.toString();
     }
 }
