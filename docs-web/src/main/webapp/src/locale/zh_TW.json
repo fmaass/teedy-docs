@@ -1364,6 +1364,19 @@
     "strong": "強",
     "password_prompt": "請輸入密碼",
     "empty_message": "沒有可用選項",
-    "empty_filter_message": "找不到結果"
+    "empty_filter_message": "找不到結果",
+    "aria": {
+      "select_all": "已選取所有項目",
+      "unselect_all": "未選取任何項目",
+      "select_row": "已選取該列",
+      "unselect_row": "未選取該列",
+      "page_label": "第 {page} 頁",
+      "first_page": "第一頁",
+      "last_page": "最後一頁",
+      "rows_per_page": "每頁列數",
+      "previous": "上一個",
+      "next": "下一個",
+      "list_label": "選項清單"
+    }
   }
 }

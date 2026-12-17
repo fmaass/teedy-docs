@@ -8,6 +8,7 @@ import { tagCountKeys } from '../../api/queryKeys'
 import { getFileUrl, getDocumentZipUrl } from '../../api/file'
 import { fetchWatchingThumbnails } from '../../api/thumbnailReadiness'
 import { languageLabel } from '../../constants/languages'
+import { formatDate, DATE_LONG } from '../../utils/formatters'
 import Button from 'primevue/button'
 import Tabs from 'primevue/tabs'
 import TabList from 'primevue/tablist'
@@ -160,14 +161,6 @@ function onTabChange(value: string | number) {
   if (tab) router.push({ name: tab.route, params: { id: props.id } })
 }
 
-function formatDate(ts: number) {
-  return new Date(ts).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
-}
-
 async function handleDuplicate() {
   try {
     const { data } = await duplicateDocument(props.id)
@@ -240,7 +233,7 @@ function handleDelete() {
         <div class="doc-header-main">
           <h1>{{ doc.title }}</h1>
           <p class="doc-header-meta">
-            {{ formatDate(doc.create_date) }}
+            {{ formatDate(doc.create_date, DATE_LONG) }}
             <span v-if="doc.creator"> · <strong>{{ doc.creator }}</strong></span>
             <span v-if="doc.language" class="lang-badge">{{ languageLabel(doc.language) }}</span>
             <span v-if="doc.file_count"> · {{ t('ui.n_files', doc.file_count) }}</span>

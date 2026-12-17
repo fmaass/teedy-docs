@@ -45,8 +45,8 @@ test.describe('per-user UI language persistence (#82)', () => {
     await page.getByRole('option', { name: 'Deutsch', exact: true }).click()
     await expect(page.getByRole('heading', { name: DE_ACCOUNT_TITLE })).toBeVisible()
 
-    // 2. Log out (the header logout aria-label is "Logout" in both en and de).
-    await page.getByRole('button', { name: 'Logout' }).click()
+    // 2. Log out from the German UI (the header logout aria-label is "Abmelden").
+    await page.getByRole('button', { name: 'Abmelden', exact: true }).click()
     await expect(page).toHaveURL(/#\/login/)
 
     // 3. Simulate a FRESH device: drop the on-device locale choice AND fully reboot the SPA so the

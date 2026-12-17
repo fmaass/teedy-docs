@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { useQuery, keepPreviousData } from '@tanstack/vue-query'
 import { getAppStats, STATS_WINDOWS, type StatsWindow, type StatsSeriesPoint } from '../../api/app'
 import { getAccessStats } from '../../api/access'
-import { formatStorage } from '../../utils/formatters'
+import { formatDate, formatStorage } from '../../utils/formatters'
+import { activeLocaleTag } from '../../uiLocale'
 import Chart from 'primevue/chart'
 import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
@@ -14,7 +15,7 @@ import ProgressSpinner from 'primevue/progressspinner'
 import EmptyState from '../../components/EmptyState.vue'
 import ErrorState from '../../components/ErrorState.vue'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 // Manual-refetch window selector (no auto-refresh): the query key includes the window, so
 // switching windows refetches once; the Refresh button re-runs the current window.
@@ -85,11 +86,7 @@ function cssVar(name: string, fallback: string): string {
 // Localised short day label for the X axis (the series dates are UTC yyyy-MM-dd).
 function labelForDate(point: StatsSeriesPoint): string {
   const [y, m, d] = point.date.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale.value, {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
+  return formatDate(Date.UTC(y, m - 1, d), { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
 const documentsChartData = computed(() => {
@@ -190,7 +187,7 @@ async function onRefresh() {
         <div v-for="card in totalCards" :key="card.key" class="total-card">
           <i :class="card.icon" class="total-icon" />
           <div class="total-body">
-            <span class="total-value">{{ card.value.toLocaleString(locale) }}</span>
+            <span class="total-value">{{ card.value.toLocaleString(activeLocaleTag()) }}</span>
             <span class="total-label">{{ card.label }}</span>
           </div>
         </div>
@@ -263,7 +260,7 @@ async function onRefresh() {
           <div v-for="card in accessTotals" :key="card.key" class="total-card">
             <i :class="card.icon" class="total-icon" />
             <div class="total-body">
-              <span class="total-value">{{ card.value.toLocaleString(locale) }}</span>
+              <span class="total-value">{{ card.value.toLocaleString(activeLocaleTag()) }}</span>
               <span class="total-label">{{ card.label }}</span>
             </div>
           </div>
@@ -277,14 +274,14 @@ async function onRefresh() {
           </Column>
           <Column :header="t('ui.access.admin_col_total')" style="width: 120px">
             <template #body="{ data: row }">
-              <span>{{ row.total.toLocaleString(locale) }}</span>
+              <span>{{ row.total.toLocaleString(activeLocaleTag()) }}</span>
             </template>
           </Column>
           <Column :header="t('ui.access.admin_col_users')">
             <template #body="{ data: row }">
               <span class="access-user-list">
                 <span v-for="user in row.users" :key="user.username" class="access-user">
-                  {{ user.username }} · {{ user.count.toLocaleString(locale) }}
+                  {{ user.username }} · {{ user.count.toLocaleString(activeLocaleTag()) }}
                 </span>
               </span>
             </template>

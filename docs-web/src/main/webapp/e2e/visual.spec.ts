@@ -296,10 +296,8 @@ test.describe('@visual visual regression — key screens × {desktop,mobile} × 
         await gotoRaw(page, '/#/document')
         await setLocale(page, locale)
         await expectRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
-        // Wait on the shell anchor visible at BOTH viewports (Logout header button).
-        // NB: index.logout is "Logout" in de.json too (untranslated), so it's stable
-        // across locales — a good locale-agnostic settle anchor.
-        await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible()
+        // Wait on the shell anchor visible at BOTH viewports (the Logout header button).
+        await expect(page.getByRole('button', { name: locale === 'de' ? 'Abmelden' : 'Logout', exact: true })).toBeVisible()
         await expect(page.getByText('ACME invoice 2026-0042', { exact: true }).first()).toBeVisible()
         await settleDataTable(page)
         await freeze(page)
@@ -464,10 +462,10 @@ test.describe('German layout — no overflow (functional)', () => {
     await expectRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
     const vw = page.viewportSize()!.width
     // The always-visible header actions in German (Aktivitätsverlauf=Activity history,
-    // Papierkorb=Trash, Über=About; Logout stays "Logout" — untranslated). Each must render
+    // Papierkorb=Trash, Über=About, Abmelden=Logout). Each must render
     // inside the viewport. Every control added to this bar belongs in this list — a 5th icon
     // button is exactly the pressure this gate exists for (#177).
-    for (const name of ['Aktivitätsverlauf', 'Papierkorb', 'Über', 'Logout']) {
+    for (const name of ['Aktivitätsverlauf', 'Papierkorb', 'Über', 'Abmelden']) {
       const btn = page.getByRole('button', { name, exact: true })
       await expect(btn, `German header action "${name}" visible`).toBeVisible()
       const box = await btn.boundingBox()

@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/vue-query'
 import DOMPurify from 'dompurify'
 import { getDocument } from '../api/document'
 import { getFileUrl } from '../api/file'
-import { formatFileSize } from '../utils/formatters'
+import { formatDate, formatFileSize, DATE_LONG } from '../utils/formatters'
 import { displayName } from '../utils/fileName'
 import Skeleton from 'primevue/skeleton'
 import ErrorState from '../components/ErrorState.vue'
@@ -61,10 +61,6 @@ function fileIcon(mime: string) {
   if (mime === 'application/pdf') return 'pi pi-file-pdf'
   return 'pi pi-file'
 }
-
-function formatDate(ts: number) {
-  return new Date(ts).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-}
 </script>
 
 <template>
@@ -82,7 +78,7 @@ function formatDate(ts: number) {
         <header class="share-header">
           <h1>{{ doc.title }}</h1>
           <p class="share-meta">
-            {{ formatDate(doc.create_date) }}
+            {{ formatDate(doc.create_date, DATE_LONG) }}
             <span v-if="doc.file_count"> · {{ t('ui.n_files', doc.file_count) }}</span>
           </p>
         </header>

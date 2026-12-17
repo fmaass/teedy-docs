@@ -1364,6 +1364,19 @@
     "strong": "Fort",
     "password_prompt": "Saisissez un mot de passe",
     "empty_message": "Aucune option disponible",
-    "empty_filter_message": "Aucun résultat trouvé"
+    "empty_filter_message": "Aucun résultat trouvé",
+    "aria": {
+      "select_all": "Tous les éléments sélectionnés",
+      "unselect_all": "Aucun élément sélectionné",
+      "select_row": "Ligne sélectionnée",
+      "unselect_row": "Ligne non sélectionnée",
+      "page_label": "Page {page}",
+      "first_page": "Première page",
+      "last_page": "Dernière page",
+      "rows_per_page": "Lignes par page",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "list_label": "Liste des options"
+    }
   }
 }

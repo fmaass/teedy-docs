@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDate, DATE_NUMERIC } from '../../utils/formatters'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import {
   listRouteModels,
@@ -42,10 +43,6 @@ const { data: models, isLoading, isError, refetch } = useQuery({
 })
 
 const rows = computed(() => models.value ?? [])
-
-function formatDate(ts: number) {
-  return new Date(ts).toLocaleDateString()
-}
 
 // --- Editor dialog (create + edit share the same form) ---
 const showEditor = ref(false)
@@ -185,7 +182,7 @@ watch(showEditor, (open) => {
       </Column>
       <Column :header="t('ui.workflow_admin.created')" style="width: 160px">
         <template #body="{ data }">
-          <span class="model-date">{{ formatDate(data.create_date) }}</span>
+          <span class="model-date">{{ formatDate(data.create_date, DATE_NUMERIC) }}</span>
         </template>
       </Column>
       <Column header="" style="width: 96px">

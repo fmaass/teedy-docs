@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDateTime } from '../../utils/formatters'
 import { useAuthStore } from '../../stores/auth'
 import { setLocale } from '../../i18n'
 import { useThemeSwitch, themeNames, getStoredTheme } from '../../composables/useThemeSwitch'
@@ -113,7 +114,7 @@ function confirmRevokeOthers() {
 
 function formatSessionDate(ts?: number): string {
   if (ts == null) return '—'
-  return new Date(ts).toLocaleString()
+  return formatDateTime(ts)
 }
 
 onMounted(() => {

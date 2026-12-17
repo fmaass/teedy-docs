@@ -1,6 +1,7 @@
 import { createI18n } from 'vue-i18n'
 
 import en from './locale/en.json'
+import { activeLocaleTag, setUiLocale } from './uiLocale'
 
 /**
  * CLDR one/few/many selection for the Slavic locales (#260).
@@ -100,6 +101,7 @@ export async function setLocale(locale: string) {
     i18n.global.setLocaleMessage(locale, resolvedMessages as typeof en)
   }
   ;(i18n.global.locale as { value: string }).value = locale
-  document.documentElement.lang = locale.replace('_', '-')
+  setUiLocale(locale)
+  document.documentElement.lang = activeLocaleTag()
   localeListeners.forEach((fn) => fn(locale))
 }

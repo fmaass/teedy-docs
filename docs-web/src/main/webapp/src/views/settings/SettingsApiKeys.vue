@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDateTime, DATETIME_SHORT } from '../../utils/formatters'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/vue-query'
 import { listApiKeys, createApiKey, deleteApiKey, type ApiKeyItem } from '../../api/apikey'
 import DataTable from 'primevue/datatable'
@@ -81,13 +82,7 @@ function copyKey() {
 
 function formatDate(ts?: number) {
   if (!ts) return t('ui.apikeys.never')
-  return new Date(ts).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return formatDateTime(ts, DATETIME_SHORT)
 }
 </script>
 

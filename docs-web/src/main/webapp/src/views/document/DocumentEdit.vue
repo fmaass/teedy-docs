@@ -10,7 +10,7 @@ import { getVocabulary } from '../../api/vocabulary'
 import { buildMetadataParams, shouldResetMetadata, type MetadataValue } from '../../utils/metadataSerialize'
 import { shouldResetTags } from '../../utils/tagsReset'
 import { useTagFilterStore } from '../../stores/tagFilter'
-import { SUPPORTED_LANGUAGES } from '../../constants/languages'
+import { languageOptions } from '../../constants/languages'
 import { getAppInfo } from '../../api/app'
 import { queryKeys, tagCountKeys } from '../../api/queryKeys'
 import { formatFileSize } from '../../utils/formatters'
@@ -184,7 +184,7 @@ function loadMetadataVocabularies() {
 
 const fileUploadRef = ref()
 
-const languages = SUPPORTED_LANGUAGES
+const languages = computed(() => languageOptions())
 
 // Generation counter guarding initFromRoute against out-of-order async completion:
 // on rapid add -> edit / edit -> edit navigation, a stale getDocument(oldId) (or

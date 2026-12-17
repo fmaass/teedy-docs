@@ -1364,6 +1364,19 @@
     "strong": "Надёжный",
     "password_prompt": "Введите пароль",
     "empty_message": "Нет доступных вариантов",
-    "empty_filter_message": "Ничего не найдено"
+    "empty_filter_message": "Ничего не найдено",
+    "aria": {
+      "select_all": "Все элементы выбраны",
+      "unselect_all": "Ни один элемент не выбран",
+      "select_row": "Строка выбрана",
+      "unselect_row": "Строка не выбрана",
+      "page_label": "Страница {page}",
+      "first_page": "Первая страница",
+      "last_page": "Последняя страница",
+      "rows_per_page": "Строк на странице",
+      "previous": "Назад",
+      "next": "Вперёд",
+      "list_label": "Список вариантов"
+    }
   }
 }

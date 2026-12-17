@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDateTime } from '../../utils/formatters'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
   listComments,
@@ -125,10 +126,6 @@ function confirmDelete(comment: Comment) {
     },
   })
 }
-
-function formatDate(ts: number) {
-  return new Date(ts).toLocaleString()
-}
 </script>
 
 <template>
@@ -179,13 +176,13 @@ function formatDate(ts: number) {
         <div class="comment-body">
           <div class="comment-head">
             <strong class="comment-author">{{ comment.creator }}</strong>
-            <span class="comment-date">{{ formatDate(comment.create_date) }}</span>
+            <span class="comment-date">{{ formatDateTime(comment.create_date) }}</span>
             <!-- Visible to EVERY reader, not just the author: it is how someone else knows the
                  wording changed since they last read it. The tooltip carries the edit date. -->
             <span
               v-if="comment.update_date"
               class="comment-edited"
-              :title="t('document.view.comment_edited_at', { date: formatDate(comment.update_date) })"
+              :title="t('document.view.comment_edited_at', { date: formatDateTime(comment.update_date) })"
               >{{ t('document.view.comment_edited') }}</span
             >
             <div class="comment-actions">

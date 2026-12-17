@@ -1364,6 +1364,19 @@
     "strong": "Forte",
     "password_prompt": "Introduza uma palavra-passe",
     "empty_message": "Sem opções disponíveis",
-    "empty_filter_message": "Nenhum resultado encontrado"
+    "empty_filter_message": "Nenhum resultado encontrado",
+    "aria": {
+      "select_all": "Todos os itens selecionados",
+      "unselect_all": "Nenhum item selecionado",
+      "select_row": "Linha selecionada",
+      "unselect_row": "Linha não selecionada",
+      "page_label": "Página {page}",
+      "first_page": "Primeira página",
+      "last_page": "Última página",
+      "rows_per_page": "Linhas por página",
+      "previous": "Anterior",
+      "next": "Seguinte",
+      "list_label": "Lista de opções"
+    }
   }
 }

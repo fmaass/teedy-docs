@@ -1364,6 +1364,19 @@
     "strong": "Fuerte",
     "password_prompt": "Introduce una contraseña",
     "empty_message": "No hay opciones disponibles",
-    "empty_filter_message": "No se encontraron resultados"
+    "empty_filter_message": "No se encontraron resultados",
+    "aria": {
+      "select_all": "Todos los elementos seleccionados",
+      "unselect_all": "Ningún elemento seleccionado",
+      "select_row": "Fila seleccionada",
+      "unselect_row": "Fila no seleccionada",
+      "page_label": "Página {page}",
+      "first_page": "Primera página",
+      "last_page": "Última página",
+      "rows_per_page": "Filas por página",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "list_label": "Lista de opciones"
+    }
   }
 }

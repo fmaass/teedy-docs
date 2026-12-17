@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
 import Popover from 'primevue/popover'
 import ProgressBar from 'primevue/progressbar'
 import TagPicker from './TagPicker.vue'
-import { SUPPORTED_LANGUAGES } from '../constants/languages'
+import { languageOptions } from '../constants/languages'
 import type { Tag } from '../api/tag'
 
 const { t } = useI18n()
@@ -34,7 +34,7 @@ const emit = defineEmits<{
   duplicate: []
 }>()
 
-const languages = SUPPORTED_LANGUAGES
+const languages = computed(() => languageOptions())
 
 const tagPopover = ref()
 const langPopover = ref()

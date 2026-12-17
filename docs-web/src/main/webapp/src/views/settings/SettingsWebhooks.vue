@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDate } from '../../utils/formatters'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/vue-query'
 import { listWebhooks, createWebhook, deleteWebhook, WEBHOOK_EVENTS, type WebhookItem } from '../../api/webhook'
 import DataTable from 'primevue/datatable'
@@ -88,14 +89,6 @@ function confirmDelete(webhook: WebhookItem) {
 
 function formatEvent(event: string) {
   return event.replace(/_/g, ' ')
-}
-
-function formatDate(ts: number) {
-  return new Date(ts).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
 }
 </script>
 

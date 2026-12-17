@@ -1364,6 +1364,19 @@
     "strong": "I fortë",
     "password_prompt": "Vendosni një fjalëkalim",
     "empty_message": "Nuk ka opsione në dispozicion",
-    "empty_filter_message": "Nuk u gjet asnjë rezultat"
+    "empty_filter_message": "Nuk u gjet asnjë rezultat",
+    "aria": {
+      "select_all": "Të gjithë elementet janë zgjedhur",
+      "unselect_all": "Asnjë element nuk është zgjedhur",
+      "select_row": "Rreshti është zgjedhur",
+      "unselect_row": "Rreshti nuk është zgjedhur",
+      "page_label": "Faqja {page}",
+      "first_page": "Faqja e parë",
+      "last_page": "Faqja e fundit",
+      "rows_per_page": "Rreshta për faqe",
+      "previous": "E mëparshme",
+      "next": "Tjetër",
+      "list_label": "Lista e opsioneve"
+    }
   }
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDateTime } from '../utils/formatters'
 // Imported rather than globally resolved: Vue emits the component lookup at the TOP of the render
 // function, before the v-if that guards it, so a globally-resolved RouterLink warns on every
 // render in document mode (where no link is ever rendered) and in any test without a router.
@@ -252,10 +253,6 @@ async function loadOlder() {
   }
 }
 
-function formatDate(ts: number) {
-  return new Date(ts).toLocaleString()
-}
-
 function targetLink(row: AuditEntry) {
   return resolveActivityLink(row, { isAdmin: props.isAdmin })
 }
@@ -331,7 +328,7 @@ function targetLabel(row: AuditEntry) {
     <DataTable :value="visibleRows" :loading="loading" size="small" stripedRows>
       <Column :header="t('ui.date')" style="width: 180px">
         <template #body="{ data }">
-          <span class="activity-date">{{ formatDate(data.create_date) }}</span>
+          <span class="activity-date">{{ formatDateTime(data.create_date) }}</span>
         </template>
       </Column>
       <Column field="username" :header="t('ui.user')" style="width: 120px" />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDateTime, DATETIME_SHORT } from '../../utils/formatters'
 import { useQuery, useQueryClient, useMutation, keepPreviousData } from '@tanstack/vue-query'
 import { useClampedOffset } from '../../composables/useClampedOffset'
 import { listTrash, restoreDocument, permanentDeleteDocument, emptyTrash, type TrashItem } from '../../api/document'
@@ -119,13 +120,7 @@ function confirmEmptyTrash() {
 }
 
 function formatDeletedAt(ts: number) {
-  return new Date(ts).toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
+  return formatDateTime(ts, DATETIME_SHORT)
 }
 
 </script>

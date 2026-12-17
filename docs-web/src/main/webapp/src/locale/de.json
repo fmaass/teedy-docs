@@ -14,7 +14,7 @@
     "use_local_account": "Lokales Konto verwenden"
   },
   "index": {
-    "logout": "Logout"
+    "logout": "Abmelden"
   },
   "document": {
     "search_creator": "Urheber",
@@ -785,7 +785,7 @@
       "error_step_target": "Jeder Schritt benötigt eine zuständige Person"
     },
     "workflow": {
-      "tab": "Workflow",
+      "tab": "Arbeitsablauf",
       "awaiting_you": "Wartet auf deine Aktion",
       "assigned_to_me": "Mir zugewiesen",
       "current_step": "Aktueller Schritt",
@@ -1364,6 +1364,19 @@
     "strong": "Stark",
     "password_prompt": "Passwort eingeben",
     "empty_message": "Keine Optionen verfügbar",
-    "empty_filter_message": "Keine Ergebnisse gefunden"
+    "empty_filter_message": "Keine Ergebnisse gefunden",
+    "aria": {
+      "select_all": "Alle Einträge ausgewählt",
+      "unselect_all": "Alle Einträge nicht ausgewählt",
+      "select_row": "Zeile ausgewählt",
+      "unselect_row": "Zeile nicht ausgewählt",
+      "page_label": "Seite {page}",
+      "first_page": "Erste Seite",
+      "last_page": "Letzte Seite",
+      "rows_per_page": "Zeilen pro Seite",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "list_label": "Optionsliste"
+    }
   }
 }

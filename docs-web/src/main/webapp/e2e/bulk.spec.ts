@@ -173,17 +173,17 @@ test('bulk add tag, set language, then delete a multi-selection', async ({ page,
   // Bulk set language.
   await gotoDocumentList(page)
   await selectBoth()
-  await bulkPick('Set language', 'Français')
+  await bulkPick('Set language', 'French')
   await expect(page.getByText('Bulk action complete').first()).toBeVisible()
   await expect(bar).toBeHidden()
 
   // PROVE it: open the affected document (hard reload for a fresh detail read) and
-  // assert its language badge now reads the French label (the header .lang-badge
-  // renders languageLabel('fra')).
+  // assert its language badge now reads the French label, named in the English UI's
+  // language (the header .lang-badge renders languageLabel('fra')).
   await gotoRaw(page, `/#/document/view/${docA.id}/content`)
   await page.reload()
   await expectRouteReady(page, `/#/document/view/${docA.id}/content`, ROUTE_ROOT.documentContent)
-  await expect(page.locator('.lang-badge')).toHaveText('Français')
+  await expect(page.locator('.lang-badge')).toHaveText('French')
 
   // Bulk delete.
   await gotoDocumentList(page)

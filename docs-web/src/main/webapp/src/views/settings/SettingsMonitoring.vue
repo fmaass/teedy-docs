@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formatDateTime } from '../../utils/formatters'
 import { useQuery, keepPreviousData } from '@tanstack/vue-query'
 import { getLogs, LOG_LEVELS } from '../../api/app'
 import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
@@ -93,7 +94,7 @@ function levelSeverity(lvl: string): 'danger' | 'warn' | 'info' | 'secondary' {
 }
 
 function formatTimestamp(ts: number): string {
-  return new Date(ts).toLocaleString()
+  return formatDateTime(ts)
 }
 </script>
 

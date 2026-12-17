@@ -1364,6 +1364,19 @@
     "strong": "Strong",
     "password_prompt": "Enter a password",
     "empty_message": "No available options",
-    "empty_filter_message": "No results found"
+    "empty_filter_message": "No results found",
+    "aria": {
+      "select_all": "All items selected",
+      "unselect_all": "All items unselected",
+      "select_row": "Row Selected",
+      "unselect_row": "Row Unselected",
+      "page_label": "Page {page}",
+      "first_page": "First Page",
+      "last_page": "Last Page",
+      "rows_per_page": "Rows per page",
+      "previous": "Previous",
+      "next": "Next",
+      "list_label": "Option List"
+    }
   }
 }

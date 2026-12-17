@@ -1,10 +1,23 @@
-export function formatDate(dateStr: string | number, locale?: string): string {
-  const value = typeof dateStr === 'string' ? Number(dateStr) || dateStr : dateStr
-  return new Date(value).toLocaleDateString(locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
+import { activeLocaleTag } from '../uiLocale'
+
+// Dates follow the UI language, not the browser's: a German UI in an English browser must
+// still read "10. Sept. 2026". The presets keep each screen's existing level of detail.
+export const DATE_SHORT: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' }
+export const DATE_LONG: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'long', day: 'numeric' }
+export const DATE_NUMERIC: Intl.DateTimeFormatOptions = {}
+export const DATETIME_SHORT: Intl.DateTimeFormatOptions = { ...DATE_SHORT, hour: '2-digit', minute: '2-digit' }
+
+function toDate(value: string | number): Date {
+  return new Date(typeof value === 'string' ? Number(value) || value : value)
+}
+
+export function formatDate(value: string | number, options: Intl.DateTimeFormatOptions = DATE_SHORT): string {
+  return toDate(value).toLocaleDateString(activeLocaleTag(), options)
+}
+
+/** Date plus time of day; without options, the locale's default date-time form. */
+export function formatDateTime(value: string | number, options?: Intl.DateTimeFormatOptions): string {
+  return toDate(value).toLocaleString(activeLocaleTag(), options)
 }
 
 // Binary units: formatBytes renders KB/MB/GB against powers of 1024. Any UI that

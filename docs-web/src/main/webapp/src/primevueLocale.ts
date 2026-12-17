@@ -1,4 +1,5 @@
 import { i18n, onLocaleChange } from './i18n'
+import { activeLocaleTag } from './uiLocale'
 
 // PrimeVue ships only English for the built-in strings its components render
 // themselves — the confirm dialog's Yes/No, the password-strength meter, the
@@ -43,6 +44,30 @@ function labels(): PrimeLocale {
     emptyMessage: tr('primevue.empty_message'),
     emptyFilterMessage: tr('primevue.empty_filter_message'),
     emptySearchMessage: tr('primevue.empty_filter_message'),
+  }
+}
+
+// The aria-labels PrimeVue 4.5.5 reads from config.locale.aria in the components this app
+// ships: DataTable's selection checkboxes, the Paginator, the close button of
+// Dialog/Drawer/Message/Toast, TabList's scroll buttons and the AutoComplete/MultiSelect
+// listbox. A screen reader otherwise announces them in English whatever the UI language.
+// pageLabel keeps a literal {page}, which PrimeVue substitutes itself.
+function ariaLabels(): PrimeLocale {
+  return {
+    selectAll: tr('primevue.aria.select_all'),
+    unselectAll: tr('primevue.aria.unselect_all'),
+    selectRow: tr('primevue.aria.select_row'),
+    unselectRow: tr('primevue.aria.unselect_row'),
+    pageLabel: i18n.global.t('primevue.aria.page_label', { page: '{page}' }),
+    firstPageLabel: tr('primevue.aria.first_page'),
+    lastPageLabel: tr('primevue.aria.last_page'),
+    nextPageLabel: tr('ui.next_page'),
+    prevPageLabel: tr('ui.previous_page'),
+    rowsPerPageLabel: tr('primevue.aria.rows_per_page'),
+    close: tr('close'),
+    previous: tr('primevue.aria.previous'),
+    next: tr('primevue.aria.next'),
+    listLabel: tr('primevue.aria.list_label'),
   }
 }
 
@@ -94,8 +119,7 @@ function calendar(bcp47: string): PrimeLocale {
  * (which is exactly when applyPrimeVueLocale runs).
  */
 export function buildPrimeVueLocale(): PrimeLocale {
-  const bcp47 = i18n.global.locale.value.replace('_', '-')
-  return { ...labels(), ...calendar(bcp47) }
+  return { ...labels(), aria: ariaLabels(), ...calendar(activeLocaleTag()) }
 }
 
 let boundConfig: PrimeConfigLocale | null = null
@@ -108,7 +132,12 @@ let boundConfig: PrimeConfigLocale | null = null
  */
 export function applyPrimeVueLocale(): void {
   if (!boundConfig) return
-  Object.assign(boundConfig.locale, buildPrimeVueLocale())
+  const next = buildPrimeVueLocale()
+  // Object.assign is shallow: handing it `aria` as-is would replace PrimeVue's whole aria
+  // table and drop every default this bridge does not set (trueLabel, star, the jump-to-page
+  // labels…), so the aria slice is merged one level deeper.
+  const aria = { ...(boundConfig.locale.aria as PrimeLocale | undefined), ...(next.aria as PrimeLocale) }
+  Object.assign(boundConfig.locale, next, { aria })
 }
 
 /**

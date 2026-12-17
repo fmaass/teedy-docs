@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { queryKeys, tagCountKeys } from '../../api/queryKeys'
 import api from '../../api/client'
 import { getSmtpConfig, saveSmtpConfig, smtpEnvManagedFields, cleanStorage, cleanStorageDryRun, saveFooterLinks, type SmtpConfig, type SmtpEnvManagedField, type FooterLink } from '../../api/app'
-import { SUPPORTED_LANGUAGES } from '../../constants/languages'
+import { languageOptions } from '../../constants/languages'
 import { formatFileSize } from '../../utils/formatters'
 import { useAppInfo, useInvalidateAppInfo } from '../../composables/useAppInfo'
 import { useBrand } from '../../composables/useThemeBranding'
@@ -20,6 +20,7 @@ import { useToast } from 'primevue/usetoast'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
 
 const { t } = useI18n()
+const languageChoices = computed(() => languageOptions())
 const toast = useToast()
 const { confirmDanger } = useConfirmDanger()
 const queryClient = useQueryClient()
@@ -269,7 +270,7 @@ function handleReindex() {
       <h3>{{ t('ui.config.general') }}</h3>
       <div class="form-field">
         <label for="cfg-language">{{ t('ui.config.default_language') }}</label>
-        <Select v-model="defaultLanguage" inputId="cfg-language" :options="SUPPORTED_LANGUAGES" optionLabel="label" optionValue="value" class="w-full" filter />
+        <Select v-model="defaultLanguage" inputId="cfg-language" :options="languageChoices" optionLabel="label" optionValue="value" class="w-full" filter />
       </div>
       <div class="form-field">
         <label for="cfg-tag-search">{{ t('ui.config.tag_search_mode') }}</label>

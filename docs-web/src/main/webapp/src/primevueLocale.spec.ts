@@ -81,4 +81,47 @@ describe('primevueLocale bridge', () => {
     expect(config.locale.accept).toBe('Yes')
     expect(config.locale.reject).toBe('No')
   })
+
+  // TEEDY-240: PrimeVue reads its aria-labels from config.locale.aria, which the bridge used
+  // to leave on PrimeVue's English defaults, so a German DataTable announced "Row Unselected".
+  it('builds the aria-labels the shipped components read from vue-i18n', async () => {
+    const m = await freshModules()
+    await m.setLocale('de')
+    const aria = m.buildPrimeVueLocale().aria as Record<string, string>
+    expect(aria.selectAll).toBe('Alle Einträge ausgewählt')
+    expect(aria.unselectAll).toBe('Alle Einträge nicht ausgewählt')
+    expect(aria.selectRow).toBe('Zeile ausgewählt')
+    expect(aria.unselectRow).toBe('Zeile nicht ausgewählt')
+    expect(aria.close).toBe('Schließen')
+    // PrimeVue substitutes {page} itself, so the placeholder must survive vue-i18n.
+    expect(aria.pageLabel).toBe('Seite {page}')
+    expect(aria.firstPageLabel).toBe('Erste Seite')
+    expect(aria.lastPageLabel).toBe('Letzte Seite')
+    expect(aria.nextPageLabel).toBe('Nächste Seite')
+    expect(aria.prevPageLabel).toBe('Vorherige Seite')
+    expect(aria.rowsPerPageLabel).toBe('Zeilen pro Seite')
+    expect(aria.previous).toBe('Zurück')
+    expect(aria.next).toBe('Weiter')
+    expect(aria.listLabel).toBe('Optionsliste')
+  })
+
+  it('merges the aria-labels into the live config without dropping the keys it does not set', async () => {
+    const m = await freshModules()
+    const config = {
+      locale: {
+        accept: 'Yes',
+        aria: { trueLabel: 'True', unselectRow: 'Row Unselected' },
+      } as Record<string, unknown>,
+    }
+    m.bindPrimeVueConfig(config)
+
+    await m.setLocale('de')
+    const aria = config.locale.aria as Record<string, string>
+    expect(aria.unselectRow).toBe('Zeile nicht ausgewählt')
+    expect(aria.trueLabel).toBe('True')
+
+    await m.setLocale('en')
+    expect((config.locale.aria as Record<string, string>).unselectRow).toBe('Row Unselected')
+    expect((config.locale.aria as Record<string, string>).trueLabel).toBe('True')
+  })
 })
