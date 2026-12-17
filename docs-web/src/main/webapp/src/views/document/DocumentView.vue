@@ -284,6 +284,7 @@ function handleDelete() {
             @click="handleDuplicate"
           />
           <Button
+            class="doc-header-delete"
             icon="pi pi-trash"
             :label="t('delete')"
             severity="danger"
@@ -361,6 +362,10 @@ function handleDelete() {
 
 .doc-header {
   display: flex;
+  /* Between the phone breakpoint and a full desktop width (tablet portrait), the title,
+     thumbnail and an unshrinkable action row no longer fit on one line in the longer
+     locales; wrapping moves the actions under the title instead of off the right edge. */
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 1rem;
@@ -393,7 +398,9 @@ function handleDelete() {
 }
 
 .doc-header-main {
-  flex: 1;
+  /* The basis, not the title's length, decides when the actions wrap: a long title still
+     wraps inside its own column at desktop widths. */
+  flex: 1 1 16rem;
   min-width: 0;
 }
 
@@ -437,6 +444,10 @@ function handleDelete() {
 
 .doc-header-actions {
   display: flex;
+  /* Whole buttons wrap only when the group is wider than the header (long locales such as
+     Greek at tablet widths); the cap makes the header's width, not the labels, the limit. */
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 0.375rem;
   flex-shrink: 0;
   align-items: center;
@@ -453,8 +464,21 @@ function handleDelete() {
   .doc-header {
     flex-direction: column;
   }
+  /* In the column layout a 16rem basis would become a 16rem minimum height. */
+  .doc-header-main {
+    flex-basis: auto;
+  }
+  /* One unwrappable row pinned to the right edge overflowed off the START side at phone
+     widths, pushing Download off screen. Wrapping from the left keeps every
+     action reachable and puts Download first in reading order. */
   .doc-header-actions {
-    align-self: flex-end;
+    align-self: stretch;
+  }
+  /* The destructive action must not be the widest red target on a phone. PrimeVue sets the
+     button's aria-label from its label prop, so hiding the label leaves the accessible name
+     intact and the confirm dialog still guards the click. */
+  .doc-header-delete :deep(.p-button-label) {
+    display: none;
   }
 }
 
