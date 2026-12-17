@@ -1254,6 +1254,10 @@
     "actions": "操作",
     "trash_deleted": "已删除",
     "back_to_documents": "返回文档",
+    "not_found": {
+      "title": "页面未找到",
+      "message": "此地址没有对应的页面。链接可能已过期或输入有误。"
+    },
     "overview": "概览",
     "details": "详情",
     "n_files": "{count} 个文件 | {count} 个文件",

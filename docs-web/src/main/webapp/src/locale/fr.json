@@ -1254,6 +1254,10 @@
     "actions": "Actions",
     "trash_deleted": "Supprimé",
     "back_to_documents": "Retour aux documents",
+    "not_found": {
+      "title": "Page introuvable",
+      "message": "Cette adresse ne mène à aucune page. Le lien est peut-être obsolète ou mal saisi."
+    },
     "overview": "Vue d'ensemble",
     "details": "Détails",
     "n_files": "{count} fichier | {count} fichiers",

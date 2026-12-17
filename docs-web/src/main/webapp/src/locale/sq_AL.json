@@ -1254,6 +1254,10 @@
     "actions": "Veprimet",
     "trash_deleted": "Fshirë",
     "back_to_documents": "Kthehu te dokumentet",
+    "not_found": {
+      "title": "Faqja nuk u gjet",
+      "message": "Kjo adresë nuk të çon në asnjë faqe. Lidhja mund të jetë e vjetëruar ose e shkruar gabim."
+    },
     "overview": "Përmbledhje",
     "details": "Detajet",
     "n_files": "{count} skedar | {count} skedarë",

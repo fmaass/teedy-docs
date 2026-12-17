@@ -27,6 +27,9 @@ export function resolveNavGuard(
   return null
 }
 
+// Document ids are java.util.UUID strings (DocumentDao.create).
+const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
+
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
@@ -42,6 +45,12 @@ const router = createRouter({
       component: () => import('../views/PasswordReset.vue'),
       props: (route) => ({ resetKey: route.params.key }),
       meta: { public: true },
+    },
+    // The password-recovery mail still links to the AngularJS-era path, and links already sent
+    // stay in inboxes after an upgrade, so this shape must keep resolving.
+    {
+      path: '/passwordreset/:key',
+      redirect: (to) => ({ name: 'password-reset', params: { key: to.params.key } }),
     },
     {
       // Public share-by-URL view — reachable by logged-out visitors.
@@ -69,6 +78,34 @@ const router = createRouter({
         {
           path: 'browse',
           redirect: { name: 'documents' },
+        },
+        // Short document links built outside this UI (bookmarks, other tools). The id is pinned
+        // to the UUID shape documents are created with, so a mistyped `document/view` or
+        // `document/edit` reaches the not-found page instead of a document view for id "view".
+        {
+          path: `document/:id(${UUID})`,
+          redirect: (to) => ({ name: 'document-view-content', params: { id: to.params.id } }),
+        },
+        // AngularJS-era addresses whose target still exists under another path.
+        {
+          path: 'document/search/:search',
+          redirect: (to) => ({ name: 'documents', query: { search: to.params.search } }),
+        },
+        {
+          path: 'document/view/:id/content/file/:fileId',
+          redirect: (to) => ({
+            name: 'document-view-content',
+            params: { id: to.params.id },
+            query: { file: to.params.fileId },
+          }),
+        },
+        {
+          path: 'document/view/:id/file/:fileId',
+          redirect: (to) => ({
+            name: 'document-view-content',
+            params: { id: to.params.id },
+            query: { file: to.params.fileId },
+          }),
         },
         {
           path: 'document/trash',
@@ -276,7 +313,20 @@ const router = createRouter({
               // would otherwise mount it (the backend 403 the only defence).
               meta: { requiresAdmin: true },
             },
+            // AngularJS-era settings paths: renamed, or merged into the account page.
+            { path: 'user', redirect: { name: 'settings-users' } },
+            { path: 'group', redirect: { name: 'settings-groups' } },
+            { path: 'security', redirect: { name: 'settings-account' } },
+            { path: 'session', redirect: { name: 'settings-account' } },
           ],
+        },
+        // Without a match nothing renders at all — a blank page with no way out. Living inside
+        // the layout keeps it behind the auth guard (no `public` meta), so a signed-out visitor
+        // still lands on the login page exactly as an unmatched address did before.
+        {
+          path: ':pathMatch(.*)*',
+          name: 'not-found',
+          component: () => import('../views/NotFound.vue'),
         },
       ],
     },

@@ -1254,6 +1254,10 @@
     "actions": "動作",
     "trash_deleted": "已刪除",
     "back_to_documents": "返回文件",
+    "not_found": {
+      "title": "找不到頁面",
+      "message": "此網址沒有對應的頁面。連結可能已過期或輸入錯誤。"
+    },
     "overview": "概觀",
     "details": "詳細資料",
     "n_files": "{count} 個檔案 | {count} 個檔案",

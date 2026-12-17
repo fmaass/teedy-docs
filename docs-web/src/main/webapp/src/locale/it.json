@@ -1254,6 +1254,10 @@
     "actions": "Azioni",
     "trash_deleted": "Eliminato",
     "back_to_documents": "Torna ai documenti",
+    "not_found": {
+      "title": "Pagina non trovata",
+      "message": "Questo indirizzo non porta a nessuna pagina. Il link potrebbe essere obsoleto o scritto in modo errato."
+    },
     "overview": "Panoramica",
     "details": "Dettagli",
     "n_files": "{count} file | {count} file",

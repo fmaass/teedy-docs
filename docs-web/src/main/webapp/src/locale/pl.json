@@ -1254,6 +1254,10 @@
     "actions": "Akcje",
     "trash_deleted": "Usunięto",
     "back_to_documents": "Powrót do dokumentów",
+    "not_found": {
+      "title": "Nie znaleziono strony",
+      "message": "Ten adres nie prowadzi do żadnej strony. Link może być nieaktualny lub błędnie wpisany."
+    },
     "overview": "Przegląd",
     "details": "Szczegóły",
     "n_files": "{count} plik | {count} plików",

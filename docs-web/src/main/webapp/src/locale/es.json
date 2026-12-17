@@ -1254,6 +1254,10 @@
     "actions": "Acciones",
     "trash_deleted": "Eliminado",
     "back_to_documents": "Volver a los documentos",
+    "not_found": {
+      "title": "Página no encontrada",
+      "message": "Esta dirección no lleva a ninguna página. Es posible que el enlace esté desactualizado o mal escrito."
+    },
     "overview": "Resumen",
     "details": "Detalles",
     "n_files": "{count} archivo | {count} archivos",
