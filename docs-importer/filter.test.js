@@ -158,7 +158,8 @@ test('recursive-readdir ignores a whole subtree by directory name', () =>
 
 // --- supply-chain guard ------------------------------------------------------
 
-test('no brace-expansion below the CVE-2026-14257 fix line survives in the lockfile', () => {
+// 5.0.10 fixes CVE-2026-102276 but not CVE-2026-102278, so the floor is 5.0.11.
+test('no brace-expansion below the CVE-2026-14257/-102276/-102278 fix line survives in the lockfile', () => {
   const lock = require('./package-lock.json');
   const found = Object.entries(lock.packages)
     .filter(([name]) => name.endsWith('node_modules/brace-expansion'))
@@ -168,7 +169,7 @@ test('no brace-expansion below the CVE-2026-14257 fix line survives in the lockf
   for (const [name, version] of found) {
     const [major, minor, patch] = version.split('.').map(Number);
     const fixed =
-      major > 5 || (major === 5 && (minor > 0 || (minor === 0 && patch >= 8)));
+      major > 5 || (major === 5 && (minor > 0 || (minor === 0 && patch >= 11)));
     assert.ok(fixed, `${name} resolves to vulnerable brace-expansion ${version}`);
   }
 });
