@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import MultiSelect from 'primevue/multiselect'
 import Checkbox from 'primevue/checkbox'
 import IconField from 'primevue/iconfield'
@@ -99,6 +99,9 @@ interface PickerInstance {
   focusedOptionIndex: number
   $id: string
   focusedOptionId: string | null
+  $el: HTMLElement
+  overlay: HTMLElement | null
+  alignOverlay: () => void
 }
 
 const picker = ref<PickerInstance | null>(null)
@@ -122,6 +125,43 @@ const options = computed(() =>
     color: tag.color,
   })),
 )
+
+// TEEDY-184: the overlay is portaled to <body> and sized by its content, so one long option
+// (a "(via <synonym>)" label on a phone) widened it past the viewport, and PrimeVue then
+// re-anchored it to the viewport's left edge, away from the field. Capping it at the room to
+// the right of the field keeps it on the field: a long label wraps instead, while anything
+// that already fitted keeps its width. Read when the overlay opens, before its first
+// alignment, because that is when PrimeVue positions it against the field.
+const overlayMaxWidth = ref<string>()
+
+function measureOverlayCap() {
+  const field = picker.value?.$el
+  if (!field) return
+  const room = document.documentElement.clientWidth - field.getBoundingClientRect().left
+  overlayMaxWidth.value = `${Math.max(field.offsetWidth, room)}px`
+}
+
+// PrimeVue closes the overlay on a window resize only on non-touch devices, so on a phone
+// it stays open through a rotation — with the cap measured for the old orientation, wide
+// enough to overflow the new one and be re-anchored. Re-measure for the open overlay's
+// lifetime, then realign once the new cap is in the DOM.
+async function onViewportResize() {
+  measureOverlayCap()
+  await nextTick()
+  const instance = picker.value
+  if (instance?.overlay) instance.alignOverlay()
+}
+
+function onBeforeShow() {
+  measureOverlayCap()
+  window.addEventListener('resize', onViewportResize)
+}
+
+function stopResizeTracking() {
+  window.removeEventListener('resize', onViewportResize)
+}
+
+onBeforeUnmount(stopResizeTracking)
 
 const tagMap = computed(() => {
   const map = new Map<string, Tag>()
@@ -312,10 +352,14 @@ defineExpose({ show, hide })
     :ariaLabel="ariaLabel"
     :selectionLimit="selectionLimit"
     class="tag-multiselect"
+    overlayClass="tp-overlay"
+    :overlayStyle="{ maxWidth: overlayMaxWidth }"
     display="chip"
     :filter="false"
     :showToggleAll="false"
     @update:modelValue="emit('update:modelValue', $event)"
+    @before-show="onBeforeShow"
+    @hide="stopResizeTracking"
   >
     <!-- The overlay header is ours (#286). PrimeVue keeps its filter's text in component
          state with no prop, ref or event to reach it — the wall #274 hit on the quick
@@ -401,6 +445,21 @@ defineExpose({ show, hide })
   flex-wrap: wrap;
   gap: 0.25rem;
   white-space: normal;
+}
+
+/* TEEDY-184: inside the width cap set in onBeforeShow, a label too long for one line wraps
+   (breaking inside a long tag name if it has to) rather than forcing the overlay wider, and the
+   search row may shrink with it. Bound to this picker's overlay class, which is portaled out of
+   this component, so other multiselects keep PrimeVue's single-line options. */
+:global(.tp-overlay .p-multiselect-option) {
+  white-space: normal;
+}
+:global(.tp-overlay .p-multiselect-option > span) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:global(.tp-overlay .p-multiselect-filter-container) {
+  min-width: 0;
 }
 
 /* Mirrors the quick menu's clear (#274) so both tag search boxes read the same. */

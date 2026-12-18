@@ -581,3 +581,126 @@ describe('TagPicker — synonym matches (#280)', () => {
     host.remove()
   })
 })
+
+// TEEDY-184 — a "(via <synonym>)" label wider than a phone pushed the body-portaled overlay past
+// the viewport, and PrimeVue then re-anchored it to the viewport's edge. The picker caps the
+// overlay at the room to the right of its field, read each time it opens.
+describe('TagPicker — overlay width cap (TEEDY-184)', () => {
+  function placeField(field: HTMLElement, left: number, width: number, viewport: number) {
+    field.getBoundingClientRect = () => ({ left, right: left + width, top: 0, bottom: 40, width, height: 40, x: left, y: 0, toJSON: () => ({}) }) as DOMRect
+    Object.defineProperty(field, 'offsetWidth', { configurable: true, get: () => width })
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, get: () => viewport })
+  }
+
+  async function openAndReadOverlay(wrapper: ReturnType<typeof mountPicker>): Promise<HTMLElement> {
+    ;(wrapper.vm as unknown as { show: () => void }).show()
+    await flushPromises()
+    const overlay = document.querySelector('.p-multiselect-overlay') as HTMLElement | null
+    expect(overlay, 'the overlay is open').not.toBeNull()
+    return overlay!
+  }
+
+  async function close(wrapper: ReturnType<typeof mountPicker>) {
+    ;(wrapper.vm as unknown as { hide: () => void }).hide()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await flushPromises()
+  }
+
+  it('marks only its own overlay, so the wrap rules reach no other multiselect', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const wrapper = mountPicker({}, host)
+    const overlay = await openAndReadOverlay(wrapper)
+    expect(overlay.classList).toContain('tp-overlay')
+    expect(wrapper.findComponent({ name: 'MultiSelect' }).classes()).not.toContain('tp-overlay')
+    await close(wrapper)
+    wrapper.unmount()
+    host.remove()
+  })
+
+  it('caps the overlay at the room right of the field, re-read on every open', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const wrapper = mountPicker({}, host)
+    const field = wrapper.findComponent({ name: 'MultiSelect' }).element as HTMLElement
+    try {
+      // The Pixel 5 layout the ticket measured: a 313 px field 40 px in from a 393 px viewport.
+      placeField(field, 40, 313, 393)
+      expect((await openAndReadOverlay(wrapper)).style.maxWidth).toBe('353px')
+      await close(wrapper)
+
+      // A second open after the layout changed reads the new room, not the first open's.
+      placeField(field, 300, 600, 1280)
+      expect((await openAndReadOverlay(wrapper)).style.maxWidth).toBe('980px')
+      await close(wrapper)
+
+      // A field that itself runs past the viewport: the cap never drops below the field's own
+      // width, which PrimeVue sets as the overlay's min-width.
+      placeField(field, 200, 313, 393)
+      expect((await openAndReadOverlay(wrapper)).style.maxWidth).toBe('313px')
+      await close(wrapper)
+    } finally {
+      delete (document.documentElement as unknown as { clientWidth?: number }).clientWidth
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  // PrimeVue keeps the overlay open through a resize on touch devices (a phone rotating), so
+  // the cap measured at open time would go stale under it.
+  function resizeListenersAdded(spy: ReturnType<typeof vi.spyOn>): unknown[] {
+    return spy.mock.calls.filter((call) => call[0] === 'resize').map((call) => call[1])
+  }
+
+  it('re-measures and realigns on a resize while open, and stops listening once closed', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const added = vi.spyOn(window, 'addEventListener')
+    const removed = vi.spyOn(window, 'removeEventListener')
+    const wrapper = mountPicker({}, host)
+    const field = wrapper.findComponent({ name: 'MultiSelect' }).element as HTMLElement
+    try {
+      // Landscape: the field sits 300 px in from an 851 px viewport.
+      placeField(field, 300, 313, 851)
+      const overlay = await openAndReadOverlay(wrapper)
+      expect(overlay.style.maxWidth).toBe('551px')
+
+      // Rotated to portrait with the overlay still open.
+      placeField(field, 40, 313, 393)
+      window.dispatchEvent(new Event('resize'))
+      await flushPromises()
+      expect(overlay.style.maxWidth, 'the cap follows the new viewport').toBe('353px')
+      expect(overlay.style.insetInlineStart, 'the overlay is realigned to the moved field').toBe('40px')
+
+      await close(wrapper)
+      const ours = resizeListenersAdded(added).filter((fn) => !resizeListenersAdded(removed).includes(fn))
+      expect(ours, 'every resize listener added while open is removed on close').toEqual([])
+    } finally {
+      added.mockRestore()
+      removed.mockRestore()
+      delete (document.documentElement as unknown as { clientWidth?: number }).clientWidth
+      wrapper.unmount()
+      host.remove()
+    }
+  })
+
+  it('stops listening for resizes when unmounted with the overlay open', async () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const added = vi.spyOn(window, 'addEventListener')
+    const removed = vi.spyOn(window, 'removeEventListener')
+    const wrapper = mountPicker({}, host)
+    try {
+      await openAndReadOverlay(wrapper)
+      expect(resizeListenersAdded(added).length, 'the open overlay tracks resizes').toBeGreaterThan(0)
+      wrapper.unmount()
+      await flushPromises()
+      const leaked = resizeListenersAdded(added).filter((fn) => !resizeListenersAdded(removed).includes(fn))
+      expect(leaked).toEqual([])
+    } finally {
+      added.mockRestore()
+      removed.mockRestore()
+      host.remove()
+    }
+  })
+})
