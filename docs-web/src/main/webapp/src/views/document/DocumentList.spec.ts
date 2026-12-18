@@ -72,6 +72,9 @@ const filterHolder = vi.hoisted(() => ({
     selectedTags: [] as { id: string; name: string }[],
     debouncedText: '',
     filterQuery: {} as Record<string, string>,
+    // A candidate tag not yet on the seeded docs, so the quick-tag menu
+    // renders an "add" entry (#50/#71).
+    allTags: [{ id: 'tag-ctx', name: 'urgent', color: '#cc0000' }] as { id: string; name: string; color: string; synonyms?: string[] }[],
   },
 }))
 // Delegating accessor so tests keep the ergonomic `filterState.x = y` writes while
@@ -132,9 +135,7 @@ vi.mock('../../stores/tagFilter', async () => {
       get selectedTags() { return filterHolder.state.selectedTags },
       excludedTags: [],
       relatedTags: [],
-      // A candidate tag not yet on the seeded docs, so the quick-tag menu
-      // renders an "add" entry (#50/#71).
-      allTags: [{ id: 'tag-ctx', name: 'urgent', color: '#cc0000' }],
+      get allTags() { return filterHolder.state.allTags },
       tagCounts: { 'tag-ctx': 3 },
       get debouncedText() { return filterHolder.state.debouncedText },
       hasActiveFilters: false,
@@ -1541,5 +1542,48 @@ describe('DocumentList — the empty-state CTA is gated on the component-owned f
     expect(empty.exists()).toBe(true)
     expect(empty.attributes('data-message')).toBe('ui.no_documents_match')
     expect(wrapper.find('button.empty-action').exists()).toBe(false)
+  })
+})
+
+describe('DocumentList — explains a search term that names a tag synonym (#322)', () => {
+  const urgent = { id: 'tag-ctx', name: 'urgent', color: '#cc0000' }
+  const defekt = { id: 'tag-d', name: 'defekt', color: '#111111', synonyms: ['kaputt'] }
+
+  beforeEach(() => {
+    mockRoute.query = {}
+    filterState.selectedTags = []
+    filterState.filterQuery = {}
+    filterHolder.state.allTags = [urgent, defekt]
+  })
+
+  afterEach(() => {
+    filterState.debouncedText = ''
+    filterHolder.state.allTags = [urgent]
+  })
+
+  it('shows the hint under the search for a tag: term that is a synonym', async () => {
+    filterState.debouncedText = 'tag:kaputt'
+    const wrapper = mountView()
+    await flushPromises()
+    const hint = wrapper.find('.synonym-hint')
+    expect(hint.exists()).toBe(true)
+    expect(hint.attributes('aria-live')).toBe('polite')
+    expect(hint.text()).toContain('ui.search.synonym_resolved')
+  })
+
+  it('shows nothing for a term the server resolves by prefix, or a plain word', async () => {
+    filterState.debouncedText = 'tag:kap kaputt'
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.find('.synonym-hint').text()).toBe('')
+  })
+
+  it('follows the search as it changes', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.find('.synonym-hint').text()).toBe('')
+    filterState.debouncedText = '!tag:kaputt'
+    await flushPromises()
+    expect(wrapper.find('.synonym-hint').text()).toContain('ui.search.synonym_excluded')
   })
 })

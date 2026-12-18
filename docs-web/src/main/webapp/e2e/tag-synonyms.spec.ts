@@ -11,6 +11,10 @@ import {
   gotoRouteReady,
   gotoRaw,
   expectRouteReady,
+  deleteTagApi,
+  openNav,
+  closeNav,
+  isMobileViewport,
 } from './helpers'
 
 // #280 — a tag can carry synonyms, and a synonym is a second name FOR THAT TAG: it finds the
@@ -434,3 +438,235 @@ test('a synonym can be split into its own tag, and the documents stay on the ori
   await expect(page.getByText(docTitle, { exact: true })).toHaveCount(0)
   await search.fill('')
 })
+
+// #322 — synonyms are VISIBLE: drawn after the tag name in both tag trees behind one shared
+// "Show synonyms" switch, found by the trees' type-ahead filter (with a "(via …)" note), and a
+// `tag:<synonym>` search says which tag it searched for. A real browser is what computes the
+// node's accessible name and description, so those are asserted here and not only in jsdom.
+test('synonyms are shown in both tag trees, found by the tree filter, and explained in search', async ({
+  page,
+  cleanup,
+}) => {
+  const tagName = uniqueTag('syn-vis')
+  const synA = uniqueTag('syn-va')
+  const synB = uniqueTag('syn-vb')
+  const docTitle = unique('syn-vis-doc')
+
+  const body = new URLSearchParams({ name: tagName, color: '#3399cc' })
+  body.append('synonyms', synA)
+  body.append('synonyms', synB)
+  const tagRes = await page.request.put('/api/tag', {
+    data: body.toString(),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  })
+  expect(tagRes.ok(), 'create the tag with two synonyms').toBeTruthy()
+  const tagId = (await tagRes.json()).id as string
+  cleanup.defer('delete the tag', () => deleteTagApi(page.request, tagId))
+  const docRes = await page.request.put('/api/document', {
+    form: { title: docTitle, language: 'eng', tags: tagId },
+  })
+  expect(docRes.ok(), 'create the tagged document').toBeTruthy()
+  const docId = (await docRes.json()).id as string
+  cleanup.defer('purge the tagged document', () => deleteDocApi(page.request, docId))
+  // The server returns synonyms name-ordered; the tree shows them in that order.
+  const [first, second] = [synA, synB].sort()
+
+  // --- The sidebar tree of the document list ---
+  await freshGoto(page, '/#/document', ROUTE_ROOT.documentList)
+  let panel = await openNav(page)
+  // The node is still announced by its own content — the tag name and its document count, as
+  // before — and never by its synonyms; those are its description.
+  const node = panel.locator('.tag-tree').getByRole('button', { name: `${tagName} 1`, exact: true })
+  await expect(node).toBeVisible()
+  await expect(node).toHaveAccessibleDescription(`Synonyms: ${first}, ${second}`)
+  await expect(node.locator('.tag-synonyms')).toHaveText(`= ${first}, ${second}`)
+  // The synonyms give way first: the node stays inside the panel that holds it.
+  await expectInside(node, panel, 'the node with synonyms')
+
+  // Found by a synonym, and the node says which one — also with synonyms switched off.
+  const toggle = panel.locator('.synonym-toggle')
+  await toggle.getByText('Show synonyms').click()
+  await expect(node.locator('.tag-synonyms')).toHaveCount(0)
+  await panel.locator('.tag-tree input.p-tree-filter-input').fill(synB)
+  // During the search the note is part of what the node says, as in the tag pickers' options.
+  const found = panel.locator('.tag-tree').getByRole('button', { name: `${tagName} (via ${synB}) 1`, exact: true })
+  await expect(found).toBeVisible()
+  await expect(found.locator('.tag-via')).toHaveText(`(via ${synB})`)
+  await panel.locator('.tag-tree input.p-tree-filter-input').fill('')
+  await expect(node.locator('.tag-via')).toHaveCount(0)
+  await closeNav(page)
+
+  // --- The tag page's tree reads the SAME switch: still off there ---
+  await gotoRouteReady(page, '/#/tag', ROUTE_ROOT.tagList)
+  const pageNode = page.locator('.tag-tree .tag-node', { has: page.getByText(tagName, { exact: true }) })
+  await expect(pageNode).toBeVisible()
+  const pageToggle = page.locator('.tree-toolbar .synonym-toggle')
+  await expect(pageToggle.locator('input')).not.toBeChecked()
+  await expect(pageNode.locator('.tag-synonyms')).toHaveCount(0)
+  await pageToggle.getByText('Show synonyms').click()
+  await expect(pageNode.locator('.tag-synonyms')).toHaveText(`= ${first}, ${second}`)
+  // The tree item's name is the tag name, whatever the node now shows.
+  await expect(page.getByRole('treeitem', { name: tagName, exact: true })).toBeVisible()
+
+  // --- The document search explains the synonym term ---
+  await gotoRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
+  const hint = page.locator('.synonym-hint')
+  // While there is nothing to explain the live region takes no room in the address bar.
+  await expect(hint).toBeAttached()
+  expect((await hint.boundingBox())?.height ?? 0).toBe(0)
+  // ...and cancels its share of the bar's 0.5rem row gap.
+  expect(await hint.evaluate((el) => getComputedStyle(el).marginTop)).toBe('-8px')
+  await page.getByPlaceholder('Search').fill(`tag:${synA}`)
+  await expect(page.getByText(docTitle, { exact: true })).toBeVisible()
+  await expect(hint).toHaveText(`tag:${synA} searches for the tag “${tagName}” (a synonym)`)
+  await page.getByPlaceholder('Search').fill('')
+  await expect(hint).toHaveText('')
+
+  // The switch is remembered across a reload, in both trees, in both directions. ON first, as
+  // the tag page left it...
+  const sidebarNode = async () => {
+    const p = await openNav(page)
+    const n = p.locator('.tag-tree').getByRole('button', { name: `${tagName} 1`, exact: true })
+    // The tree has loaded before anything is said about what the node shows.
+    await expect(n).toBeVisible()
+    return n
+  }
+  await page.reload()
+  await expect((await sidebarNode()).locator('.tag-synonyms')).toHaveCount(1)
+  // ...then OFF, switched in the sidebar: after a reload neither tree shows synonyms.
+  panel = await openNav(page)
+  await panel.locator('.synonym-toggle').getByText('Show synonyms').click()
+  await expect((await sidebarNode()).locator('.tag-synonyms')).toHaveCount(0)
+  await closeNav(page)
+  await page.reload()
+  await expect((await sidebarNode()).locator('.tag-synonyms')).toHaveCount(0)
+  await expect((await openNav(page)).locator('.synonym-toggle input')).not.toBeChecked()
+  await closeNav(page)
+  await gotoRouteReady(page, '/#/tag', ROUTE_ROOT.tagList)
+  await expect(pageNode).toBeVisible()
+  await expect(pageNode.locator('.tag-synonyms')).toHaveCount(0)
+  await expect(pageToggle.locator('input')).not.toBeChecked()
+  // ...and ON again from the tag page survives a reload in both trees.
+  await pageToggle.getByText('Show synonyms').click()
+  await expect(pageNode.locator('.tag-synonyms')).toHaveCount(1)
+  await page.reload()
+  await expect(pageNode.locator('.tag-synonyms')).toHaveText(`= ${first}, ${second}`)
+  await gotoRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
+  await expect((await sidebarNode()).locator('.tag-synonyms')).toHaveCount(1)
+  await closeNav(page)
+})
+
+// The widest node there can be — a name and a synonym each as long as the server allows (36
+// characters), the name with no space to wrap at, the synonym found by the tree filter — on a
+// 375 px phone, where the row has the least room.
+test('a long synonym found by the tree filter never pushes the name or the delete button out of the row', async ({
+  page,
+  cleanup,
+}) => {
+  if (isMobileViewport(page)) await page.setViewportSize({ width: 375, height: 727 })
+  const tagName = unbrokenTagName('synlong')
+  expect(tagName).toHaveLength(36)
+  const longSynonym = (uniqueTag('syn-lv') + 'x'.repeat(36)).slice(0, 36)
+  expect(longSynonym).toHaveLength(36)
+  const body = new URLSearchParams({ name: tagName, color: '#3399cc' })
+  body.append('synonyms', longSynonym)
+  const tagRes = await page.request.put('/api/tag', {
+    data: body.toString(),
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  })
+  expect(tagRes.ok(), 'create the tag with a 36-character synonym').toBeTruthy()
+  const tagId = (await tagRes.json()).id as string
+  cleanup.defer('delete the tag', () => deleteTagApi(page.request, tagId))
+  const viaText = `(via ${longSynonym})`
+
+  // --- The sidebar tree (the drawer on a phone) ---
+  await freshGoto(page, '/#/document', ROUTE_ROOT.documentList)
+  const panel = await openNav(page)
+  await panel.locator('.tag-tree input.p-tree-filter-input').fill(longSynonym)
+  const row = panel.locator('.tag-tree .tag-tree-node', { has: page.getByText(tagName, { exact: true }) })
+  const via = row.locator('.tag-via')
+  await expect(via).toBeVisible()
+  await expect(via).toHaveAttribute('title', viaText)
+  await expectInside(row, panel, 'the sidebar row')
+  await expectInside(via, row, 'the via note')
+  // On the phone there is no room for the whole note: it is the part that gives way.
+  if (isMobileViewport(page)) await expectShortened(via, 'the via note')
+  await expectReadable(row.locator('.tag-name'), 'the tag name')
+  await closeNav(page)
+
+  // --- The tag page tree ---
+  await gotoRouteReady(page, '/#/tag', ROUTE_ROOT.tagList)
+  const card = page.locator('.p-card', { has: page.locator('.tag-tree') })
+  const pageRow = page.locator('.tag-tree .tag-node', { has: page.getByText(tagName, { exact: true }) })
+  // The tree row, not the card: a button pushed past its row's edge can still sit inside the card.
+  const treeRow = page.locator('.tag-tree .p-tree-node-content', {
+    has: page.locator('.tag-node', { has: page.getByText(tagName, { exact: true }) }),
+  })
+  const deleteButton = pageRow.locator('.tag-delete-btn')
+  // Before any search the name stands alone, with no note beside it to give way first.
+  await expectInside(treeRow, card, 'the tag page row')
+  await expectInside(deleteButton, treeRow, 'the delete button, before a search')
+  // ...and is cut short rather than running on under the count and the button.
+  await expectLeftOf(pageRow.locator('.tag-label'), pageRow.locator('.tag-count'), 'the tag name, before a search')
+  await page.locator('.tag-tree input.p-tree-filter-input').fill(longSynonym)
+  await expect(pageRow.locator('.tag-via')).toHaveAttribute('title', viaText)
+  if (isMobileViewport(page)) await expectShortened(pageRow.locator('.tag-via'), 'the via note')
+  await expectReadable(pageRow.locator('.tag-label'), 'the tag name')
+  // Cut short, the name is still there whole in its tooltip.
+  await expect(pageRow.locator('.tag-label')).toHaveAttribute('title', tagName)
+  await expectInside(treeRow, card, 'the tag page row')
+  await expectInside(deleteButton, treeRow, 'the delete button')
+  await expectLeftOf(pageRow.locator('.tag-label'), pageRow.locator('.tag-via'), 'the tag name')
+  const box = await deleteButton.boundingBox()
+  expect(box!.width, 'the delete button keeps its size').toBeGreaterThanOrEqual(27)
+  expect(box!.x + box!.width, 'the delete button is on screen').toBeLessThanOrEqual(page.viewportSize()!.width + 0.5)
+})
+
+/** A tag name of the full 36 characters with nothing a line could break at. */
+function unbrokenTagName(prefix: string): string {
+  return uniqueTag(prefix).replace(/-/g, '_').padEnd(36, 'z')
+}
+
+/** `inner`'s box lies horizontally within `outer`'s (half a pixel of sub-pixel slack). */
+async function expectInside(inner: Locator, outer: Locator, what: string): Promise<void> {
+  // Retried: the mobile drawer slides in, and a box read mid-slide is not where it settles.
+  await expect(async () => {
+    const a = await inner.boundingBox()
+    const b = await outer.boundingBox()
+    expect(a, `${what} is laid out`).not.toBeNull()
+    expect(b, `the container of ${what} is laid out`).not.toBeNull()
+    expect(a!.x, `${what} starts inside its container`).toBeGreaterThanOrEqual(b!.x - 0.5)
+    expect(a!.x + a!.width, `${what} ends inside its container`).toBeLessThanOrEqual(b!.x + b!.width + 0.5)
+  }).toPass({ timeout: 5000 })
+}
+
+/** `before` ends where `after` starts or earlier: the two do not overlap (half a pixel of slack). */
+async function expectLeftOf(before: Locator, after: Locator, what: string): Promise<void> {
+  await expect(async () => {
+    const a = await before.boundingBox()
+    const b = await after.boundingBox()
+    expect(a, `${what} is laid out`).not.toBeNull()
+    expect(b, `what follows ${what} is laid out`).not.toBeNull()
+    expect(a!.x + a!.width, `${what} ends before what follows it starts`).toBeLessThanOrEqual(b!.x + 0.5)
+  }).toPass({ timeout: 5000 })
+}
+
+/** The element is shown, and either whole or with at least 48 px (about seven letters) of it. */
+async function expectReadable(el: Locator, what: string): Promise<void> {
+  await expect(el).toBeVisible()
+  const { shown, full } = await el.evaluate((e) => ({ shown: e.clientWidth, full: e.scrollWidth }))
+  expect(shown, `${what} keeps room to be read`).toBeGreaterThanOrEqual(Math.min(full, 48))
+}
+
+/** The element is visible but cut short — it is the part of the row that gave way. */
+async function expectShortened(el: Locator, what: string): Promise<void> {
+  await expect(el).toBeVisible()
+  const { shown, full, ellipsis } = await el.evaluate((e) => ({
+    shown: e.clientWidth,
+    full: e.scrollWidth,
+    ellipsis: getComputedStyle(e).textOverflow,
+  }))
+  expect(shown, `${what} still shows something`).toBeGreaterThan(0)
+  expect(full, `${what} is shortened`).toBeGreaterThan(shown)
+  expect(ellipsis, `${what} ends in an ellipsis`).toBe('ellipsis')
+}

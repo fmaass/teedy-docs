@@ -1383,6 +1383,15 @@
       "remove": "從我的最愛移除",
       "filter": "我的最愛",
       "toggle_failed": "無法更新您的我的最愛"
+    },
+    "tag_tree": {
+      "show_synonyms": "顯示同義詞",
+      "synonyms_sr": "同義詞：{list}",
+      "synonyms_more": "另外 {count} 個"
+    },
+    "search": {
+      "synonym_resolved": "{term} 搜尋的是標籤「{tag}」（同義詞）",
+      "synonym_excluded": "{term} 排除的是標籤「{tag}」（同義詞）"
     }
   },
   "primevue": {

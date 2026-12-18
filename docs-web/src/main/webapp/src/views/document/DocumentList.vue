@@ -21,6 +21,7 @@ import ErrorState from '../../components/ErrorState.vue'
 import DocumentSearchBar from '../../components/DocumentSearchBar.vue'
 import SavedFilters from '../../components/SavedFilters.vue'
 import TagFilterChips from '../../components/TagFilterChips.vue'
+import SearchSynonymHint from '../../components/SearchSynonymHint.vue'
 import ToggleButton from 'primevue/togglebutton'
 import SelectButton from 'primevue/selectbutton'
 import InputText from 'primevue/inputtext'
@@ -722,6 +723,8 @@ async function bulkDownload() {
         @toggle-tag="tf.toggleTag($event)"
       />
 
+      <SearchSynonymHint :search-text="tf.debouncedText" :tags="tf.allTags" />
+
       <div class="wf-filter-row">
         <ToggleButton
           v-model="workflowMe"
@@ -915,6 +918,11 @@ async function bulkDownload() {
   flex-direction: column;
   gap: 0.5rem;
   flex-shrink: 0;
+}
+
+/* The synonym hint's live region stays in the DOM while empty; it must not add a gap row then. */
+.address-bar > .synonym-hint:empty {
+  margin-top: -0.5rem;
 }
 
 /* --- Workflow filter --- */

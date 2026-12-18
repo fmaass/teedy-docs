@@ -1383,6 +1383,15 @@
       "remove": "Αφαίρεση από τα αγαπημένα",
       "filter": "Αγαπημένα",
       "toggle_failed": "Δεν ήταν δυνατή η ενημέρωση των αγαπημένων σας"
+    },
+    "tag_tree": {
+      "show_synonyms": "Εμφάνιση συνωνύμων",
+      "synonyms_sr": "Συνώνυμα: {list}",
+      "synonyms_more": "+{count} ακόμη"
+    },
+    "search": {
+      "synonym_resolved": "Το {term} αναζητά την ετικέτα «{tag}» (συνώνυμο)",
+      "synonym_excluded": "Το {term} εξαιρεί την ετικέτα «{tag}» (συνώνυμο)"
     }
   },
   "primevue": {

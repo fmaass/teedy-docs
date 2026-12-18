@@ -1383,6 +1383,15 @@
       "remove": "Retirer des favoris",
       "filter": "Favoris",
       "toggle_failed": "Impossible de mettre à jour vos favoris"
+    },
+    "tag_tree": {
+      "show_synonyms": "Afficher les synonymes",
+      "synonyms_sr": "Synonymes : {list}",
+      "synonyms_more": "+{count} de plus"
+    },
+    "search": {
+      "synonym_resolved": "{term} recherche le tag « {tag} » (un synonyme)",
+      "synonym_excluded": "{term} exclut le tag « {tag} » (un synonyme)"
     }
   },
   "primevue": {

@@ -1383,6 +1383,15 @@
       "remove": "Rimuovi dai preferiti",
       "filter": "Preferiti",
       "toggle_failed": "Impossibile aggiornare i tuoi preferiti"
+    },
+    "tag_tree": {
+      "show_synonyms": "Mostra sinonimi",
+      "synonyms_sr": "Sinonimi: {list}",
+      "synonyms_more": "+{count} altri"
+    },
+    "search": {
+      "synonym_resolved": "{term} cerca il tag «{tag}» (un sinonimo)",
+      "synonym_excluded": "{term} esclude il tag «{tag}» (un sinonimo)"
     }
   },
   "primevue": {

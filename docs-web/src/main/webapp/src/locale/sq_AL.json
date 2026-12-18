@@ -1383,6 +1383,15 @@
       "remove": "Hiq nga të preferuarat",
       "filter": "Të preferuarat",
       "toggle_failed": "Të preferuarat tuaja nuk mund të përditësoheshin"
+    },
+    "tag_tree": {
+      "show_synonyms": "Shfaq sinonimet",
+      "synonyms_sr": "Sinonimet: {list}",
+      "synonyms_more": "+{count} të tjera"
+    },
+    "search": {
+      "synonym_resolved": "{term} kërkon etiketën «{tag}» (sinonim)",
+      "synonym_excluded": "{term} përjashton etiketën «{tag}» (sinonim)"
     }
   },
   "primevue": {

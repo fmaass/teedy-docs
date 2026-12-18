@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Tag } from '../api/tag'
 import type { FacetNodeData, FacetTreeNodeData, OverflowNodeData } from '../composables/useCoOccurrenceTree'
 import Tree from 'primevue/tree'
 import SelectButton from 'primevue/selectbutton'
 import TagIconMark from './TagIconMark.vue'
+import TagSynonymsInline from './TagSynonymsInline.vue'
+import SynonymToggle from './SynonymToggle.vue'
 import { useTreeFilterExpansion } from '../composables/useTreeFilterExpansion'
+import { useSynonymVisibility } from '../composables/useSynonymVisibility'
+import { synonymTreeHit } from '../utils/tagSynonyms'
 
 const { t } = useI18n()
 
@@ -56,7 +60,7 @@ const viewModeOptions = computed(() => [
 // The Tree owns expansion locally (so a hand-opened branch and the search's forced
 // expansion can coexist) and takes the store's expansion as a base whenever it changes.
 const localExpanded = ref<Record<string, boolean>>({ ...props.expandedKeys })
-const { onTreeFilterInput, setBaseExpandedKeys, endSearch, filterBy } = useTreeFilterExpansion(
+const { onTreeFilterInput, setBaseExpandedKeys, endSearch, filterBy, query } = useTreeFilterExpansion(
   localExpanded,
   () => props.tagTreeNodes,
 )
@@ -75,6 +79,37 @@ watch(
 // Facets children are co-occurrences, not sub-tags: a name filter there would mean
 // something different, so search is a tree-mode feature.
 const searchable = computed(() => props.viewMode !== 'facets' && props.tagTreeNodes.length > 0)
+
+// Synonyms (#322). The switch is offered only when there is something for it to switch.
+const { visible: synonymsVisible } = useSynonymVisibility()
+const hasSynonyms = computed(() => {
+  const walk = (list: TagTreeNode[]): boolean =>
+    list.some((node) => nodeSynonyms(node).length > 0 || walk(node.children ?? []))
+  return walk(props.tagTreeNodes)
+})
+
+function nodeSynonyms(node: { data?: unknown }): string[] {
+  if (isOverflowNode(node)) return []
+  return (node.data as Tag | undefined)?.synonyms ?? []
+}
+
+function showsSynonyms(node: { data?: unknown }): boolean {
+  return synonymsVisible.value && nodeSynonyms(node).length > 0
+}
+
+// Shown whether or not synonyms are: a node found by a word that is not its name must say why.
+function nodeVia(node: { data?: unknown }): string | null {
+  if (!searchable.value || !query.value.trim() || isOverflowNode(node)) return null
+  return synonymTreeHit(node.data as Tag, query.value)
+}
+
+// The synonyms are the node's DESCRIPTION, not part of its name: the description element sits
+// outside the node, which takes its name from its content. A per-panel prefix keeps ids unique
+// while the sidebar and its mobile-drawer copy are both mounted.
+const idPrefix = useId()
+function synonymsDescId(key: string): string {
+  return `${idPrefix}-syn-${key}`
+}
 
 function nodeTagId(key: string): string {
   const idx = key.indexOf('__')
@@ -120,6 +155,7 @@ function getNodeCount(node: any): number | undefined {
       @update:model-value="(value) => emit('update:tagMode', value as 'and' | 'or')"
     />
   </div>
+  <SynonymToggle v-if="hasSynonyms" class="panel-synonym-toggle" />
   <div class="panel-tree">
     <!-- Keyed on the mode: PrimeVue applies a typed query even with filter off, so a tree-mode
          query carried into facets would silently hide facet nodes. filterMode "lenient" keeps
@@ -155,10 +191,12 @@ function getNodeCount(node: any): number | undefined {
             'tag-active': selectedTagIds.has(nodeTagId(node.key)),
             'tag-excluded': excludedTagIds.has(nodeTagId(node.key)),
             'tag-dimmed': !selectedTagIds.has(nodeTagId(node.key)) && !excludedTagIds.has(nodeTagId(node.key)) && selectedTagIds.size > 0 && !((getNodeCount(node) ?? 0) > 0),
+            'tag-tree-node-fit': showsSynonyms(node) || nodeVia(node),
           }"
           role="button"
           tabindex="0"
           :aria-pressed="selectedTagIds.has(nodeTagId(node.key))"
+          :aria-describedby="showsSynonyms(node) ? synonymsDescId(node.key) : undefined"
           @click.stop="emit('selectTag', node.key)"
           @keydown.enter.stop="emit('selectTag', node.key)"
           @keydown.space.prevent="emit('selectTag', node.key)"
@@ -169,11 +207,25 @@ function getNodeCount(node: any): number | undefined {
           <!-- #287. Renders nothing at all for a tag with no icon — this panel is inside the
                document-list screenshot the standing visual gate compares. -->
           <TagIconMark :icon="(node.data as FacetNodeData).icon" />
-          <span class="tag-name">{{ node.label }}</span>
+          <span
+            class="tag-name"
+            :class="{ 'tag-name-fit': showsSynonyms(node) || nodeVia(node) }"
+          >{{ node.label }}</span>
+          <span
+            v-if="nodeVia(node)"
+            class="tag-via"
+            :title="t('ui.tag_menu.via', { synonym: nodeVia(node) }).trim()"
+          >{{ t('ui.tag_menu.via', { synonym: nodeVia(node) }) }}</span>
+          <TagSynonymsInline v-if="showsSynonyms(node)" :synonyms="nodeSynonyms(node)" />
           <span class="tag-count" v-if="getNodeCount(node) != null">
             {{ getNodeCount(node) }}
           </span>
         </div>
+        <span
+          v-if="showsSynonyms(node)"
+          :id="synonymsDescId(node.key)"
+          class="p-hidden-accessible tag-synonyms-sr"
+        >{{ t('ui.tag_tree.synonyms_sr', { list: nodeSynonyms(node).join(', ') }) }}</span>
       </template>
     </Tree>
     <div v-if="!tagTreeNodes.length" class="tag-empty">
@@ -300,6 +352,43 @@ function getNodeCount(node: any): number | undefined {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The Tree wraps each node in a label element that is a flex item of the row, so by default
+   neither it nor the node can be narrower than the node's unbroken text — and with synonyms or a
+   "(via …)" note that text outgrows the panel. Only such nodes get the permission to shrink, so a
+   node without either lays out exactly as before. */
+.tag-tree :deep(.p-tree-node-label:has(> .tag-tree-node-fit)),
+.tag-tree-node.tag-tree-node-fit {
+  min-width: 0;
+}
+
+.tag-name.tag-name-fit {
+  flex: 0 1 auto;
+}
+
+/* Fills the room the name leaves and is the first thing to give it up, down to nothing. */
+.tag-tree-node .tag-synonyms {
+  flex: 1 1 0;
+}
+
+/* A synonym can be as long as a name (36 characters): in a narrow panel the note gives way to the
+   name — it is the one that ellipsises, its full text in the tooltip — down to a stub that still
+   says "(via …", rather than pushing the name, or the row, out of the panel. */
+.tag-via {
+  flex: 0 1000 auto;
+  min-width: 3.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: auto;
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color);
+  white-space: nowrap;
+}
+
+.panel-synonym-toggle {
+  padding: 0 0.75rem 0.5rem;
+  flex-shrink: 0;
 }
 
 .tag-count {

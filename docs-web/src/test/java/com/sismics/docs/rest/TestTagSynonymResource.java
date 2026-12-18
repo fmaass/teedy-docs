@@ -12,6 +12,7 @@ import jakarta.ws.rs.core.Form;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -384,6 +385,31 @@ public class TestTagSynonymResource extends BaseJerseyTest {
                 "an unresolvable term returns nothing, and must not return the owner's document");
         Assertions.assertEquals(Set.of(strangerDocId), searchIds(strangerToken, null),
                 "the stranger's own listing is unaffected");
+    }
+
+    /**
+     * The tag trees draw every synonym that arrives on /tag/list (#322), so that list must carry
+     * only the synonyms of tags the caller may read: a stranger's list shows none of the owner's
+     * words until the owner shares the tag.
+     */
+    @Test
+    public void testAStrangersTagListCarriesNoForeignSynonym() {
+        String ownerToken = user("syn_list_owner");
+        clientUtil.createUser("syn_list_stranger");
+        String strangerToken = clientUtil.login("syn_list_stranger");
+        String ownerTagId = createTag(ownerToken, "Insurance", "Versicherung", "Assurance");
+        String strangerTagId = createTag(strangerToken, "Holidays", "Urlaub");
+
+        Assertions.assertFalse(tagIdsInList(strangerToken).contains(ownerTagId),
+                "the owner's tag is not on the stranger's list");
+        Assertions.assertEquals(Set.of("Urlaub"), allSynonymsInList(strangerToken),
+                "and no synonym of it rides on any tag the stranger does see");
+        Assertions.assertEquals(List.of("Urlaub"), synonymsInList(strangerToken, strangerTagId));
+
+        // Once the stranger may read the tag, its synonyms arrive with it — which is also what
+        // shows the assertions above would have seen a leaked synonym.
+        grantRead(ownerToken, ownerTagId, "syn_list_stranger");
+        Assertions.assertEquals(Set.of("Urlaub", "Assurance", "Versicherung"), allSynonymsInList(strangerToken));
     }
 
     /**
@@ -925,6 +951,30 @@ public class TestTagSynonymResource extends BaseJerseyTest {
             }
         }
         return Assertions.fail("tag " + tagId + " is missing from /tag/list");
+    }
+
+    private JsonArray tagList(String token) {
+        return target().path("/tag/list").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get(JsonObject.class).getJsonArray("tags");
+    }
+
+    private Set<String> tagIdsInList(String token) {
+        JsonArray tags = tagList(token);
+        Set<String> ids = new HashSet<>();
+        for (int i = 0; i < tags.size(); i++) {
+            ids.add(tags.getJsonObject(i).getString("id"));
+        }
+        return ids;
+    }
+
+    private Set<String> allSynonymsInList(String token) {
+        JsonArray tags = tagList(token);
+        Set<String> synonyms = new HashSet<>();
+        for (int i = 0; i < tags.size(); i++) {
+            synonyms.addAll(stringsOf(tags.getJsonObject(i).getJsonArray("synonyms")));
+        }
+        return synonyms;
     }
 
     private static List<String> stringsOf(JsonArray array) {

@@ -1383,6 +1383,15 @@
       "remove": "Aus Favoriten entfernen",
       "filter": "Favoriten",
       "toggle_failed": "Favoriten konnten nicht aktualisiert werden"
+    },
+    "tag_tree": {
+      "show_synonyms": "Synonyme anzeigen",
+      "synonyms_sr": "Synonyme: {list}",
+      "synonyms_more": "+{count} weitere"
+    },
+    "search": {
+      "synonym_resolved": "{term} sucht nach dem Tag „{tag}“ (ein Synonym)",
+      "synonym_excluded": "{term} schließt den Tag „{tag}“ aus (ein Synonym)"
     }
   },
   "primevue": {

@@ -105,4 +105,33 @@ describe('useTreeFilterExpansion', () => {
     // A node without a tag (none exist in the tag trees today) falls back to its label.
     expect(f.filterBy({ key: 'y', label: 'Plain' })).toBe('Plain')
   })
+
+  // #322: a tag is found by its synonyms too.
+  it('the shared search text carries the synonyms, one per line', () => {
+    const defekt = { name: 'defekt', synonyms: ['kaputt', 'hin'] }
+    expect(tagSearchText(defekt)).toBe('defekt\nkaputt\nhin')
+    expect(tagSearchText({ name: 'plain', synonyms: [] })).toBe('plain')
+    const f = useTreeFilterExpansion(ref({}), () => nodes)
+    expect(f.filterBy({ key: 'd', label: 'defekt', data: defekt })).toContain('kaputt')
+  })
+
+  it('a query cannot match across two names of one tag', () => {
+    // Names cannot hold whitespace and the filter box cannot hold a newline, so a newline join
+    // keeps every match inside ONE name. A space join would let "t k" match "defekt kaputt".
+    const text = tagSearchText({ name: 'defekt', synonyms: ['kaputt'] }).toLocaleLowerCase()
+    expect(text.includes('t k')).toBe(false)
+    expect(text.includes('kaputt')).toBe(true)
+  })
+
+  it('keeps the live query, so a node can say which synonym it was found by', () => {
+    const f = useTreeFilterExpansion(ref({}), () => nodes)
+    expect(f.query.value).toBe('')
+    f.onTreeFilterInput(inputEvent('kap'))
+    expect(f.query.value).toBe('kap')
+    f.onTreeFilterInput(inputEvent(''))
+    expect(f.query.value).toBe('')
+    f.onTreeFilterInput(inputEvent('kap'))
+    f.endSearch({})
+    expect(f.query.value).toBe('')
+  })
 })

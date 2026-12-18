@@ -8,14 +8,18 @@ export interface FilterableTreeNode {
 }
 
 /**
- * The text a tag is found by in the tag trees' type-ahead filter. One function for both
- * trees so that widening what a tag is found by (e.g. its synonyms) is a change in one place.
+ * The text a tag is found by in the tag trees' type-ahead filter: its name and its synonyms
+ * (#322). One function for both trees so that what a tag is found by is decided in one place.
+ *
+ * One name per line: the Tree filter tests a substring of this text, and a newline can neither
+ * appear in a tag name or synonym (they hold no whitespace) nor be typed into the one-line filter
+ * box, so every match lies inside a single name. A space join would let "t k" match "defekt kaputt".
  */
-export function tagSearchText(tag: { name: string }): string {
-  return tag.name
+export function tagSearchText(tag: { name: string; synonyms?: string[] }): string {
+  return [tag.name, ...(tag.synonyms ?? [])].join('\n')
 }
 
-function isTagLike(data: unknown): data is { name: string } {
+function isTagLike(data: unknown): data is { name: string; synonyms?: string[] } {
   return !!data && typeof (data as { name?: unknown }).name === 'string'
 }
 
@@ -39,6 +43,8 @@ export function useTreeFilterExpansion(
   nodes: () => readonly FilterableTreeNode[],
 ) {
   const isFiltering = ref(false)
+  // The live query, so a node can say which of its synonyms it was found by.
+  const query = ref('')
   let preFilterExpandedKeys: Record<string, boolean> | null = null
 
   function allParentKeys(): Record<string, boolean> {
@@ -58,6 +64,7 @@ export function useTreeFilterExpansion(
   function onTreeFilterInput(event: Event) {
     const input = event.target as HTMLInputElement | null
     if (!input || typeof input.value !== 'string') return
+    query.value = input.value
     if (input.value.trim().length > 0) {
       preFilterExpandedKeys ??= { ...expandedKeys.value }
       isFiltering.value = true
@@ -85,6 +92,7 @@ export function useTreeFilterExpansion(
    */
   function endSearch(keys: Record<string, boolean>) {
     preFilterExpandedKeys = null
+    query.value = ''
     isFiltering.value = false
     expandedKeys.value = { ...keys }
   }
@@ -93,5 +101,12 @@ export function useTreeFilterExpansion(
     return isTagLike(node.data) ? tagSearchText(node.data) : String(node.label ?? '')
   }
 
-  return { onTreeFilterInput, isFiltering: readonly(isFiltering), setBaseExpandedKeys, endSearch, filterBy }
+  return {
+    onTreeFilterInput,
+    isFiltering: readonly(isFiltering),
+    query: readonly(query),
+    setBaseExpandedKeys,
+    endSearch,
+    filterBy,
+  }
 }

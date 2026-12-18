@@ -28,6 +28,10 @@ import { useToast } from 'primevue/usetoast'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
 import { useTagCreate, DEFAULT_TAG_COLOR } from '../../composables/useTagCreate'
 import { useTreeFilterExpansion } from '../../composables/useTreeFilterExpansion'
+import { useSynonymVisibility } from '../../composables/useSynonymVisibility'
+import { synonymTreeHit } from '../../utils/tagSynonyms'
+import SynonymToggle from '../../components/SynonymToggle.vue'
+import TagSynonymsInline from '../../components/TagSynonymsInline.vue'
 import ErrorState from '../../components/ErrorState.vue'
 import TagForm from '../../components/TagForm.vue'
 import TagDuplicateNotice from '../../components/TagDuplicateNotice.vue'
@@ -152,7 +156,20 @@ const expandedKeys = ref<Record<string, boolean>>({})
 
 // Reveals filter matches nested under collapsed parents and restores the user's expansion
 // once the query is cleared (#279); shared with the sidebar tag tree.
-const { onTreeFilterInput, filterBy } = useTreeFilterExpansion(expandedKeys, () => tagTreeNodes.value)
+const { onTreeFilterInput, filterBy, query } = useTreeFilterExpansion(expandedKeys, () => tagTreeNodes.value)
+
+// Synonyms (#322), as in the sidebar tree and driven by the same switch.
+const { visible: synonymsVisible } = useSynonymVisibility()
+const hasSynonyms = computed(() => tagList.value.some((tag) => (tag.synonyms ?? []).length > 0))
+
+function showsSynonyms(tag: Tag): boolean {
+  return synonymsVisible.value && (tag.synonyms ?? []).length > 0
+}
+
+// Shown whether or not synonyms are: a node found by a word that is not its name must say why.
+function nodeVia(tag: Tag): string | null {
+  return query.value.trim() ? synonymTreeHit(tag, query.value) : null
+}
 
 async function handleAddTag() {
   if (creating.value) return
@@ -614,6 +631,7 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
     <Card>
       <template #content>
         <div class="tree-toolbar">
+          <SynonymToggle v-if="hasSynonyms" class="tree-synonym-toggle" />
           <template v-if="mergeMode">
             <span class="merge-hint">{{ t('ui.tags_page.merge_hint', { count: mergeSelection.length }) }}</span>
             <Button
@@ -677,7 +695,21 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
             <span class="tag-node" @contextmenu.prevent.stop="openNodeMenu($event, node.key)">
               <span class="tag-dot" :style="{ background: node.data.color }" />
               <TagIconMark :icon="node.data.icon" />
-              <span class="tag-label">{{ node.label }}</span>
+              <span class="tag-text">
+                <span class="tag-label" :title="node.label">{{ node.label }}</span>
+                <span
+                  v-if="nodeVia(node.data)"
+                  class="tag-via"
+                  :title="t('ui.tag_menu.via', { synonym: nodeVia(node.data) }).trim()"
+                >{{ t('ui.tag_menu.via', { synonym: nodeVia(node.data) }) }}</span>
+              </span>
+              <!-- The tree item is named by its aria-label (the tag name), so the synonyms can travel
+                   as hidden text here, like the count's wording, without changing that name. -->
+              <template v-if="showsSynonyms(node.data)">
+                <TagSynonymsInline :synonyms="node.data.synonyms" />
+                <span class="p-hidden-accessible tag-synonyms-sr">{{
+                  t('ui.tag_tree.synonyms_sr', { list: node.data.synonyms.join(', ') }) }}</span>
+              </template>
               <!-- Direct, unlike the sidebar tree's number for a parent: the label says so, so the two
                    are not read as disagreeing (TEEDY-237). The treeitem's own name is the tag name
                    alone, so the wording travels as hidden text beside the number, not as aria-label. -->
@@ -865,6 +897,9 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
   gap: 0.5rem;
   padding: 0.125rem 0;
   cursor: pointer;
+  /* Never wider than its row; see .tag-via for what gives way. */
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tag-dot {
@@ -875,8 +910,25 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
   border: 1px solid var(--p-content-border-color);
 }
 
+/* The name and its "(via …)" note shrink as one, so the order in which they give way can be
+   set between the two of them (see .tag-via). */
+.tag-text {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 .tag-label {
   font-size: 0.875rem;
+  /* A name has no spaces to wrap at and may be 36 characters: unshrinkable, it would push the
+     delete button out of a phone's row. It gives way last (see .tag-via), cut with an ellipsis,
+     the whole name in its tooltip. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Mirrors the facet panel's count badge (TagTreePanel .tag-count) so the same
@@ -905,6 +957,40 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
   margin-right: auto;
   color: var(--p-text-muted-color);
   font-size: 0.875rem;
+}
+
+.tree-synonym-toggle {
+  margin-right: auto;
+}
+
+/* The node never outgrows its row: what gives way first is the synonym list, then the "(via …)"
+   note down to a stub that still says "(via …", then the name down to about seven letters (3rem),
+   then the stub, and only then the rest of the name — all ellipsised, full text in their
+   tooltips — so the delete button keeps its place and size even on a phone. */
+/* The Tree's own label wrapper is a flex item of the row and would otherwise refuse to be
+   narrower than the node's unbroken text. */
+.tag-tree :deep(.p-tree-node-label) {
+  min-width: 0;
+}
+
+.tag-node .tag-synonyms {
+  flex: 0 10000 auto;
+}
+
+/* Beside a note, the name stops where the note keeps its stub (3.5em of the note's 0.75rem =
+   2.625rem, plus the gap) — but never below 3rem: past that point it is the stub that goes. */
+.tag-text:has(> .tag-via) > .tag-label {
+  max-width: max(3rem, 100% - 2.625rem - 0.5rem);
+}
+
+.tag-via {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.75rem;
+  color: var(--p-text-muted-color);
+  white-space: nowrap;
 }
 
 /* The row action sits at the trailing edge of the node and keeps its size whatever the label
