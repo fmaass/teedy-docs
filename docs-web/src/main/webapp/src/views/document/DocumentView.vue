@@ -69,12 +69,17 @@ provide(AccessCountsKey, accessCounts)
 
 // Header Download target: a multi-file document downloads a ZIP of ALL its files
 // (GET /file/zip); a single-file document keeps the direct file download; a document with
-// no file offers nothing.
+// no file offers nothing. The single file comes from `files`, not `file_id`: `file_id` is the
+// cover pointer an async listener reconciles after a version upload or delete, so right after
+// one it can still name the superseded (or deleted) version, while `files` lists latest
+// versions only. The ZIP-or-single choice follows `files` too: `file_count` is a separate query,
+// so a concurrent upload or delete can make the two disagree, and the link must match the list.
 const downloadHref = computed(() => {
   const d = doc.value
   if (!d) return undefined
-  if (d.file_count > 1) return getDocumentZipUrl(d.id)
-  return d.file_id ? getFileUrl(d.file_id) : undefined
+  if ((d.files?.length ?? d.file_count) > 1) return getDocumentZipUrl(d.id)
+  const fileId = d.files ? d.files[0]?.id : d.file_id
+  return fileId ? getFileUrl(fileId) : undefined
 })
 
 // #206 — the header identifies the document with its cover thumbnail, the same raster the

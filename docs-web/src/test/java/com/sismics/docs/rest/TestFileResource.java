@@ -32,6 +32,51 @@ import java.util.zip.ZipInputStream;
  */
 public class TestFileResource extends BaseJerseyTest {
     /**
+     * The document header's file_count must count files, not versions: replacing a file keeps the
+     * superseded row in T_FILE, and counting it made a one-file document look multi-file, which
+     * turned the header download into a ZIP of a single file.
+     */
+    @Test
+    public void testDocumentFileCountIgnoresOldVersions() throws Exception {
+        clientUtil.createUser("file_count_versions");
+        String token = clientUtil.login("file_count_versions");
+        String documentId = clientUtil.createDocument(token);
+
+        String v0Id = clientUtil.addFileToDocument(FILE_PIA_00452_JPG, token, documentId);
+        String v1Id = clientUtil.addFileToDocumentReplacing(FILE_DOCUMENT_TXT, token, documentId, v0Id);
+        Assertions.assertNotEquals(v0Id, v1Id);
+
+        JsonObject doc = target().path("/document/" + documentId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get(JsonObject.class);
+        Assertions.assertEquals(1, doc.getInt("file_count"));
+        Assertions.assertEquals(v1Id, doc.getString("file_id"));
+        Assertions.assertEquals(1, listedFileCount(token, documentId));
+
+        // A second, distinct file still counts: the fix filters versions, not files.
+        clientUtil.addFileToDocument(FILE_EINSTEIN_ROOSEVELT_LETTER_PNG, token, documentId);
+        doc = target().path("/document/" + documentId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get(JsonObject.class);
+        Assertions.assertEquals(2, doc.getInt("file_count"));
+        Assertions.assertEquals(2, listedFileCount(token, documentId));
+    }
+
+    private int listedFileCount(String token, String documentId) {
+        JsonObject list = target().path("/document/list").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get(JsonObject.class);
+        JsonArray documents = list.getJsonArray("documents");
+        for (int i = 0; i < documents.size(); i++) {
+            JsonObject d = documents.getJsonObject(i);
+            if (documentId.equals(d.getString("id"))) {
+                return d.getInt("file_count");
+            }
+        }
+        throw new AssertionError("document " + documentId + " missing from /document/list");
+    }
+
+    /**
      * Test the file resource.
      * 
      * @throws Exception e

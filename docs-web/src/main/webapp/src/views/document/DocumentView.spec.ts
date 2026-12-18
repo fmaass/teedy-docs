@@ -480,3 +480,71 @@ describe('DocumentView — duplicate and delete stale every cached tag count (TE
     for (const key of tagCountKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
   })
 })
+
+describe('DocumentView — header Download targets the CURRENT file (TEEDY-259)', () => {
+  // `file_id` is the served cover pointer, reconciled by an async listener after a version
+  // upload or delete; `files` is read in the same request as `file_count`. A refresh can land
+  // between the two, so the header must not trust `file_id` for what it downloads.
+  function fileEntry(id: string, version: number) {
+    return { id, name: 'scan.pdf', mimetype: 'application/pdf', size: 1, version, create_date: 1, creator: 'admin' }
+  }
+
+  function downloadLink(wrapper: Awaited<ReturnType<typeof mountView>>) {
+    return wrapper.findAll('.doc-header-actions a').find((a) => a.find('.pi-download').exists())
+  }
+
+  it('a single-file document downloads files[0], not a stale file_id left from the old version', async () => {
+    servedDoc = { ...DOC, file_count: 1, file_id: 'file-v1', files: [fileEntry('file-v2', 1)] }
+    const wrapper = await mountView()
+
+    const href = downloadLink(wrapper)?.attributes('href')
+    expect(href).toBe('api/file/file-v2/data')
+  })
+
+  it('a document whose only file was just deleted offers no Download, even with a stale file_id', async () => {
+    servedDoc = { ...DOC, file_count: 0, file_id: 'file-gone', files: [] }
+    const wrapper = await mountView()
+
+    expect(downloadLink(wrapper)).toBeUndefined()
+  })
+
+  it('a multi-file document keeps the ZIP of all files', async () => {
+    servedDoc = {
+      ...DOC,
+      file_count: 2,
+      file_id: 'file-a',
+      files: [fileEntry('file-a', 0), fileEntry('file-b', 0)],
+    }
+    const wrapper = await mountView()
+
+    expect(downloadLink(wrapper)?.attributes('href')).toBe('api/file/zip?id=doc1')
+  })
+
+  // `file_count` and `files` are separate queries in one request, so a concurrent upload or
+  // delete can make them disagree; the ZIP-or-single choice must follow the list it links from.
+  it('a count of 1 with two files listed (upload landed between the queries) offers the ZIP', async () => {
+    servedDoc = {
+      ...DOC,
+      file_count: 1,
+      file_id: 'file-a',
+      files: [fileEntry('file-a', 0), fileEntry('file-b', 0)],
+    }
+    const wrapper = await mountView()
+
+    expect(downloadLink(wrapper)?.attributes('href')).toBe('api/file/zip?id=doc1')
+  })
+
+  it('a count of 2 with one file listed (delete landed between the queries) downloads that file', async () => {
+    servedDoc = { ...DOC, file_count: 2, file_id: 'file-a', files: [fileEntry('file-a', 0)] }
+    const wrapper = await mountView()
+
+    expect(downloadLink(wrapper)?.attributes('href')).toBe('api/file/file-a/data')
+  })
+
+  it('a count of 1 with no files listed offers no Download', async () => {
+    servedDoc = { ...DOC, file_count: 1, file_id: 'file-gone', files: [] }
+    const wrapper = await mountView()
+
+    expect(downloadLink(wrapper)).toBeUndefined()
+  })
+})
