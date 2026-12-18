@@ -440,7 +440,10 @@
       "cleanup_result": "Etiquetas eliminadas: {count}",
       "blocked_other": "Esta etiqueta não pode ser eliminada",
       "blocked_trash": "Um documento na reciclagem ainda usa esta etiqueta",
-      "deleted_skipped": "Mantidas, estão agora em uso: {names}"
+      "deleted_skipped": "Mantidas, estão agora em uso: {names}",
+      "merge_start": "Fundir etiquetas",
+      "merge_hint": "Selecione as etiquetas a fundir: {count} selecionadas.",
+      "merge_open": "Fundir…"
     },
     "tag_edit": {
       "title": "Editar etiqueta",
@@ -1312,6 +1315,26 @@
       "result_none": "Nada foi retirado — os documentos mudaram desde a pré-visualização.",
       "skipped": "Ficaram intactos: {count} documento(s).",
       "failed": "Não foi possível executar a redução de etiquetas."
+    },
+    "tag_merge": {
+      "header": "Fundir etiquetas",
+      "intro": "Cada documento com uma destas etiquetas passará a ter a etiqueta em que funde. As outras etiquetas são eliminadas: as suas subetiquetas passam para baixo dela e os seus nomes continuam pesquisáveis como sinónimos. Nada muda até confirmar.",
+      "irreversible": "Esta fusão não pode ser desfeita.",
+      "access": "As permissões são combinadas: quem pode ler ou editar documentos através de qualquer uma destas etiquetas pode obter o mesmo acesso aos restantes documentos da etiqueta fundida, incluindo os etiquetados mais tarde.",
+      "rules": "As regras de etiquetagem automática destas etiquetas passarão a aplicar a etiqueta fundida.",
+      "visibility": "As contagens incluem apenas os documentos que pode ver. Os documentos que não pode ver e que têm uma destas etiquetas também recebem a etiqueta fundida.",
+      "target_label": "Fundir em",
+      "new_target": "Uma etiqueta nova",
+      "new_name_placeholder": "Nome da etiqueta nova",
+      "loading": "A verificar as etiquetas selecionadas…",
+      "running": "A fundir as etiquetas… Mantenha esta janela aberta até terminar.",
+      "documents": "{count} documento(s)",
+      "target_documents": "{target} já tem {count} documento(s) que pode ver.",
+      "summary": "Depois, {documents} documento(s) que pode ver têm {target}.",
+      "preview": "Pré-visualizar",
+      "confirm": "Fundir ({count})",
+      "result": "Fundidas em {target}: {documents} documento(s) que pode ver.",
+      "failed": "Não foi possível fundir as etiquetas."
     },
     "saved_filters": {
       "saved_label": "Filtros guardados",

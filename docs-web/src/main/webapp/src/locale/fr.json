@@ -440,7 +440,10 @@
       "cleanup_result": "Tags supprimés : {count}",
       "blocked_other": "Ce tag ne peut pas être supprimé",
       "blocked_trash": "Un document dans la corbeille utilise encore ce tag",
-      "deleted_skipped": "Conservés, ils sont désormais utilisés : {names}"
+      "deleted_skipped": "Conservés, ils sont désormais utilisés : {names}",
+      "merge_start": "Fusionner des tags",
+      "merge_hint": "Sélectionnez les tags à fusionner : {count} sélectionné(s).",
+      "merge_open": "Fusionner…"
     },
     "tag_edit": {
       "title": "Modifier le tag",
@@ -1312,6 +1315,26 @@
       "result_none": "Rien n’a été retiré — les documents ont changé depuis l’aperçu.",
       "skipped": "Laissés intacts : {count} document(s).",
       "failed": "La réduction des tags n’a pas pu être exécutée."
+    },
+    "tag_merge": {
+      "header": "Fusionner des tags",
+      "intro": "Chaque document portant l’un de ces tags portera le tag dans lequel vous fusionnez. Les autres tags sont supprimés : leurs sous-tags passent sous lui, et leurs noms restent recherchables comme synonymes. Rien ne change avant votre confirmation.",
+      "irreversible": "Cette fusion est irréversible.",
+      "access": "Les autorisations sont combinées : les personnes qui peuvent lire ou modifier des documents via l’un de ces tags peuvent obtenir le même accès aux autres documents du tag fusionné, y compris ceux tagués plus tard.",
+      "rules": "Les règles d’auto-tagging de ces tags appliqueront le tag fusionné.",
+      "visibility": "Les nombres ne comptent que les documents que vous pouvez voir. Les documents que vous ne pouvez pas voir et qui portent l’un de ces tags reçoivent eux aussi le tag fusionné.",
+      "target_label": "Fusionner dans",
+      "new_target": "Un nouveau tag",
+      "new_name_placeholder": "Nom du nouveau tag",
+      "loading": "Vérification des tags sélectionnés…",
+      "running": "Fusion des tags en cours… Gardez cette fenêtre ouverte jusqu’à la fin.",
+      "documents": "{count} document(s)",
+      "target_documents": "{target} porte déjà {count} document(s) que vous pouvez voir.",
+      "summary": "Ensuite, {documents} document(s) que vous pouvez voir portent {target}.",
+      "preview": "Aperçu",
+      "confirm": "Fusionner ({count})",
+      "result": "Fusionnés dans {target} : {documents} document(s) que vous pouvez voir.",
+      "failed": "Les tags n’ont pas pu être fusionnés."
     },
     "saved_filters": {
       "saved_label": "Filtres enregistrés",

@@ -440,7 +440,10 @@
       "cleanup_result": "已删除标签数：{count}",
       "blocked_other": "无法删除此标签",
       "blocked_trash": "回收站中的文档仍在使用此标签",
-      "deleted_skipped": "已保留，它们现在正在使用中：{names}"
+      "deleted_skipped": "已保留，它们现在正在使用中：{names}",
+      "merge_start": "合并标签",
+      "merge_hint": "选择要合并的标签：已选 {count} 个。",
+      "merge_open": "合并…"
     },
     "tag_edit": {
       "title": "编辑标签",
@@ -1312,6 +1315,26 @@
       "result_none": "没有移除任何内容 — 文档在预览之后已发生变化。",
       "skipped": "保持不变：{count} 个文档。",
       "failed": "无法执行标签精简。"
+    },
+    "tag_merge": {
+      "header": "合并标签",
+      "intro": "带有其中任一标签的每个文档都将带上你所合并到的标签。其他标签将被删除：它们的子标签移到该标签下，它们的名称作为该标签的同义词仍可搜索。确认之前不会有任何更改。",
+      "irreversible": "此合并无法撤销。",
+      "access": "权限将被合并：凡是能通过其中任一标签读取或编辑文档的人，都可能获得对合并后标签下其他文档的相同访问权限，包括以后才添加该标签的文档。",
+      "rules": "这些标签的自动标签规则将改为添加合并后的标签。",
+      "visibility": "计数仅包含您可见的文档。带有这些标签之一但您不可见的文档也会被加上合并后的标签。",
+      "target_label": "合并到",
+      "new_target": "新标签",
+      "new_name_placeholder": "新标签名称",
+      "loading": "正在检查所选标签…",
+      "running": "正在合并标签…请保持此窗口打开，直到完成。",
+      "documents": "{count} 个文档",
+      "target_documents": "{target} 已带有 {count} 个您可见的文档。",
+      "summary": "合并后 {documents} 个您可见的文档带有 {target}。",
+      "preview": "预览",
+      "confirm": "合并（{count}）",
+      "result": "已合并到 {target}：{documents} 个您可见的文档。",
+      "failed": "无法合并标签。"
     },
     "saved_filters": {
       "saved_label": "已保存的筛选器",

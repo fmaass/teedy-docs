@@ -623,3 +623,55 @@ describe('TagForm — splitting a synonym into its own tag (TEEDY-154)', () => {
     expect(mountForm({ synonyms: ['Quittung'] }).find('.synonym-split').exists()).toBe(false)
   })
 })
+
+// TEEDY-125 review: while the host's save is in flight (or queued offline) the chips it sent are
+// fixed, so the form must not take edits that the landing save would silently overwrite.
+describe('TagForm — locked synonym chips (TEEDY-125)', () => {
+  function mountLocked(synonymsDisabled: boolean) {
+    return mountForm({
+      name: 'Rechnung',
+      synonyms: ['Quittung', 'Beleg'],
+      storedSynonyms: ['Quittung', 'Beleg'],
+      synonymTags: [],
+      synonymTagId: 'b',
+      synonymsDisabled,
+    })
+  }
+
+  it('disables every chip action, the input and Add while locked', async () => {
+    // The draft is typed BEFORE the lock, as it would be when Save is clicked mid-word: a locked
+    // input takes no typing, so only this order shows Add being held by the lock itself.
+    const wrapper = mountLocked(false)
+    await wrapper.find('#tag-synonym').setValue('Faktura')
+    const add = () => wrapper.findAll('button').find((b) => b.text() === 'Add')!
+    // PREMISE: unlocked, the typed draft is addable.
+    expect(add().attributes('disabled')).toBeUndefined()
+
+    await wrapper.setProps({ synonymsDisabled: true })
+    const controls = [
+      ...wrapper.findAll('.synonym-promote'),
+      ...wrapper.findAll('.synonym-split'),
+      ...wrapper.findAll('.synonym-remove'),
+      wrapper.find('#tag-synonym'),
+      add(),
+    ]
+    expect(controls).toHaveLength(8)
+    for (const control of controls) expect(control.attributes('disabled')).toBeDefined()
+
+    // A native keydown, not `trigger`: the test utils drop events on a disabled element, which
+    // would pass whether or not the form refuses the Enter itself.
+    wrapper.find('#tag-synonym').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.emitted('update:synonyms')).toBeUndefined()
+  })
+
+  it('leaves them enabled when not locked', async () => {
+    const wrapper = mountLocked(false)
+    await wrapper.find('#tag-synonym').setValue('Faktura')
+    for (const control of [...wrapper.findAll('.synonym-remove'), wrapper.find('#tag-synonym')]) {
+      expect(control.attributes('disabled')).toBeUndefined()
+    }
+    await wrapper.find('#tag-synonym').trigger('keydown', { key: 'Enter' })
+    expect(wrapper.emitted('update:synonyms')?.at(-1)).toEqual([['Quittung', 'Beleg', 'Faktura']])
+  })
+})

@@ -12,6 +12,7 @@ import {
   type Tag,
   type TagMaintenanceItem,
   type TagDeletionReport,
+  type TagMergeReport,
 } from '../../api/tag'
 import { queryKeys, tagCountKeys } from '../../api/queryKeys'
 import Tree from 'primevue/tree'
@@ -31,6 +32,9 @@ import TagForm from '../../components/TagForm.vue'
 import TagIconField from '../../components/TagIconField.vue'
 import TagIconMark from '../../components/TagIconMark.vue'
 import TagIconSetManager from '../../components/TagIconSetManager.vue'
+import TagMergeDialog from '../../components/TagMergeDialog.vue'
+import { invalidateAfterTagMerge } from '../../utils/tagMergeCache'
+import { tagPath } from '../../utils/tagPath'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -239,7 +243,48 @@ function cancelFullForm() {
 }
 
 function selectTag(node: { key: string }) {
+  if (mergeMode.value) return
   router.push({ name: 'tag-edit', params: { id: node.key } })
+}
+
+// ---------------------------------------------------------------------------------------------
+// TEEDY-125 — merging tags. A separate MODE rather than a second way to click: outside it the
+// tree is single-select and a click opens the tag, exactly as before. Inside it the tree is
+// multi-select (PrimeVue's metaKeySelection is off by default, so a plain click or tap toggles a
+// tag — no modifier key, which a phone does not have) and nothing navigates.
+// ---------------------------------------------------------------------------------------------
+const mergeMode = ref(false)
+const treeSelection = ref<Record<string, boolean>>({})
+const mergeDialogVisible = ref(false)
+
+const mergeSelection = computed(() =>
+  tagList.value
+    .filter((tag) => treeSelection.value[tag.id])
+    // The path, because names repeat across branches ("2024" under Personal and under Business)
+    // and the dialog asks which of them survives.
+    .map((tag) => ({ id: tag.id, name: tag.name, path: tagPath(tagList.value, tag.id) })),
+)
+
+function startMerge() {
+  treeSelection.value = {}
+  mergeMode.value = true
+}
+
+function endMerge() {
+  mergeMode.value = false
+  mergeDialogVisible.value = false
+  treeSelection.value = {}
+}
+
+function onMerged(report: TagMergeReport) {
+  invalidateAfterTagMerge(queryClient)
+  mergeMode.value = false
+  treeSelection.value = {}
+  toast.add({
+    severity: 'success',
+    summary: t('ui.tag_merge.result', { target: report.target.name, documents: report.documentCount }),
+    life: 4000,
+  })
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -584,6 +629,35 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
     <Card>
       <template #content>
         <div class="tree-toolbar">
+          <template v-if="mergeMode">
+            <span class="merge-hint">{{ t('ui.tags_page.merge_hint', { count: mergeSelection.length }) }}</span>
+            <Button
+              class="tag-merge-cancel-btn"
+              :label="t('cancel')"
+              severity="secondary"
+              text
+              size="small"
+              @click="endMerge"
+            />
+            <Button
+              class="tag-merge-open-btn"
+              :label="t('ui.tags_page.merge_open')"
+              icon="pi pi-arrow-right-arrow-left"
+              size="small"
+              :disabled="mergeSelection.length < 2"
+              @click="mergeDialogVisible = true"
+            />
+          </template>
+          <Button
+            v-else
+            class="tag-merge-btn"
+            :label="t('ui.tags_page.merge_start')"
+            icon="pi pi-arrow-right-arrow-left"
+            severity="secondary"
+            outlined
+            size="small"
+            @click="startMerge"
+          />
           <Button
             class="tag-cleanup-btn"
             :label="t('ui.tags_page.cleanup_unused')"
@@ -604,7 +678,8 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
           v-else-if="tagTreeNodes.length"
           :value="tagTreeNodes"
           v-model:expandedKeys="expandedKeys"
-          selectionMode="single"
+          v-model:selectionKeys="treeSelection"
+          :selectionMode="mergeMode ? 'multiple' : 'single'"
           filter
           filterMode="lenient"
           :filterPlaceholder="t('ui.tags_page.filter_placeholder')"
@@ -652,6 +727,13 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
     </Card>
 
     <ContextMenu ref="nodeMenu" :model="nodeMenuItems" @hide="unbindNodeMenuDismiss" />
+
+    <TagMergeDialog
+      v-if="mergeDialogVisible"
+      :tags="mergeSelection"
+      @close="mergeDialogVisible = false"
+      @merged="onMerged"
+    />
 
     <!-- Unused-tag cleanup: preview first, delete only on the dialog's own confirm, then report. -->
     <Dialog
@@ -826,8 +908,17 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
 
 .tree-toolbar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 0.5rem;
   margin-bottom: 0.75rem;
+}
+
+.merge-hint {
+  margin-right: auto;
+  color: var(--p-text-muted-color);
+  font-size: 0.875rem;
 }
 
 /* The row action sits at the trailing edge of the node and keeps its size whatever the label

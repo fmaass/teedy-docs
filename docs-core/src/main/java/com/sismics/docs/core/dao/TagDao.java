@@ -18,6 +18,9 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.NoResultException;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
+import org.hibernate.dialect.Dialect;
+import org.hibernate.dialect.PostgreSQLDialect;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
 import java.util.*;
 
 /**
@@ -344,6 +347,68 @@ public class TagDao {
     }
 
     /**
+     * Locks the given tag rows with a real {@code SELECT ... FOR UPDATE}, in ascending id order,
+     * for a tag merge (TEEDY-125).
+     *
+     * <p>Native SQL on purpose, and not {@link #getByIdForUpdate}: Hibernate maps PESSIMISTIC_WRITE
+     * to {@code FOR NO KEY UPDATE} on PostgreSQL, and that mode does NOT conflict with the
+     * {@code FOR KEY SHARE} lock the foreign-key check of a new {@code T_DOCUMENT_TAG} row takes on
+     * its tag. Held that weakly, a merge could not stop a document from gaining a link to a source
+     * after its last scan of the sources' documents — and that late link would either survive on a
+     * deleted tag or race the merge's own insert of the target link. {@code FOR UPDATE} conflicts
+     * with {@code FOR KEY SHARE}, so no link to these tags can be inserted until the merge ends.
+     * Plain {@code FOR UPDATE} is valid on H2 and PostgreSQL alike.</p>
+     *
+     * @param tagIds Tag IDs, deleted ones included (the caller re-checks liveness under the lock)
+     * @return the IDs of the rows found and locked, ascending
+     */
+    @SuppressWarnings("unchecked")
+    public List<String> lockForMerge(Collection<String> tagIds) {
+        if (tagIds == null || tagIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createNativeQuery("select t.TAG_ID_C from T_TAG t where t.TAG_ID_C in (:tagIds)"
+                + " order by t.TAG_ID_C for update");
+        q.setParameter("tagIds", new ArrayList<>(tagIds));
+        return q.getResultList();
+    }
+
+    /**
+     * Locks tag rows ahead of linking documents to them, and returns those still live.
+     *
+     * <p>The link insert's own foreign-key check takes a KEY SHARE lock too, but it waits out a
+     * tag merge's FOR UPDATE and then succeeds against the merged-away row, which still exists
+     * soft-deleted — the new link would point at a tag nobody sees. Taking the lock first and
+     * reading the row's delete date under it returns the row as the merge left it, so a caller
+     * learns the tag is gone before it links anything. KEY SHARE is used because it blocks only
+     * that FOR UPDATE, not ordinary tag edits; H2 knows no share modes and takes FOR UPDATE.</p>
+     *
+     * @param tagIds Tag IDs, locked in ascending order
+     * @return the IDs among them whose tag is live
+     */
+    @SuppressWarnings("unchecked")
+    public Set<String> lockLiveForLinking(Collection<String> tagIds) {
+        Set<String> live = new HashSet<>();
+        if (tagIds == null || tagIds.isEmpty()) {
+            return live;
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Dialect dialect = em.getEntityManagerFactory().unwrap(SessionFactoryImplementor.class)
+                .getJdbcServices().getDialect();
+        String lock = dialect instanceof PostgreSQLDialect ? "for key share" : "for update";
+        Query q = em.createNativeQuery("select t.TAG_ID_C, t.TAG_DELETEDATE_D from T_TAG t"
+                + " where t.TAG_ID_C in (:tagIds) order by t.TAG_ID_C " + lock);
+        q.setParameter("tagIds", new ArrayList<>(new TreeSet<>(tagIds)));
+        for (Object[] row : (List<Object[]>) q.getResultList()) {
+            if (row[1] == null) {
+                live.add((String) row[0]);
+            }
+        }
+        return live;
+    }
+
+    /**
      * Update tags on a document.
      * 
      * @param documentId Document ID
@@ -430,6 +495,105 @@ public class TagDao {
         q.setParameter("dateNow", new Date());
         q.setParameter("documentId", documentId);
         q.setParameter("tagIds", tagIds);
+        return q.executeUpdate();
+    }
+
+    /**
+     * The documents holding a link to any of the given tags that a merge carries over
+     * (TEEDY-125): a live link, or one the trash soft-deleted together with its document. A link
+     * removed by hand long ago is not one of them.
+     *
+     * @param tagIds Tag IDs
+     * @return the document IDs, without duplicates
+     */
+    public List<String> findDocumentIdsLinkedTo(Collection<String> tagIds) {
+        if (tagIds == null || tagIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        TypedQuery<String> q = em.createQuery("select distinct dt.documentId from DocumentTag dt"
+                + " where dt.tagId in :tagIds and (dt.deleteDate is null"
+                + " or exists (select d.id from Document d where d.id = dt.documentId"
+                + " and d.deleteDate = dt.deleteDate))", String.class);
+        q.setParameter("tagIds", tagIds);
+        return q.getResultList();
+    }
+
+    /**
+     * Gives every document that carries {@code sourceId} a link to {@code targetId} as well,
+     * unless it already has one (TEEDY-125 tag merge). The source's own links are left alone:
+     * {@link #delete} removes them, so a merge goes through the one deletion path a tag has.
+     *
+     * <p>Flushed before returning, because merging several sources calls this once per source and
+     * the next call's {@code not exists} has to see the links this one inserted — otherwise a
+     * document carrying two sources would end up with two target links.</p>
+     *
+     * @param sourceId Tag whose documents are linked
+     * @param targetId Tag they are linked to
+     * @return the number of links inserted
+     */
+    public int linkDocumentsOfTag(String sourceId, String targetId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        TypedQuery<String> q = em.createQuery("select distinct dt.documentId from DocumentTag dt"
+                + " where dt.tagId = :sourceId and dt.deleteDate is null"
+                + " and not exists (select dt2.id from DocumentTag dt2 where dt2.documentId = dt.documentId"
+                + " and dt2.tagId = :targetId and dt2.deleteDate is null)", String.class);
+        q.setParameter("sourceId", sourceId);
+        q.setParameter("targetId", targetId);
+        List<String> documentIds = q.getResultList();
+        for (String documentId : documentIds) {
+            DocumentTag documentTag = new DocumentTag();
+            documentTag.setId(UUID.randomUUID().toString());
+            documentTag.setDocumentId(documentId);
+            documentTag.setTagId(targetId);
+            em.persist(documentTag);
+        }
+        em.flush();
+        return documentIds.size();
+    }
+
+    /**
+     * Re-points the links a TRASHED document holds to {@code sourceId} at {@code targetId}
+     * (TEEDY-125 tag merge).
+     *
+     * <p>The trash soft-deletes a document's links with the document's own delete date, and
+     * {@link DocumentDao#restore} revives exactly those rows. Left alone, a document restored after
+     * the merge would come back linked to the deleted source and silently without the target. A
+     * document that already holds a trashed target link keeps its source row instead, so a restore
+     * cannot revive two target links.</p>
+     *
+     * @param sourceId Tag the trashed links point at
+     * @param targetId Tag they should point at
+     * @return the number of links re-pointed
+     */
+    public int repointTrashedLinks(String sourceId, String targetId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createQuery("update DocumentTag dt set dt.tagId = :targetId"
+                + " where dt.tagId = :sourceId and dt.deleteDate is not null"
+                + " and exists (select d.id from Document d where d.id = dt.documentId"
+                + " and d.deleteDate = dt.deleteDate)"
+                + " and not exists (select dt2.id from DocumentTag dt2 where dt2.documentId = dt.documentId"
+                + " and dt2.tagId = :targetId and dt2.deleteDate = dt.deleteDate)");
+        q.setParameter("targetId", targetId);
+        q.setParameter("sourceId", sourceId);
+        return q.executeUpdate();
+    }
+
+    /**
+     * Moves the direct children of {@code sourceId} under {@code targetId} (TEEDY-125 tag merge).
+     * Done before the source is deleted, since {@link #delete} would otherwise lift them to the
+     * root.
+     *
+     * @param sourceId Current parent
+     * @param targetId New parent
+     * @return the number of tags moved
+     */
+    public int reparentChildren(String sourceId, String targetId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createQuery("update Tag t set t.parentId = :targetId"
+                + " where t.parentId = :sourceId and t.deleteDate is null");
+        q.setParameter("targetId", targetId);
+        q.setParameter("sourceId", sourceId);
         return q.executeUpdate();
     }
 

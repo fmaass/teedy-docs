@@ -440,7 +440,10 @@
       "cleanup_result": "Tag eliminati: {count}",
       "blocked_other": "Questo tag non può essere eliminato",
       "blocked_trash": "Un documento nel cestino usa ancora questo tag",
-      "deleted_skipped": "Mantenuti, ora sono in uso: {names}"
+      "deleted_skipped": "Mantenuti, ora sono in uso: {names}",
+      "merge_start": "Unisci i tag",
+      "merge_hint": "Seleziona i tag da unire: {count} selezionati.",
+      "merge_open": "Unisci…"
     },
     "tag_edit": {
       "title": "Modifica tag",
@@ -1312,6 +1315,26 @@
       "result_none": "Non è stato tolto nulla — i documenti sono cambiati dopo l’anteprima.",
       "skipped": "Rimasti invariati: {count} documento/i.",
       "failed": "Non è stato possibile eseguire la riduzione dei tag."
+    },
+    "tag_merge": {
+      "header": "Unisci i tag",
+      "intro": "Ogni documento con uno di questi tag riceverà il tag in cui unisci. Gli altri tag vengono eliminati: i loro sotto-tag passano sotto di esso e i loro nomi restano ricercabili come suoi sinonimi. Non cambia nulla finché non confermi.",
+      "irreversible": "Questa unione non può essere annullata.",
+      "access": "I permessi vengono combinati: chi può leggere o modificare documenti tramite uno di questi tag può ottenere lo stesso accesso agli altri documenti del tag unito, compresi quelli a cui il tag verrà assegnato in seguito.",
+      "rules": "Le regole di assegnazione automatica dei tag di questi tag assegneranno il tag unito.",
+      "visibility": "I conteggi includono solo i documenti che puoi vedere. Anche i documenti che non puoi vedere e che portano uno di questi tag ricevono il tag unito.",
+      "target_label": "Unisci in",
+      "new_target": "Un nuovo tag",
+      "new_name_placeholder": "Nome del nuovo tag",
+      "loading": "Controllo dei tag selezionati…",
+      "running": "Unione dei tag in corso… Tieni aperta questa finestra fino al termine.",
+      "documents": "{count} documento/i",
+      "target_documents": "{target} ha già {count} documento/i che puoi vedere.",
+      "summary": "Dopo, {documents} documento/i che puoi vedere portano {target}.",
+      "preview": "Anteprima",
+      "confirm": "Unisci ({count})",
+      "result": "Uniti in {target}: {documents} documento/i che puoi vedere.",
+      "failed": "Non è stato possibile unire i tag."
     },
     "saved_filters": {
       "saved_label": "Filtri salvati",

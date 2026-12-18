@@ -440,7 +440,10 @@
       "cleanup_result": "Usunięte etykiety: {count}",
       "blocked_other": "Tej etykiety nie można usunąć",
       "blocked_trash": "Dokument w koszu nadal używa tej etykiety",
-      "deleted_skipped": "Zachowane, są teraz używane: {names}"
+      "deleted_skipped": "Zachowane, są teraz używane: {names}",
+      "merge_start": "Scal etykiety",
+      "merge_hint": "Zaznacz etykiety do scalenia: zaznaczono {count}.",
+      "merge_open": "Scal…"
     },
     "tag_edit": {
       "title": "Edytuj etykietę",
@@ -1312,6 +1315,26 @@
       "result_none": "Nic nie zostało usunięte — dokumenty zmieniły się od czasu podglądu.",
       "skipped": "Bez zmian: {count} dokument(ów).",
       "failed": "Nie udało się wykonać redukcji etykiet."
+    },
+    "tag_merge": {
+      "header": "Scal etykiety",
+      "intro": "Każdy dokument z jedną z tych etykiet otrzyma etykietę, w którą scalasz. Pozostałe etykiety zostaną usunięte: ich podetykiety trafią pod nią, a ich nazwy pozostaną wyszukiwalne jako jej synonimy. Nic się nie zmieni, dopóki nie potwierdzisz.",
+      "irreversible": "Tego scalenia nie można cofnąć.",
+      "access": "Uprawnienia zostaną połączone: osoby, które mogą czytać lub edytować dokumenty przez którąkolwiek z tych etykiet, mogą uzyskać taki sam dostęp do pozostałych dokumentów scalonej etykiety, także tych oznaczonych później.",
+      "rules": "Reguły automatycznego etykietowania tych etykiet będą nadawać scaloną etykietę.",
+      "visibility": "Liczby obejmują tylko dokumenty, które widzisz. Dokumenty z jedną z tych etykiet, których nie widzisz, również otrzymają scaloną etykietę.",
+      "target_label": "Scal w",
+      "new_target": "Nowa etykieta",
+      "new_name_placeholder": "Nazwa nowej etykiety",
+      "loading": "Sprawdzanie wybranych etykiet…",
+      "running": "Scalanie etykiet… Nie zamykaj tego okna do zakończenia.",
+      "documents": "Dokumenty: {count}",
+      "target_documents": "{target} ma już widocznych dla ciebie dokumentów: {count}.",
+      "summary": "Potem {target} ma widocznych dla ciebie dokumentów: {documents}.",
+      "preview": "Podgląd",
+      "confirm": "Scal ({count})",
+      "result": "Scalono w {target}: widocznych dla ciebie dokumentów {documents}.",
+      "failed": "Nie udało się scalić etykiet."
     },
     "saved_filters": {
       "saved_label": "Zapisane filtry",

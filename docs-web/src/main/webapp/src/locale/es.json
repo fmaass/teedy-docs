@@ -440,7 +440,10 @@
       "cleanup_result": "Etiquetas eliminadas: {count}",
       "blocked_other": "Esta etiqueta no se puede eliminar",
       "blocked_trash": "Un documento en la papelera todavía usa esta etiqueta",
-      "deleted_skipped": "Se conservan, ahora están en uso: {names}"
+      "deleted_skipped": "Se conservan, ahora están en uso: {names}",
+      "merge_start": "Fusionar etiquetas",
+      "merge_hint": "Selecciona las etiquetas que quieres fusionar: {count} seleccionadas.",
+      "merge_open": "Fusionar…"
     },
     "tag_edit": {
       "title": "Editar etiqueta",
@@ -1312,6 +1315,26 @@
       "result_none": "No se quitó nada — los documentos han cambiado desde la vista previa.",
       "skipped": "Sin cambios: {count} documento(s).",
       "failed": "No se ha podido ejecutar la reducción de etiquetas."
+    },
+    "tag_merge": {
+      "header": "Fusionar etiquetas",
+      "intro": "Cada documento con una de estas etiquetas llevará la etiqueta en la que fusionas. Las demás etiquetas se eliminan: sus subetiquetas pasan a estar bajo ella y sus nombres se pueden seguir buscando como sinónimos suyos. No cambia nada hasta que confirmes.",
+      "irreversible": "Esta fusión no se puede deshacer.",
+      "access": "Los permisos se combinan: quienes pueden leer o editar documentos a través de cualquiera de estas etiquetas pueden obtener el mismo acceso a los demás documentos de la etiqueta fusionada, incluidos los que se etiqueten más adelante.",
+      "rules": "Las reglas de etiquetado automático de estas etiquetas aplicarán la etiqueta fusionada.",
+      "visibility": "Los recuentos solo incluyen los documentos que puede ver. Los documentos que no puede ver y que llevan una de estas etiquetas también reciben la etiqueta fusionada.",
+      "target_label": "Fusionar en",
+      "new_target": "Una etiqueta nueva",
+      "new_name_placeholder": "Nombre de la etiqueta nueva",
+      "loading": "Comprobando las etiquetas seleccionadas…",
+      "running": "Fusionando las etiquetas… Mantén esta ventana abierta hasta que termine.",
+      "documents": "{count} documento(s)",
+      "target_documents": "{target} ya tiene {count} documento(s) que puede ver.",
+      "summary": "Después, {documents} documento(s) que puede ver llevan {target}.",
+      "preview": "Vista previa",
+      "confirm": "Fusionar ({count})",
+      "result": "Fusionadas en {target}: {documents} documento(s) que puede ver.",
+      "failed": "No se han podido fusionar las etiquetas."
     },
     "saved_filters": {
       "saved_label": "Filtros guardados",

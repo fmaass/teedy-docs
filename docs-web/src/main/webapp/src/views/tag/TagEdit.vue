@@ -32,6 +32,11 @@ const icon = ref<string | null>(null)
 const synonyms = ref<string[]>([])
 // TEEDY-154. What the SERVER holds, seeded from the same detail read as `synonyms` below.
 const storedSynonyms = ref<string[]>([])
+// TEEDY-125 review. The synonym field is REPLACE semantics, and the chips can be seeded from a
+// detail that is no longer what the server holds — a cached read from before a tag merge, kept on
+// screen while the refetch runs or after it failed. A save therefore sends the synonyms only when
+// the user changed them; otherwise it omits the field and the server leaves them untouched.
+const synonymsEdited = ref(false)
 
 const { data: tags } = useQuery({
   queryKey: ['tags'],
@@ -41,9 +46,16 @@ const { data: tags } = useQuery({
 
 // Tag detail carries the direct ACLs, the caller's writability, and the creator (whose
 // base grants are immutable). Refetched after every ACL change so the list stays live.
-const { data: detail, refetch: refetchDetail } = useQuery({
+const {
+  data: detail,
+  refetch: refetchDetail,
+  fetchStatus: detailFetchStatus,
+  isSuccess: detailLoaded,
+} = useQuery({
   queryKey: computed(() => ['tag', props.id]),
-  queryFn: () => getTag(props.id).then((r) => r.data),
+  // The id comes from the key, not the route: a fetch paused offline runs on reconnect, by which
+  // time the page may show another tag, and its answer is stored under THIS key.
+  queryFn: ({ queryKey: [, id] }) => getTag(id as string).then((r) => r.data),
 })
 
 // Per-tag document counts — the source for the READ grant-disclosure count, which
@@ -175,29 +187,65 @@ watch(
   (value) => {
     synonyms.value = [...(value?.synonyms ?? [])]
     storedSynonyms.value = [...(value?.synonyms ?? [])]
+    synonymsEdited.value = false
   },
   { immediate: true },
 )
 
-const { mutate: save, isPending: loading } = useMutation({
-  mutationFn: () =>
-    updateTag(
-      props.id,
-      name.value,
-      '#' + color.value,
-      parent.value ?? undefined,
-      icon.value,
-      synonyms.value,
-    ),
-  onSuccess: () => {
+function editSynonyms(value: string[]) {
+  synonyms.value = value
+  synonymsEdited.value = true
+}
+
+// An edit made to chips that came from a stale or failed read would be sent as the WHOLE list and
+// replace what the server holds, so it is only saved once a fresh detail is on screen — whose
+// arrival re-seeds the chips anyway. "Idle and successful" rather than "not fetching": offline a
+// refetch is paused, which is neither fetching nor failed, and a save queued then would run on
+// reconnect ahead of that refetch.
+const synonymsSavable = computed(
+  () => !synonymsEdited.value || (detailFetchStatus.value === 'idle' && detailLoaded.value),
+)
+
+interface TagSave {
+  id: string
+  name: string
+  color: string
+  parent: string | undefined
+  icon: string | null
+  synonyms: string[] | undefined
+}
+
+// The payload is fixed at the click, not read when the request goes out: offline a save is queued
+// and runs on reconnect, and the form stays editable meanwhile, so reading it then would send
+// whatever was typed after the click — including chip edits `synonymsSavable` never got to judge.
+function saveSnapshot(): TagSave {
+  return {
+    id: props.id,
+    name: name.value,
+    color: '#' + color.value,
+    parent: parent.value ?? undefined,
+    icon: icon.value,
+    synonyms: synonymsEdited.value ? [...synonyms.value] : undefined,
+  }
+}
+
+const { mutate: saveTag, isPending: loading } = useMutation({
+  mutationFn: (payload: TagSave) =>
+    updateTag(payload.id, payload.name, payload.color, payload.parent, payload.icon, payload.synonyms),
+  onSuccess: (_data, payload) => {
     queryClient.invalidateQueries({ queryKey: ['tags'] })
     // A parent's tree number is its whole subtree's, computed on the server: moving this tag
     // changes the numbers of both the old and the new parent (TEEDY-237).
     for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
     // Re-read the tag so the chips show what was actually stored, and so a later save is judged
-    // against the state the server now holds.
-    refetchDetail()
+    // against the state the server now holds. The SAVED tag, which is not necessarily the one on
+    // screen: a save queued offline runs on reconnect, after the user may have moved on.
     toast.add({ severity: 'success', summary: t('ui.tag_edit.tag_updated'), life: 2000 })
+    // Returned so the save stays pending — and the chips locked — until that re-read has replaced
+    // them: an edit made before it lands would be thrown away with the old chips. Without
+    // `throwOnError` a failed re-read resolves this promise rather than rejecting it, so it can
+    // neither keep the chips locked nor turn the accepted save into an error.
+    return queryClient.invalidateQueries({ queryKey: ['tag', payload.id] })
   },
   onError: (error) => {
     // #280: a collision is refused by NAME ("Versicherung is already a synonym of Insurance"),
@@ -212,6 +260,13 @@ const { mutate: save, isPending: loading } = useMutation({
     })
   },
 })
+
+// The guard is judged here, at the click, because that is the moment the payload is fixed; the
+// disabled button is the same rule shown to the user.
+function save() {
+  if (!synonymsSavable.value) return
+  saveTag(saveSnapshot())
+}
 
 // --- Splitting a synonym off into its own tag (TEEDY-154) ---
 //
@@ -233,6 +288,8 @@ function sameName(a: string, b: string): boolean {
  * this action asks at all — it is not destructive, it is surprising.
  */
 function handleSplit(synonym: string) {
+  // The tag asked about, fixed now: the dialog can outlive a navigation to another tag.
+  const tagId = props.id
   confirm.require({
     header: t('ui.tag_edit.synonym_split_title'),
     // The tag is named as the SERVER holds it, not as the form currently reads: an unsaved
@@ -244,15 +301,21 @@ function handleSplit(synonym: string) {
     icon: 'pi pi-arrow-right',
     rejectProps: { severity: 'secondary', outlined: true },
     accept: () =>
-      splitSynonym(props.id, synonym)
+      splitSynonym(tagId, synonym)
         .then(() => {
-          // APPLY THE ONE CHANGE LOCALLY rather than re-reading the tag. A refetch would re-seed
-          // the whole form from the server and silently throw away everything the user has typed
-          // and not yet saved — a half-finished rename, a colour, chips added since the page
-          // loaded. The split changed exactly one thing this screen shows, so exactly that one
-          // thing is applied: the word leaves both the draft chips and the stored set.
-          synonyms.value = synonyms.value.filter((value) => !sameName(value, synonym))
-          storedSynonyms.value = storedSynonyms.value.filter((value) => !sameName(value, synonym))
+          if (props.id === tagId) {
+            // APPLY THE ONE CHANGE LOCALLY rather than re-reading the tag. A refetch would re-seed
+            // the whole form from the server and silently throw away everything the user has typed
+            // and not yet saved — a half-finished rename, a colour, chips added since the page
+            // loaded. The split changed exactly one thing this screen shows, so exactly that one
+            // thing is applied: the word leaves both the draft chips and the stored set.
+            synonyms.value = synonyms.value.filter((value) => !sameName(value, synonym))
+            storedSynonyms.value = storedSynonyms.value.filter((value) => !sameName(value, synonym))
+          } else {
+            // Moved on meanwhile: the chips on screen belong to another tag, so only the split
+            // tag's cached read is marked stale.
+            queryClient.invalidateQueries({ queryKey: ['tag', tagId] })
+          }
           // The tag list is marked stale so the new tag reaches every input that resolves against
           // it, but WITHOUT refetching now: `loadFromCache` re-seeds name/colour/parent/icon from
           // that query, so an eager refetch would overwrite the same unsaved edits by the other
@@ -280,11 +343,13 @@ function handleSplit(synonym: string) {
 }
 
 function handleDelete() {
+  // The tag asked about, fixed now: the dialog can outlive a navigation to another tag.
+  const tagId = props.id
   confirmDanger({
     message: t('ui.tag_edit.delete_confirm', { name: name.value }),
     header: t('ui.tag_edit.delete_tag'),
     accept: () => {
-      deleteTag(props.id).then(() => {
+      deleteTag(tagId).then(() => {
         queryClient.invalidateQueries({ queryKey: ['tags'] })
         // The deleted tag's documents leave its ancestors' subtree numbers and every facet answer.
         for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
@@ -328,7 +393,8 @@ function handleDelete() {
       v-model:color="color"
       v-model:icon="icon"
       v-model:parent="parent"
-      v-model:synonyms="synonyms"
+      :synonyms="synonyms"
+      @update:synonyms="editSynonyms"
       :parent-options="parentOptions"
       :synonym-tags="tags ?? []"
       :synonym-tag-id="props.id"
@@ -337,11 +403,18 @@ function handleDelete() {
       :acl="aclState"
       max-width="480px"
       @acl-changed="refetchDetail"
+      :synonyms-disabled="loading"
       @split-synonym="handleSplit"
     >
       <template #actions>
         <div class="flex gap-2 mt-4">
-          <Button :label="t('save')" icon="pi pi-check" :loading="loading" @click="save()" />
+          <Button
+            :label="t('save')"
+            icon="pi pi-check"
+            :loading="loading"
+            :disabled="!synonymsSavable"
+            @click="save()"
+          />
           <Button :label="t('delete')" icon="pi pi-trash" severity="danger" outlined @click="handleDelete" />
         </div>
       </template>

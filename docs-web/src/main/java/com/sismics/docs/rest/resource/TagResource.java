@@ -15,6 +15,7 @@ import com.sismics.docs.core.util.jpa.SortCriteria;
 import com.sismics.docs.rest.constant.BaseFunction;
 import com.sismics.docs.rest.util.TagIconUtil;
 import com.sismics.docs.rest.util.TagMaintenanceUtil;
+import com.sismics.docs.rest.util.TagMergeUtil;
 import com.sismics.docs.rest.util.TagReductionUtil;
 import com.sismics.docs.rest.util.TagSynonymUtil;
 import com.sismics.docs.rest.util.TagUtil;
@@ -841,6 +842,103 @@ public class TagResource extends BaseResource {
     }
 
     /**
+     * Merges one or more tags into another, existing or new (TEEDY-125).
+     *
+     * <p>Like {@code /tag/reduce} it defaults to a PREVIEW: only the exact {@code dryRun=false}
+     * writes, so a dropped or mistyped flag can never turn a look into a merge. Both passes check
+     * the request (1 to {@value TagMergeUtil#MAX_SOURCES} distinct sources, exactly one of
+     * {@code target} and {@code name}), that every tag involved is live and writable, and that the
+     * target is not below a source, and both report from the same freshly read state.</p>
+     *
+     * <p>The synonym collision checks ({@code SynonymInUse}, {@code TagNameIsSynonym}) run only when
+     * the merge executes: they judge the names against the state the merge itself writes. A clean
+     * preview can therefore still be followed by a refused merge, which then writes nothing.</p>
+     *
+     * @param sourceIdList Tags to merge away
+     * @param targetId Existing tag to merge into
+     * @param name Name of a new tag to merge into
+     * @param dryRun False to merge; absent or anything else previews
+     * @return Response with the sources, their document counts and the target
+     */
+    @POST
+    @Path("/merge")
+    @Operation(
+            summary = "Merge tags",
+            description = "Merges the source tags into one target tag, given either as an existing tag ID or as "
+                    + "the name of a new tag. Every document that carried a source carries the target once, "
+                    + "the sources' direct children move under the target, their auto-tagging rules point at "
+                    + "it, their names and synonyms become its synonyms and their ACLs are added to its own. "
+                    + "The sources are then deleted. Defaults to a dry run: nothing is modified unless dryRun "
+                    + "is false. source is required and holds 1 to 100 distinct tag IDs; exactly one of target "
+                    + "and name must be given. The preview runs every check except the synonym collision checks "
+                    + "(SynonymInUse, TagNameIsSynonym), which run only when the merge executes: a preview can "
+                    + "succeed and the merge still be refused, in which case nothing is written.",
+            requestBody = @RequestBody(required = true, content = @Content(
+                    schema = @Schema(implementation = TagMergeForm.class))),
+            responses = {
+                    @ApiResponse(responseCode = "200", description = "Success",
+                            content = @Content(schema = @Schema(implementation = TagMergeResult.class))),
+                    @ApiResponse(responseCode = "403", description = "ForbiddenError - Access denied"),
+                    @ApiResponse(responseCode = "404", description = "NotFound - A source or the target is not a "
+                            + "live tag, or is not writable"),
+                    @ApiResponse(responseCode = "400", description = "TagMergeNoSource - No source given; "
+                            + "TagMergeBlankSource - An empty entry among the sources; "
+                            + "TagMergeDuplicateSource - A source is listed twice; "
+                            + "TagMergeTargetChoice - Neither or both of target and name given; "
+                            + "TagMergeTargetIsSource - The target is also a source; "
+                            + "TagMergeTargetInSubtree - The target is inside a source's subtree; "
+                            + "ValidationError - More than 100 sources, or an invalid name; "
+                            + "IllegalTagName - The new name is not a usable tag name; "
+                            + "TagNameIsSynonym - The target's name is already a synonym of another visible tag "
+                            + "(checked only when the merge executes); "
+                            + "SynonymInUse - A carried-over name is already the name or synonym of another "
+                            + "visible tag (checked only when the merge executes)")
+            }
+    )
+    public Response merge(
+            @Parameter(name = "source", description = "Tag IDs to merge away; required, 1 to 100 distinct IDs")
+            @FormParam("source") List<String> sourceIdList,
+            @Parameter(name = "target", description = "Existing tag ID to merge into; exactly one of target and name")
+            @FormParam("target") String targetId,
+            @Parameter(name = "name", description = "Name of a new tag to merge into; exactly one of target and name")
+            @FormParam("name") String name,
+            @Parameter(name = "dryRun", description = "False to merge; absent or true previews")
+            @FormParam("dryRun") String dryRun) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+
+        boolean dryRunEffective = !"false".equals(dryRun);
+        TagMergeUtil.Merge merge = TagMergeUtil.merge(sourceIdList, targetId, name,
+                getTargetIdList(null), principal.getId(), dryRunEffective);
+
+        JsonObjectBuilder target = Json.createObjectBuilder()
+                .add("name", merge.targetName())
+                .add("documentCount", merge.targetDocumentCount());
+        if (merge.targetId() != null) {
+            target.add("id", merge.targetId());
+        }
+        JsonArrayBuilder sources = Json.createArrayBuilder();
+        for (TagMergeUtil.SourceSummary source : merge.sources()) {
+            sources.add(Json.createObjectBuilder()
+                    .add("id", source.id())
+                    .add("name", source.name())
+                    .add("documentCount", source.documentCount()));
+        }
+        JsonArrayBuilder synonyms = Json.createArrayBuilder();
+        for (String synonym : merge.synonyms()) {
+            synonyms.add(synonym);
+        }
+        return Response.ok().entity(Json.createObjectBuilder()
+                .add("status", "ok")
+                .add("dryRun", merge.dryRun())
+                .add("target", target)
+                .add("sources", sources)
+                .add("documentCount", merge.documentCount())
+                .add("synonyms", synonyms).build()).build();
+    }
+
+    /**
      * A tag's synonyms as a JSON array (#280).
      *
      * <p>ALWAYS present, empty when the tag has none, on both the list and the detail read: a
@@ -1557,5 +1655,54 @@ public class TagResource extends BaseResource {
         public List<TagDeletedItem> tags;
         @Schema(description = "Tags the pre-delete re-check kept because they became used; empty when none")
         public List<TagDeletedItem> blocked;
+    }
+
+    @Schema(name = "TagMergeForm", description = "The tags to merge, the tag to merge them into, and whether to preview")
+    private static class TagMergeForm {
+        @Schema(name = "source", description = "Tag IDs to merge away: 1 to 100 distinct IDs",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        public List<String> source;
+        @Schema(name = "target", description = "Existing tag ID to merge into; exactly one of target and name")
+        public String target;
+        @Schema(name = "name", description = "Name of a new tag to merge into; exactly one of target and name")
+        public String name;
+        @Schema(name = "dryRun", description = "False to merge; absent or true previews")
+        public Boolean dryRun;
+    }
+
+    @Schema(name = "TagMergeSource", description = "One tag being merged away")
+    private static class TagMergeSource {
+        @Schema(description = "Tag ID")
+        public String id;
+        @Schema(description = "Name")
+        public String name;
+        @Schema(description = "Documents the caller can see that carry this tag")
+        public Integer documentCount;
+    }
+
+    @Schema(name = "TagMergeTarget", description = "The tag merged into")
+    private static class TagMergeTarget {
+        @Schema(description = "Tag ID; absent in the preview of a merge into a new tag")
+        public String id;
+        @Schema(description = "Name")
+        public String name;
+        @Schema(description = "Documents the caller can see that carried it before the merge")
+        public Integer documentCount;
+    }
+
+    @Schema(name = "TagMergeResult", description = "What a tag merge did, or would do")
+    private static class TagMergeResult {
+        @Schema(description = "Status OK")
+        public String status;
+        @Schema(description = "True when nothing was modified")
+        public Boolean dryRun;
+        @Schema(description = "The tag merged into")
+        public TagMergeTarget target;
+        @Schema(description = "The tags merged away, in request order")
+        public List<TagMergeSource> sources;
+        @Schema(description = "Distinct documents the caller can see on the target after the merge")
+        public Integer documentCount;
+        @Schema(description = "The target's synonyms after the merge")
+        public List<String> synonyms;
     }
 }

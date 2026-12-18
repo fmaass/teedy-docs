@@ -440,7 +440,10 @@
       "cleanup_result": "Tags deleted: {count}",
       "blocked_other": "This tag cannot be deleted",
       "blocked_trash": "A document in the trash still uses this tag",
-      "deleted_skipped": "Kept, they are in use now: {names}"
+      "deleted_skipped": "Kept, they are in use now: {names}",
+      "merge_start": "Merge tags",
+      "merge_hint": "Select the tags to merge: {count} selected.",
+      "merge_open": "Merge…"
     },
     "tag_edit": {
       "title": "Edit tag",
@@ -1312,6 +1315,26 @@
       "result_none": "Nothing was removed — the documents changed since the preview.",
       "skipped": "Left untouched: {count} document(s).",
       "failed": "The tag reduction could not be run."
+    },
+    "tag_merge": {
+      "header": "Merge tags",
+      "intro": "Every document carrying one of these tags will carry the tag you merge into. The other tags are deleted: their sub-tags move under it, and their names stay searchable as its synonyms. Nothing changes until you confirm.",
+      "irreversible": "This merge cannot be undone.",
+      "access": "Permissions are combined: people who can read or edit documents through any of these tags may gain the same access to the other documents under the merged tag, including documents tagged later.",
+      "rules": "Auto-tagging rules of these tags will apply the merged tag.",
+      "visibility": "Counts include only documents you can see. Documents you cannot see that carry one of these tags are re-tagged too.",
+      "target_label": "Merge into",
+      "new_target": "A new tag",
+      "new_name_placeholder": "Name of the new tag",
+      "loading": "Checking the selected tags…",
+      "running": "Merging the tags… Keep this window open until it finishes.",
+      "documents": "{count} document(s)",
+      "target_documents": "{target} already carries {count} document(s) you can see.",
+      "summary": "Afterwards {documents} document(s) you can see carry {target}.",
+      "preview": "Preview",
+      "confirm": "Merge ({count})",
+      "result": "Merged into {target}: {documents} document(s) you can see.",
+      "failed": "The tags could not be merged."
     },
     "saved_filters": {
       "saved_label": "Saved filters",

@@ -440,7 +440,10 @@
       "cleanup_result": "Etiketa të fshira: {count}",
       "blocked_other": "Kjo etiketë nuk mund të fshihet",
       "blocked_trash": "Një dokument në kosh e përdor ende këtë etiketë",
-      "deleted_skipped": "U ruajtën, tani janë në përdorim: {names}"
+      "deleted_skipped": "U ruajtën, tani janë në përdorim: {names}",
+      "merge_start": "Bashko etiketat",
+      "merge_hint": "Zgjidhni etiketat për t’u bashkuar: {count} të zgjedhura.",
+      "merge_open": "Bashko…"
     },
     "tag_edit": {
       "title": "Redakto etiketën",
@@ -1312,6 +1315,26 @@
       "result_none": "Nuk u hoq asgjë — dokumentet kanë ndryshuar që nga paraparja.",
       "skipped": "Mbetën të paprekura: {count} dokument(e).",
       "failed": "Reduktimi i etiketave nuk mund të ekzekutohej."
+    },
+    "tag_merge": {
+      "header": "Bashko etiketat",
+      "intro": "Çdo dokument me një nga këto etiketa do të marrë etiketën në të cilën bashkoni. Etiketat e tjera fshihen: nënetiketat e tyre kalojnë nën të, dhe emrat e tyre mbeten të kërkueshëm si sinonime të saj. Asgjë nuk ndryshon para se ta konfirmoni.",
+      "irreversible": "Ky bashkim nuk mund të zhbëhet.",
+      "access": "Lejet kombinohen: kushdo që mund të lexojë ose të redaktojë dokumente përmes cilësdo nga këto etiketa mund të marrë të njëjtën qasje te dokumentet e tjera të etiketës së bashkuar, përfshirë ato që etiketohen më vonë.",
+      "rules": "Rregullat e etiketimit automatik të këtyre etiketave do të vendosin etiketën e bashkuar.",
+      "visibility": "Numrat përfshijnë vetëm dokumentet që mund të shihni. Edhe dokumentet që nuk mund t’i shihni dhe mbajnë një nga këto etiketa marrin etiketën e bashkuar.",
+      "target_label": "Bashko në",
+      "new_target": "Një etiketë e re",
+      "new_name_placeholder": "Emri i etiketës së re",
+      "loading": "Po kontrollohen etiketat e zgjedhura…",
+      "running": "Etiketat po bashkohen… Mbajeni këtë dritare të hapur derisa të përfundojë.",
+      "documents": "{count} dokument(e)",
+      "target_documents": "{target} ka tashmë {count} dokument(e) që mund të shihni.",
+      "summary": "Më pas {documents} dokument(e) që mund të shihni mbajnë {target}.",
+      "preview": "Parapamje",
+      "confirm": "Bashko ({count})",
+      "result": "U bashkuan në {target}: {documents} dokument(e) që mund të shihni.",
+      "failed": "Etiketat nuk mund të bashkoheshin."
     },
     "saved_filters": {
       "saved_label": "Filtrat e ruajtur",

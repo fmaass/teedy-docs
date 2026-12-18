@@ -115,6 +115,11 @@ const props = defineProps<{
    * hosts have, editing a tag that does not exist yet — and the action is then never offered.
    */
   storedSynonyms?: string[]
+  /**
+   * The host is saving the chips it already sent (TEEDY-125): an edit made now would be replaced by
+   * the detail the save re-reads, without a word. The chips stay readable; nothing edits them.
+   */
+  synonymsDisabled?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -298,7 +303,8 @@ const synonymNotice = computed<{ severity: 'warn' | 'info'; text: string } | nul
  */
 function addSynonym() {
   const draft = synonymDraft.value.trim()
-  if (!draft || draftOnThisTag.value) return
+  // Enter in the field reaches here too, not only the Add button.
+  if (!draft || draftOnThisTag.value || props.synonymsDisabled) return
   emit('update:synonyms', [...synonymList.value, draft])
   synonymDraft.value = ''
 }
@@ -514,6 +520,7 @@ function onHexBlur() {
               class="synonym-promote"
               :aria-label="t('ui.tag_edit.synonym_make_main', { name: synonym })"
               :title="t('ui.tag_edit.synonym_make_main', { name: synonym })"
+              :disabled="props.synonymsDisabled"
               @click="makeMainName(synonym)"
             >
               <i class="pi pi-arrow-up" aria-hidden="true" />
@@ -526,6 +533,7 @@ function onHexBlur() {
               class="synonym-split"
               :aria-label="t('ui.tag_edit.synonym_split', { name: synonym })"
               :title="t('ui.tag_edit.synonym_split', { name: synonym })"
+              :disabled="props.synonymsDisabled"
               @click="requestSplit(synonym)"
             >
               <i class="pi pi-arrow-right" aria-hidden="true" />
@@ -534,6 +542,7 @@ function onHexBlur() {
               type="button"
               class="synonym-remove"
               :aria-label="t('ui.tag_edit.synonym_remove', { name: synonym })"
+              :disabled="props.synonymsDisabled"
               @click="removeSynonym(synonym)"
             >
               <i class="pi pi-times" aria-hidden="true" />
@@ -556,6 +565,7 @@ function onHexBlur() {
             v-model="synonymDraft"
             class="synonym-input"
             :placeholder="t('ui.tag_edit.synonym_placeholder')"
+            :disabled="props.synonymsDisabled"
             :aria-describedby="synonymNotice ? `${idPrefix}-synonym-notice` : undefined"
             autocomplete="off"
             @keydown.enter.prevent="addSynonym"
@@ -565,7 +575,7 @@ function onHexBlur() {
             severity="secondary"
             outlined
             :label="t('ui.tag_edit.synonym_add')"
-            :disabled="!synonymDraft.trim() || draftOnThisTag"
+            :disabled="!synonymDraft.trim() || draftOnThisTag || props.synonymsDisabled"
             @click="addSynonym"
           />
         </div>

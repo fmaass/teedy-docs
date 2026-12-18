@@ -3791,6 +3791,73 @@
         }
       }
     },
+    "/tag/merge": {
+      "post": {
+        "tags": [
+          "tag"
+        ],
+        "summary": "Merge tags",
+        "description": "Merges the source tags into one target tag, given either as an existing tag ID or as the name of a new tag. Every document that carried a source carries the target once, the sources' direct children move under the target, their auto-tagging rules point at it, their names and synonyms become its synonyms and their ACLs are added to its own. The sources are then deleted. Defaults to a dry run: nothing is modified unless dryRun is false. source is required and holds 1 to 100 distinct tag IDs; exactly one of target and name must be given. The preview runs every check except the synonym collision checks (SynonymInUse, TagNameIsSynonym), which run only when the merge executes: a preview can succeed and the merge still be refused, in which case nothing is written.",
+        "operationId": "post_tag_merge",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "source"
+                ],
+                "properties": {
+                  "source": {
+                    "type": "array",
+                    "description": "Tag IDs to merge away: 1 to 100 distinct IDs",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "target": {
+                    "type": "string",
+                    "description": "Existing tag ID to merge into; exactly one of target and name"
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name of a new tag to merge into; exactly one of target and name"
+                  },
+                  "dryRun": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagMergeResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "TagMergeNoSource - No source given; TagMergeBlankSource - An empty entry among the sources; TagMergeDuplicateSource - A source is listed twice; TagMergeTargetChoice - Neither or both of target and name given; TagMergeTargetIsSource - The target is also a source; TagMergeTargetInSubtree - The target is inside a source's subtree; ValidationError - More than 100 sources, or an invalid name; IllegalTagName - The new name is not a usable tag name; TagNameIsSynonym - The target's name is already a synonym of another visible tag (checked only when the merge executes); SynonymInUse - A carried-over name is already the name or synonym of another visible tag (checked only when the merge executes)"
+          },
+          "403": {
+            "description": "ForbiddenError - Access denied"
+          },
+          "404": {
+            "description": "NotFound - A source or the target is not a live tag, or is not writable"
+          }
+        }
+      }
+    },
     "/tag/{id}/subtree": {
       "delete": {
         "tags": [
@@ -5310,6 +5377,83 @@
         "scheme": "bearer",
         "bearerFormat": "tdapi",
         "description": "API key: Authorization: Bearer tdapi_<hex>."
+      }
+    },
+    "schemas": {
+      "TagMergeResult": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Status OK"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "True when nothing was modified"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TagMergeTarget"
+          },
+          "sources": {
+            "type": "array",
+            "description": "The tags merged away, in request order",
+            "items": {
+              "$ref": "#/components/schemas/TagMergeSource"
+            }
+          },
+          "documentCount": {
+            "type": "integer",
+            "description": "Distinct documents the caller can see on the target after the merge",
+            "format": "int32"
+          },
+          "synonyms": {
+            "type": "array",
+            "description": "The target's synonyms after the merge",
+            "items": {
+              "type": "string",
+              "description": "The target's synonyms after the merge"
+            }
+          }
+        },
+        "description": "What a tag merge did, or would do"
+      },
+      "TagMergeTarget": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Tag ID; absent in the preview of a merge into a new tag"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name"
+          },
+          "documentCount": {
+            "type": "integer",
+            "description": "Documents the caller can see that carried it before the merge",
+            "format": "int32"
+          }
+        },
+        "description": "The tag merged into"
+      },
+      "TagMergeSource": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Tag ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name"
+          },
+          "documentCount": {
+            "type": "integer",
+            "description": "Documents the caller can see that carry this tag",
+            "format": "int32"
+          }
+        },
+        "description": "One tag being merged away"
       }
     }
   },

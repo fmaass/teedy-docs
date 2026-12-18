@@ -365,4 +365,47 @@ test.describe('tag maintenance, on an isolated account', () => {
     await expect(dialog.locator('.cleanup-empty')).toBeVisible()
     await expect(dialog.locator('.cleanup-confirm-btn')).toBeDisabled()
   })
+
+  test('merges a used tag into another after a preview, and its document follows (TEEDY-125)', async ({
+    page,
+    baseURL,
+    cleanup,
+  }) => {
+    test.setTimeout(SEED_TIMEOUT)
+    const seeded = await seedAccountAndLogIn(page, baseURL!, cleanup)
+    await gotoTagManagement(page, seeded.stem)
+
+    // Merge mode: a click selects a node instead of opening the tag.
+    await page.locator('.tag-merge-btn').click()
+    await node(page, seeded.usedChild).click()
+    await node(page, seeded.lonely).click()
+    expect(page.url(), 'selecting for a merge does not open the tag').not.toMatch(/#\/tag\/./)
+    await expect(page.locator('.merge-hint')).toContainText('2 selected')
+
+    await page.locator('.tag-merge-open-btn').click()
+    const dialog = page.getByRole('dialog', { name: 'Merge tags' })
+    await expect(dialog).toBeVisible()
+    await dialog.locator('label', { hasText: new RegExp(`^${seeded.lonely}$`) }).click()
+
+    // PREVIEW: the one tag that goes, with the document it carries, and the tag it goes into.
+    const sources = dialog.locator('.merge-source')
+    await expect(sources).toHaveCount(1)
+    await expect(sources).toContainText(seeded.usedChild)
+    await expect(sources).toContainText('1 document(s)')
+    await expect(dialog.locator('.merge-summary')).toHaveText(`Afterwards 1 document(s) you can see carry ${seeded.lonely}.`)
+    expect(await renderedLabels(page), 'the preview merged nothing').toContain(seeded.usedChild)
+
+    await dialog.locator('.merge-confirm-btn').click()
+    await expect(dialog.locator('.merge-result')).toHaveText(`Merged into ${seeded.lonely}: 1 document(s) you can see.`)
+    await dialog.locator('.merge-close-btn').click()
+    await expect(dialog).toBeHidden()
+
+    await expect
+      .poll(async () => (await renderedLabels(page)).sort(), {
+        message: 'the merged-away tag left the tree and every other tag stayed',
+      })
+      .toEqual([seeded.empty, seeded.emptyChild, seeded.lonely, seeded.used].sort())
+    // The document the merged-away tag carried is now on the target: its own count says so.
+    await expect(node(page, seeded.lonely).locator('.tag-count [aria-hidden="true"]')).toHaveText('1')
+  })
 })

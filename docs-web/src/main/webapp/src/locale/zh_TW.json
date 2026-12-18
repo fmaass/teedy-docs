@@ -440,7 +440,10 @@
       "cleanup_result": "已刪除標籤數：{count}",
       "blocked_other": "無法刪除此標籤",
       "blocked_trash": "回收筒中的文件仍在使用此標籤",
-      "deleted_skipped": "已保留，它們現在正在使用中：{names}"
+      "deleted_skipped": "已保留，它們現在正在使用中：{names}",
+      "merge_start": "合併標籤",
+      "merge_hint": "選擇要合併的標籤：已選 {count} 個。",
+      "merge_open": "合併…"
     },
     "tag_edit": {
       "title": "編輯標籤",
@@ -1312,6 +1315,26 @@
       "result_none": "沒有移除任何內容 — 文件在預覽之後已變更。",
       "skipped": "維持不變：{count} 份文件。",
       "failed": "無法執行標籤精簡。"
+    },
+    "tag_merge": {
+      "header": "合併標籤",
+      "intro": "帶有其中任一標籤的每份文件都會帶上你所合併到的標籤。其他標籤將被刪除：它們的子標籤移到該標籤下，它們的名稱作為該標籤的同義詞仍可搜尋。確認之前不會有任何變更。",
+      "irreversible": "此合併無法復原。",
+      "access": "權限將被合併：凡是能透過其中任一標籤讀取或編輯文件的人，都可能取得對合併後標籤下其他文件的相同存取權限，包括之後才加上該標籤的文件。",
+      "rules": "這些標籤的自動標籤規則將改為加上合併後的標籤。",
+      "visibility": "計數僅包含您可見的文件。帶有這些標籤之一但您不可見的文件也會加上合併後的標籤。",
+      "target_label": "合併到",
+      "new_target": "新標籤",
+      "new_name_placeholder": "新標籤名稱",
+      "loading": "正在檢查所選標籤…",
+      "running": "正在合併標籤…請保持此視窗開啟，直到完成。",
+      "documents": "{count} 份文件",
+      "target_documents": "{target} 已帶有 {count} 份您可見的文件。",
+      "summary": "合併後 {documents} 份您可見的文件帶有 {target}。",
+      "preview": "預覽",
+      "confirm": "合併（{count}）",
+      "result": "已合併到 {target}：{documents} 份您可見的文件。",
+      "failed": "無法合併標籤。"
     },
     "saved_filters": {
       "saved_label": "已儲存的篩選條件",

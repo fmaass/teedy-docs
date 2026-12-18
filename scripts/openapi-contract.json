@@ -43,6 +43,11 @@
       "responses": ["200", "400", "403"],
       "requestBodyRequired": false
     },
+    "POST /tag/merge": {
+      "responses": ["200", "400", "403", "404"],
+      "requestBodyRequired": true,
+      "requiredFields": ["source"]
+    },
     "POST /savedfilter/{id}": {
       "responses": ["200", "400", "403", "404"],
       "requestBodyRequired": true,

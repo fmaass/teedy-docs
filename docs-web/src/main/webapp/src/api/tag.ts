@@ -268,6 +268,47 @@ export function reduceDocumentTags(documentIds: string[], dryRun: boolean) {
   return api.post<TagReductionReport>('/tag/reduce', params)
 }
 
+/** One tag a merge takes away, or would. */
+export interface TagMergeSource {
+  id: string
+  name: string
+  /** Documents the caller can see that carry this tag. */
+  documentCount: number
+}
+
+/**
+ * What a tag merge did, or would do (TEEDY-125). The counts are of documents the caller can see,
+ * like every other count on the tag screens.
+ */
+export interface TagMergeReport {
+  status: string
+  /** True when nothing was modified. */
+  dryRun: boolean
+  /** The tag merged into. `id` is absent only in the preview of a merge into a NEW tag. */
+  target: { id?: string; name: string; documentCount: number }
+  sources: TagMergeSource[]
+  /** Distinct documents carrying the target after the merge. */
+  documentCount: number
+  /** The target's synonyms after the merge: its own, plus the sources' names and synonyms. */
+  synonyms: string[]
+}
+
+/** The tag to merge into: an existing one by id, or a new one by name. */
+export type TagMergeTarget = { id: string } | { name: string }
+
+/**
+ * Previews or runs a tag merge. Every source must be writable, and so must an existing target.
+ * The server defaults to a preview; only `dryRun: false` merges.
+ */
+export function mergeTags(sourceIds: string[], target: TagMergeTarget, dryRun: boolean) {
+  const params = new URLSearchParams()
+  for (const id of sourceIds) params.append('source', id)
+  if ('id' in target) params.set('target', target.id)
+  else params.set('name', target.name)
+  params.set('dryRun', String(dryRun))
+  return api.post<TagMergeReport>('/tag/merge', params)
+}
+
 export interface CoOccurrencePair {
   tagA: string
   tagB: string

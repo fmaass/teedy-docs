@@ -4,6 +4,7 @@ import com.google.common.eventbus.AllowConcurrentEvents;
 import com.google.common.eventbus.Subscribe;
 import com.sismics.docs.core.dao.DocumentDao;
 import com.sismics.docs.core.dao.FileDao;
+import com.sismics.docs.core.dao.TagDao;
 import com.sismics.docs.core.dao.TagMatchRuleDao;
 import com.sismics.docs.core.dao.UserDao;
 import com.sismics.docs.core.event.FileCreatedAsyncEvent;
@@ -25,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -46,6 +48,12 @@ public class FileProcessingAsyncListener {
      * Logger.
      */
     private static final Logger log = LoggerFactory.getLogger(FileProcessingAsyncListener.class);
+
+    /**
+     * How often one auto-tagging pass re-reads its matched rules after finding a tag gone. Each
+     * re-read follows one merge that landed meanwhile; past that, links to dead tags are dropped.
+     */
+    private static final int MAX_RULE_RESOLUTIONS = 3;
 
     /**
      * File created.
@@ -406,7 +414,7 @@ public class FileProcessingAsyncListener {
             }
             String docTitle = doc.getTitle();
 
-            Set<String> newTagIds = new LinkedHashSet<>();
+            List<TagMatchRule> matched = new ArrayList<>();
             for (TagMatchRule rule : rules) {
                 String target = switch (rule.getRuleType()) {
                     case "TITLE_REGEX" -> docTitle;
@@ -418,35 +426,71 @@ public class FileProcessingAsyncListener {
                     continue;
                 }
                 if (ruleMatches(rule, target)) {
-                    newTagIds.add(rule.getTagId());
+                    matched.add(rule);
                 }
             }
 
-            if (!newTagIds.isEmpty()) {
-                // Get existing tag links to avoid duplicates
-                jakarta.persistence.EntityManager em = com.sismics.util.context.ThreadLocalContext.get().getEntityManager();
-                jakarta.persistence.Query existingQuery = em.createQuery(
-                        "select dt.tagId from DocumentTag dt where dt.documentId = :documentId and dt.deleteDate is null");
-                existingQuery.setParameter("documentId", docId);
-                @SuppressWarnings("unchecked")
-                List<String> existingTagIds = existingQuery.getResultList();
-
-                int added = 0;
-                for (String tagId : newTagIds) {
-                    if (!existingTagIds.contains(tagId)) {
-                        DocumentTag dt = new DocumentTag();
-                        dt.setId(UUID.randomUUID().toString());
-                        dt.setDocumentId(docId);
-                        dt.setTagId(tagId);
-                        em.persist(dt);
-                        added++;
-                    }
-                }
-                if (added > 0) {
-                    log.info("Auto-tagging applied {} new tag(s) to document {}", added, docId);
-                }
+            int added = applyMatchedRules(docId, matched);
+            if (added > 0) {
+                log.info("Auto-tagging applied {} new tag(s) to document {}", added, docId);
             }
         });
+    }
+
+    /**
+     * Links a document to the tags of the rules that matched it, skipping tags it already carries.
+     * The caller holds the document's row lock.
+     *
+     * <p>Public so the link step can be exercised directly against rule objects that have gone
+     * stale since they were read, including from the PostgreSQL suite where the lock waits are real.</p>
+     *
+     * @param docId Document ID
+     * @param matched The rules that matched, as read at the start of the run
+     * @return the number of links inserted
+     */
+    public static int applyMatchedRules(String docId, List<TagMatchRule> matched) {
+        Set<String> ruleIds = new LinkedHashSet<>();
+        Set<String> newTagIds = new LinkedHashSet<>();
+        for (TagMatchRule rule : matched) {
+            ruleIds.add(rule.getId());
+            newTagIds.add(rule.getTagId());
+        }
+        // The rules were read before any of this, and a tag merge can have moved one to its
+        // target and deleted the tag it matched with since. Lock the tags, and while one turns out
+        // gone, ask the rules again where they point now; a merge that commits after the lock
+        // waits for this transaction and then finds and relinks what it adds.
+        TagDao tagDao = new TagDao();
+        TagMatchRuleDao ruleDao = new TagMatchRuleDao();
+        for (int attempt = 0; !newTagIds.isEmpty(); attempt++) {
+            Set<String> live = tagDao.lockLiveForLinking(newTagIds);
+            if (live.containsAll(newTagIds) || attempt == MAX_RULE_RESOLUTIONS) {
+                newTagIds.retainAll(live);
+                break;
+            }
+            newTagIds = ruleDao.findCurrentTagIds(ruleIds);
+        }
+        int added = 0;
+        if (!newTagIds.isEmpty()) {
+            // Get existing tag links to avoid duplicates
+            jakarta.persistence.EntityManager em = com.sismics.util.context.ThreadLocalContext.get().getEntityManager();
+            jakarta.persistence.Query existingQuery = em.createQuery(
+                    "select dt.tagId from DocumentTag dt where dt.documentId = :documentId and dt.deleteDate is null");
+            existingQuery.setParameter("documentId", docId);
+            @SuppressWarnings("unchecked")
+            List<String> existingTagIds = existingQuery.getResultList();
+
+            for (String tagId : newTagIds) {
+                if (!existingTagIds.contains(tagId)) {
+                    DocumentTag dt = new DocumentTag();
+                    dt.setId(UUID.randomUUID().toString());
+                    dt.setDocumentId(docId);
+                    dt.setTagId(tagId);
+                    em.persist(dt);
+                    added++;
+                }
+            }
+        }
+        return added;
     }
 
     /**

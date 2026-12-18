@@ -440,7 +440,10 @@
       "cleanup_result": "Gelöschte Tags: {count}",
       "blocked_other": "Dieses Tag kann nicht gelöscht werden",
       "blocked_trash": "Ein Dokument im Papierkorb verwendet dieses Tag noch",
-      "deleted_skipped": "Behalten, sie werden jetzt verwendet: {names}"
+      "deleted_skipped": "Behalten, sie werden jetzt verwendet: {names}",
+      "merge_start": "Tags zusammenführen",
+      "merge_hint": "Wähle die Tags zum Zusammenführen: {count} ausgewählt.",
+      "merge_open": "Zusammenführen…"
     },
     "tag_edit": {
       "title": "Tag bearbeiten",
@@ -1312,6 +1315,26 @@
       "result_none": "Es wurde nichts entfernt — die Dokumente haben sich seit der Vorschau geändert.",
       "skipped": "Unverändert geblieben: {count} Dokument(e).",
       "failed": "Die Reduktion konnte nicht ausgeführt werden."
+    },
+    "tag_merge": {
+      "header": "Tags zusammenführen",
+      "intro": "Jedes Dokument mit einem dieser Tags erhält das Tag, in das du zusammenführst. Die anderen Tags werden gelöscht; deren Unter-Tags wandern darunter, und deren Namen bleiben als Synonyme suchbar. Es ändert sich nichts, bevor du bestätigst.",
+      "irreversible": "Diese Zusammenführung lässt sich nicht rückgängig machen.",
+      "access": "Berechtigungen werden kombiniert: Wer Dokumente über eines dieser Tags lesen oder bearbeiten kann, kann denselben Zugriff auf die übrigen Dokumente unter dem zusammengeführten Tag erhalten, auch auf später getaggte.",
+      "rules": "Automatische Tagging-Regeln dieser Tags vergeben danach das zusammengeführte Tag.",
+      "visibility": "Die Zahlen umfassen nur Dokumente, die du sehen kannst. Dokumente mit einem dieser Tags, die du nicht sehen kannst, erhalten ebenfalls das zusammengeführte Tag.",
+      "target_label": "Zusammenführen in",
+      "new_target": "Ein neues Tag",
+      "new_name_placeholder": "Name des neuen Tags",
+      "loading": "Die ausgewählten Tags werden geprüft…",
+      "running": "Die Tags werden zusammengeführt… Lass dieses Fenster geöffnet, bis es fertig ist.",
+      "documents": "{count} Dokument(e)",
+      "target_documents": "{target} trägt bereits {count} Dokument(e), die du sehen kannst.",
+      "summary": "Danach tragen {documents} Dokument(e), die du sehen kannst, {target}.",
+      "preview": "Vorschau",
+      "confirm": "Zusammenführen ({count})",
+      "result": "In {target} zusammengeführt: {documents} Dokument(e), die du sehen kannst.",
+      "failed": "Die Tags konnten nicht zusammengeführt werden."
     },
     "saved_filters": {
       "saved_label": "Gespeicherte Filter",
