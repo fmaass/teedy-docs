@@ -301,7 +301,15 @@ on it.
 
 # Roadmap
 
-See the [GitHub releases and tags](https://github.com/fmaass/teedy-docs/releases) for shipped changes.
+This is the plan for the next releases. The dates are targets, not promises. Each open issue shows the release it is planned for on the [milestones page](https://github.com/fmaass/teedy-docs/milestones). Shipped changes are listed on the [releases page](https://github.com/fmaass/teedy-docs/releases).
+
+- **v3.8.11** (December 2026): tag management. Merge tags, and find them by typing in the document list's tag tree. Both tag trees show tag synonyms. You get a warning when a new tag has the same name as an existing one. Signing out now also clears the previous account's data from the browser tab.
+- **v3.9** (February 2027): search that finds things. Full-text search matches German word forms and compound words, and orders results by relevance. It also searches tag names and comments and shows why a document matched. Scanned PDFs whose text layer is partial or unusable get OCR. A document's date can be taken from its content. This release also brings new search filters and a refreshed look with dark mode.
+- **v3.10** (March 2027): working with documents. A redesigned document view and list, better PDF and file views, splitting and merging documents, moving tags by drag and drop, and handing a tag to another owner.
+- **v4.0** (September 2027): larger features, among them email notifications, share links with an expiry date, richer metadata fields, and a reworked menu and settings structure.
+- **Later**: accepted ideas without a release yet, such as rule-based document creation, image and PDF compression, and custom dashboard queries.
+
+Ideas and bug reports are welcome as issues.
 
 # Backing up
 
