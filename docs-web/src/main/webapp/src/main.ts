@@ -1,6 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { VueQueryPlugin, QueryClient } from '@tanstack/vue-query'
+import { VueQueryPlugin } from '@tanstack/vue-query'
 import PrimeVue from 'primevue/config'
 import Tooltip from 'primevue/tooltip'
 import ToastService from 'primevue/toastservice'
@@ -13,6 +13,7 @@ import { DARK_MODE_SELECTOR } from './constants/theme'
 import { getStoredTheme, loadPreset } from './theme/presets'
 
 import App from './App.vue'
+import { queryClient } from './queryClient'
 import router from './router'
 import { armBootNavigationLatch } from './router/bootNavigationLatch'
 import { i18n, setLocale } from './i18n'
@@ -42,16 +43,6 @@ const basePreset = await loadPreset(getStoredTheme())
 const TeedyPreset = buildPreset(basePreset)
 
 const app = createApp(App)
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      retry: 1,
-      refetchOnWindowFocus: false,
-    },
-  },
-})
 
 app.use(createPinia())
 app.use(VueQueryPlugin, { queryClient })

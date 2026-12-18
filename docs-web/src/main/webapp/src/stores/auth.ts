@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { getCurrentUser, login as apiLogin, logout as apiLogout, type UserInfo } from '../api/user'
 import { setLocale } from '../i18n'
 import { resetThumbnailSession } from '../api/thumbnailReadiness'
+import { resetSessionClientState } from '../sessionReset'
 
 // #245: how long to wait before the single retry of a failed /api/user. Long enough to clear a
 // server that is still finishing its boot (the observed trigger — a request that arrives while the
@@ -30,6 +31,16 @@ function isAvailabilityFailure(error: unknown): boolean {
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+// The boot rule in main.ts: the stored explicit choice, else the app's default English. A failed
+// chunk load leaves the current language on screen; it must never fail the logout.
+async function restoreDeviceLocale(): Promise<void> {
+  try {
+    await setLocale(localStorage.getItem('teedy-locale') ?? 'en')
+  } catch (e) {
+    console.warn('Failed to restore this device’s language after sign-out', e)
+  }
 }
 
 export const useAuthStore = defineStore('auth', () => {
@@ -80,6 +91,11 @@ export const useAuthStore = defineStore('auth', () => {
   // outage says nothing about who is signed in, so it must not become the baseline.
   let lastConfirmedAccount: string | null = null
 
+  // Whether the UI language on screen was seeded from the signed-in account's server preference
+  // (#82) rather than chosen on this device — logout puts the device's own back, as it does for
+  // dark mode.
+  let localeSeededFromServer = false
+
   async function fetchCurrentUser() {
     let fetched: UserInfo | null = null
     serverUnavailable.value = false
@@ -97,7 +113,13 @@ export const useAuthStore = defineStore('auth', () => {
     // over. An outage says nothing about the account, so it ends nothing.
     if (!serverUnavailable.value) {
       const account = accountOf(user.value)
-      if (account !== lastConfirmedAccount) resetThumbnailSession()
+      if (account !== lastConfirmedAccount) {
+        resetThumbnailSession()
+        // Covers a change that never went through logout() (an expired session, then someone else
+        // signing in). The same account re-confirmed keeps its cache: clearing it would refetch
+        // every query for nothing.
+        resetSessionClientState(account !== null)
+      }
       lastConfirmedAccount = account
     }
     initialized.value = true
@@ -114,6 +136,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (fetched?.locale && !localStorage.getItem('teedy-locale')) {
       try {
         await setLocale(fetched.locale)
+        localeSeededFromServer = true
       } catch (e) {
         console.warn('Failed to seed UI locale from the server preference; keeping the current locale', e)
       }
@@ -156,6 +179,7 @@ export const useAuthStore = defineStore('auth', () => {
       initialized.value = false
       lastConfirmedAccount = null
       resetThumbnailSession()
+      resetSessionClientState(false)
       // A deliberate sign-out clears the outage state too: the next fetch decides afresh, and an
       // outage flag surviving into a logged-out app would show the error surface instead of the form.
       serverUnavailable.value = false
@@ -169,6 +193,12 @@ export const useAuthStore = defineStore('auth', () => {
         'dark-mode',
         localStorage.getItem('teedy-dark-mode') === 'true',
       )
+      // Same for the language: the next account on this browser starts in the device's explicit
+      // choice, or the app default, never in the previous account's server preference.
+      if (localeSeededFromServer) {
+        localeSeededFromServer = false
+        void restoreDeviceLocale()
+      }
     }
     return logoutUrl
   }

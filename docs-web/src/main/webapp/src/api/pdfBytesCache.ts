@@ -1,3 +1,5 @@
+import { onSessionReset } from '../sessionReset'
+
 // A module-level IN-FLIGHT-only promise cache for a PDF's raw body, so the SAME file is fetched
 // over the network EXACTLY ONCE when two viewers open it at the same instant — without retaining
 // the (multi-MB) bytes for the SPA's lifetime once the load has settled.
@@ -15,6 +17,12 @@
 // live in separate component trees, so a component-scoped cache — the idiom AboutDialog uses for
 // its diagnostics fetch — could not dedup across them.
 const inFlight = new Map<string, Promise<ArrayBuffer>>()
+
+// A load still in flight belongs to the session that started it: the next account to open the same
+// file must make its own request with its own credentials, never be handed the previous account's
+// bytes. Dropping the entries is enough — the previous viewers keep the promise they already hold,
+// and the identity-guarded eviction below cannot touch a newer entry.
+onSessionReset(() => inFlight.clear())
 
 /**
  * Resolve the raw bytes of the PDF at `src`, sharing a single in-flight fetch across concurrent

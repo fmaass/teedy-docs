@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick, onScopeDispose } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { listTags, getTagStats, getTagFacets, getTagCoOccurrence, isMetaTag, type Tag, type CoOccurrencePair } from '../api/tag'
 import { useCoOccurrenceTree } from '../composables/useCoOccurrenceTree'
 import { queryKeys } from '../api/queryKeys'
 import { FILTER_KEYS } from '../utils/savedFilterQuery'
+import { onSessionReset } from '../sessionReset'
 
 export const useTagFilterStore = defineStore('tagFilter', () => {
   const router = useRouter()
@@ -386,8 +387,13 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
   // hydrate. This closes the write-back feedback loop at its source.
   let hydrating = false
 
+  // True while a session reset's own state changes are being flushed (see below).
+  let resettingSession = false
+  // The route that was current when the session was reset (see below); null once left.
+  let routeAtSessionReset: unknown = null
+
   function syncUrl() {
-    if (hydrating) return
+    if (hydrating || resettingSession) return
     if (!route.path.startsWith('/document') || route.path.startsWith('/document/')) return
     router.replace({ name: 'documents', query: buildFilterQuery() })
   }
@@ -460,6 +466,10 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     // (AppLayout) and the new-doc active-filter pre-seed (DocumentEdit). Preserve
     // the store state elsewhere; re-hydrate on entry back to the documents route
     // (this fires again via the route-signature and settled-signal watches).
+    if (routeAtSessionReset !== null) {
+      if (router.currentRoute.value === routeAtSessionReset) return
+      routeAtSessionReset = null
+    }
     if (route.name !== 'documents') return
     const sig = routeQuerySignature()
     if (sig === hydratedSignature) return
@@ -509,6 +519,30 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
       debouncedText.value = val
     }, 300)
   })
+
+  // The filters are the signed-in account's own: its tag ids mean nothing (or something private) to
+  // the next account on the same tab. The reset runs inside logout, while the document list may
+  // still be the current route, so syncUrl is held off until the watchers it would trigger have
+  // flushed — the logout's own navigation decides where the browser goes, not a stray replace.
+  // What has been hydrated is forgotten, so the next session reads its URL afresh — reopening the
+  // very list the previous session had open must apply its filter. Only the route that was current
+  // at the reset is never hydrated from: it is the previous session's URL, and the reset empties the
+  // tags query, which would otherwise re-hydrate its search straight back. Any later navigation,
+  // even to an identical URL, is a new route and hydrates normally.
+  onScopeDispose(
+    onSessionReset(() => {
+      clearTimeout(searchTimeout)
+      resettingSession = true
+      hydratedSignature = null
+      hydrating = false
+      routeAtSessionReset = router.currentRoute.value
+      manualExpandedKeys.value = {}
+      clearFilters()
+      void nextTick(() => {
+        resettingSession = false
+      })
+    }),
+  )
 
   return {
     selectedTagIds,

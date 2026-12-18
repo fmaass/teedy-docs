@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { getPdfBytes } from './pdfBytesCache'
+import { resetSessionClientState } from '../sessionReset'
 
 // #247 — getPdfBytes shares ONE network fetch of a PDF body between CONCURRENT callers, and only
 // while the load is in flight: the entry is evicted on settle so the (multi-MB) bytes are not
@@ -91,5 +92,36 @@ describe('getPdfBytes — in-flight-only shared fetch (#247)', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(new Uint8Array(bytes)).toEqual(new Uint8Array([7]))
+  })
+
+  it('an account change drops a pending load: the next account fetches the body with its own session', async () => {
+    const aliceBody = new Uint8Array([1]).buffer
+    const bobBody = new Uint8Array([2]).buffer
+    let answerAlice: (r: Response) => void = () => {}
+    let answerBob: (r: Response) => void = () => {}
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerAlice = resolve)))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerBob = resolve)))
+      .mockImplementation(async () => okResponse(new Uint8Array([3]).buffer))
+    global.fetch = fetchMock as unknown as typeof fetch
+    const url = 'api/file/session-boundary/data'
+
+    const aliceLoad = getPdfBytes(url)
+    resetSessionClientState(true)
+    const bobLoad = getPdfBytes(url)
+
+    expect(fetchMock, 'Bob gets his own request, not Alice’s pending one').toHaveBeenCalledTimes(2)
+    expect(bobLoad).not.toBe(aliceLoad)
+    // Alice's load settles while Bob's is still pending: its eviction must leave Bob's entry in
+    // place, so a second viewer Bob opens now shares his request instead of starting a third.
+    answerAlice(okResponse(aliceBody))
+    expect(new Uint8Array(await aliceLoad)).toEqual(new Uint8Array([1]))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const bobSecondViewer = getPdfBytes(url)
+    expect(fetchMock, 'Bob’s second viewer joins his pending request').toHaveBeenCalledTimes(2)
+    expect(bobSecondViewer).toBe(bobLoad)
+    answerBob(okResponse(bobBody))
+    expect(new Uint8Array(await bobLoad)).toEqual(new Uint8Array([2]))
   })
 })

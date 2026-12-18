@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, onScopeDispose } from 'vue'
 import type { RelationSortDirection, RelationSortField } from '../utils/relationSort'
+import { onSessionReset } from '../sessionReset'
 
 /** A chosen ordering: which value it reads, and which way it runs. */
 export interface RelationSort {
@@ -26,5 +27,11 @@ export interface RelationSort {
 // two disagree. So a comparator runs only after the reader asks for one.
 export const useRelationSortStore = defineStore('relationSort', () => {
   const sort = ref<RelationSort | null>(null)
+  // A way of looking at the list for the person signed in now; the next account starts unsorted.
+  onScopeDispose(
+    onSessionReset(() => {
+      sort.value = null
+    }),
+  )
   return { sort }
 })
