@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.Date;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Access counters end to end (#300): what the server RECORDS as an access, and who is allowed to see
@@ -82,6 +83,27 @@ public class TestAccessResource extends BaseJerseyTest {
         return -1L;
     }
 
+    /**
+     * Reads the personal counts once {@code fileId}'s count has reached {@code expected}, or after a bound.
+     *
+     * <p>A file read cannot be asserted immediately the way a document read can. {@code GET /file/:id/data}
+     * streams its body, and closing that stream completes the HTTP response inside the filter chain: the
+     * client already holds the whole response while the request transaction has yet to commit and run
+     * the after-commit access insert. A JSON document read completes only after that point, so it has no
+     * such gap. Waiting for at-least-{@code expected} and then asserting equality keeps an over-count a
+     * failure.</p>
+     */
+    private JsonObject awaitFileCount(String token, String documentId, String fileId, long expected)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        JsonObject counts = personalCounts(token, documentId);
+        while (fileCount(counts, fileId) < expected && System.nanoTime() < deadline) {
+            Thread.sleep(50);
+            counts = personalCounts(token, documentId);
+        }
+        return counts;
+    }
+
     @Test
     public void testDocumentOpensAreCountedForTheOpeningUser() {
         String adminToken = adminToken();
@@ -126,7 +148,10 @@ public class TestAccessResource extends BaseJerseyTest {
         // The file's own bytes: the preview rendition and the download.
         fetchFile(adminToken, fileId, "web");
         fetchFile(adminToken, fileId, null);
-        Assertions.assertEquals(2, fileCount(personalCounts(adminToken, documentId), fileId),
+        // Exactly 2 also catches a thumb or content recording that has landed by now. It is not a strict
+        // proof of their absence (nothing orders their inserts before this read), only a stronger
+        // check than the immediate zero above.
+        Assertions.assertEquals(2, fileCount(awaitFileCount(adminToken, documentId, fileId, 2), fileId),
                 "viewing the preview and downloading the file are each one file access");
     }
 
@@ -154,16 +179,18 @@ public class TestAccessResource extends BaseJerseyTest {
         openDocument(readerToken, documentId);
         fetchFile(readerToken, fileId, null);
 
+        // The reader's download is awaited FIRST, so the admin's zero below is read after that event exists
+        // and is a real exclusion rather than a read that beat the insert.
+        JsonObject readerCounts = awaitFileCount(readerToken, documentId, fileId, 1);
+        Assertions.assertEquals(3, readerCounts.getJsonNumber("count").longValue(),
+                "the reader sees exactly its own three opens");
+        Assertions.assertEquals(1, fileCount(readerCounts, fileId));
+
         JsonObject adminCounts = personalCounts(adminToken, documentId);
         Assertions.assertEquals(1, adminCounts.getJsonNumber("count").longValue(),
                 "the admin's own count must stay at its own single open");
         Assertions.assertEquals(0, fileCount(adminCounts, fileId),
                 "and must not inherit the reader's file download");
-
-        JsonObject readerCounts = personalCounts(readerToken, documentId);
-        Assertions.assertEquals(3, readerCounts.getJsonNumber("count").longValue(),
-                "the reader sees exactly its own three opens");
-        Assertions.assertEquals(1, fileCount(readerCounts, fileId));
     }
 
     @Test

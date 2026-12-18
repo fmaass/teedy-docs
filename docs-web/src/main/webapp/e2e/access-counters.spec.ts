@@ -133,6 +133,17 @@ test('a personal access count is private to its user, while the admin ranking ag
   const bytes = await alicePage.request.get(`/api/file/${fileId}/data`)
   expect(bytes.ok(), `Alice's file download must succeed (HTTP ${bytes.status()})`).toBeTruthy()
 
+  // The download streams its body, and the server finishes that response before its transaction
+  // commits and records the access. Reopening at once can fetch the counts first, and the badge
+  // query does not refetch on its own, so wait until the server has the access before reopening.
+  await expect
+    .poll(async () => {
+      const counts = await alicePage.request.get(`/api/access/document/${id}`)
+      const body = (await counts.json()) as { files: { id: string; count: number }[] }
+      return body.files.find((f) => f.id === fileId)?.count ?? 0
+    }, { message: 'the server records the download before the document is reopened' })
+    .toBe(1)
+
   await openDocument(alicePage, id)
   await expect(fileBadge, 'the file she downloaded now carries her own count').toHaveCount(1)
   await expect(fileBadge.locator('.access-count-value')).toHaveText('1')
