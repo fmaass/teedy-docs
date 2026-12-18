@@ -1284,6 +1284,7 @@
       "per_page": "{count} / strona",
       "per_page_label": "Elementów na stronę"
     },
+    "tag_filter_no_match": "Brak pasujących etykiet",
     "facets_overflow": "…i {count} więcej",
     "mode_and": "I",
     "mode_or": "LUB",

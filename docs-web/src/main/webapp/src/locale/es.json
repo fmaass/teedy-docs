@@ -1284,6 +1284,7 @@
       "per_page": "{count} / página",
       "per_page_label": "Elementos por página"
     },
+    "tag_filter_no_match": "Ninguna etiqueta coincide",
     "facets_overflow": "…y {count} más",
     "mode_and": "Y",
     "mode_or": "O",

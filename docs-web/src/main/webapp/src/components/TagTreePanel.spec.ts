@@ -316,3 +316,186 @@ describe('TagTreePanel — overflow node is non-interactive (#12 blocker)', () =
     expect(emits!.some(([key]) => key.startsWith('facet-overflow:'))).toBe(false)
   }, 15000)
 })
+
+describe('TagTreePanel — type-ahead tag search in tree mode (#323)', () => {
+  function tag(id: string, name: string, parent: string | null = null): Tag {
+    return { id, name, color: '#123456', parent }
+  }
+  function treeNode(t: Tag, children: unknown[] = []) {
+    return { key: t.id, label: t.name, data: t, children }
+  }
+  // Tree mode: Finance > Invoices, Home > Car > Insurance, Loose. All collapsed.
+  const finance = tag('p1', 'Finance')
+  const invoices = tag('c1', 'Invoices', 'p1')
+  const home = tag('p2', 'Home')
+  const car = tag('p2a', 'Car', 'p2')
+  const insurance = tag('c2', 'Insurance', 'p2a')
+  const loose = tag('leaf', 'Loose')
+  const treeNodes = [
+    treeNode(finance, [treeNode(invoices)]),
+    treeNode(home, [treeNode(car, [treeNode(insurance)])]),
+    treeNode(loose),
+  ]
+  // Facets mode: flat roots with co-occurrence children (compound keys).
+  const facetNodes = [
+    { key: 'p1', label: 'Finance', data: { ...finance, docCount: 3 }, children: [
+      { key: 'p1__c2', label: 'Insurance', data: { ...insurance, coCount: 1 }, children: [] },
+    ] },
+    { key: 'p2', label: 'Home', data: { ...home, docCount: 2 }, children: [] },
+    { key: 'leaf', label: 'Loose', data: { ...loose, docCount: 1 }, children: [] },
+  ]
+
+  const FILTER = 'input.p-tree-filter-input'
+  const names = (w: ReturnType<typeof mountPanel>) => w.findAll('.tag-name').map((e) => e.text())
+  const treeExpanded = (w: ReturnType<typeof mountPanel>) =>
+    w.findComponent({ name: 'Tree' }).props('expandedKeys') as Record<string, boolean>
+
+  async function type(w: ReturnType<typeof mountPanel>, value: string) {
+    await w.find(FILTER).setValue(value)
+    await flushPromises()
+  }
+
+  it('tree mode offers a labelled filter box; facets mode offers none', async () => {
+    const tree = mountPanel(treeNodes, { viewMode: 'tree' })
+    await flushPromises()
+    const input = tree.find(FILTER)
+    expect(input.exists()).toBe(true)
+    expect(input.attributes('placeholder')).toBe('ui.tags_page.filter_placeholder')
+    expect(input.attributes('aria-label')).toBe('ui.tags_page.filter_placeholder')
+
+    const facets = mountPanel(facetNodes, { viewMode: 'facets' })
+    await flushPromises()
+    expect(facets.find(FILTER).exists()).toBe(false)
+  })
+
+  it('no filter box when there are no tags at all', async () => {
+    const w = mountPanel([], { viewMode: 'tree' })
+    await flushPromises()
+    expect(w.find(FILTER).exists()).toBe(false)
+    expect(w.text()).toContain('document.no_tags')
+  })
+
+  it('typing a nested tag name reveals it under its collapsed ancestors', async () => {
+    const w = mountPanel(treeNodes, { viewMode: 'tree' })
+    await flushPromises()
+    expect(names(w)).not.toContain('Insurance')
+    await type(w, 'INSUR')
+    expect(names(w)).toEqual(['Home', 'Car', 'Insurance'])
+  })
+
+  it('a query matching a parent keeps its whole subtree (lenient filter)', async () => {
+    const w = mountPanel(treeNodes, { viewMode: 'tree' })
+    await flushPromises()
+    await type(w, 'finance')
+    expect(names(w)).toEqual(['Finance', 'Invoices'])
+  })
+
+  it('a query is literal text: dots and pluses are not patterns, counts are not names', async () => {
+    const v12 = tag('v12', 'v1.2 notes')
+    const v102 = tag('v102', 'v102 notes')
+    const cpp = tag('cpp', 'c++')
+    const w = mountPanel([treeNode(v12), treeNode(v102), treeNode(cpp)], {
+      viewMode: 'tree',
+      tagCounts: { v102: 7 },
+    })
+    await flushPromises()
+    await type(w, 'v1.')
+    expect(names(w)).toEqual(['v1.2 notes'])
+    await type(w, 'c++')
+    expect(names(w)).toEqual(['c++'])
+    // The badge of v102 shows 7; the filter searches names only.
+    await type(w, '7')
+    expect(names(w)).toEqual([])
+  })
+
+  it('a query nothing matches shows the no-match message', async () => {
+    const w = mountPanel(treeNodes, { viewMode: 'tree' })
+    await flushPromises()
+    await type(w, 'zzzz')
+    expect(names(w)).toEqual([])
+    expect(w.find('.p-tree-empty-message').text()).toBe('ui.tag_filter_no_match')
+  })
+
+  it('clicking a match during a search emits selectTag with its key', async () => {
+    const w = mountPanel(treeNodes, { viewMode: 'tree' })
+    await flushPromises()
+    await type(w, 'insur')
+    const row = w.findAll('.tag-tree-node').find((e) => e.text().includes('Insurance'))!
+    await row.trigger('click')
+    expect(w.emitted('selectTag')).toEqual([['c2']])
+  })
+
+  it('a store expansion arriving mid-search keeps the results open and returns on clear', async () => {
+    const w = mountPanel(treeNodes, { viewMode: 'tree' })
+    await flushPromises()
+    await type(w, 'in')
+    // Selecting Insurance makes the store expand its ancestors.
+    await w.setProps({ expandedKeys: { p2: true, p2a: true } })
+    await flushPromises()
+    expect(treeExpanded(w)).toEqual({ p1: true, p2: true, p2a: true })
+    expect(names(w)).toContain('Invoices')
+    await type(w, '')
+    expect(treeExpanded(w)).toEqual({ p2: true, p2a: true })
+    expect(names(w)).toContain('Insurance')
+    expect(names(w)).not.toContain('Invoices')
+  })
+
+  it('switching to facets mid-search shows the full facet list with no stale query', async () => {
+    const w = mountPanel(treeNodes, { viewMode: 'tree' })
+    await flushPromises()
+    await type(w, 'insur')
+    await w.setProps({ viewMode: 'facets', tagTreeNodes: facetNodes, expandedKeys: {} })
+    await flushPromises()
+    expect(names(w)).toEqual(['Finance', 'Home', 'Loose'])
+  })
+
+  it('wires the shared tag search text as the filter field', async () => {
+    const w = mountPanel(treeNodes, { viewMode: 'tree' })
+    await flushPromises()
+    const filterBy = w.findComponent({ name: 'Tree' }).props('filterBy')
+    expect(typeof filterBy).toBe('function')
+    expect((filterBy as (n: unknown) => string)({ key: 'x', label: 'other', data: insurance })).toBe('Insurance')
+  })
+
+  // A mode switch ends the search: the remounted Tree starts with an empty box, so the
+  // panel must not keep believing it is filtering (its snapshot would then swallow the
+  // new mode's expansion and later "restore" a stale one).
+  it('normal → expand → search → facets → normal → search → clear keeps box and expansion in step', async () => {
+    const w = mountPanel(treeNodes, { viewMode: 'tree' })
+    await flushPromises()
+
+    // normal: the user opens Finance by hand
+    await w.find('.p-tree-node-toggle-button').trigger('click')
+    await flushPromises()
+    expect(w.find<HTMLInputElement>(FILTER).element.value).toBe('')
+    expect(treeExpanded(w)).toEqual({ p1: true })
+
+    // search
+    await type(w, 'insur')
+    expect(w.find<HTMLInputElement>(FILTER).element.value).toBe('insur')
+    expect(treeExpanded(w)).toEqual({ p1: true, p2: true, p2a: true })
+
+    // facets (the parent swaps nodes and expansion together with the mode)
+    await w.setProps({ viewMode: 'facets', tagTreeNodes: facetNodes, expandedKeys: { p1: true } })
+    await flushPromises()
+    expect(w.find(FILTER).exists()).toBe(false)
+    expect(treeExpanded(w)).toEqual({ p1: true })
+    expect(names(w)).toEqual(['Finance', 'Insurance', 'Home', 'Loose'])
+
+    // back to normal: empty box, the store's tree expansion
+    await w.setProps({ viewMode: 'tree', tagTreeNodes: treeNodes, expandedKeys: {} })
+    await flushPromises()
+    expect(w.find<HTMLInputElement>(FILTER).element.value).toBe('')
+    expect(treeExpanded(w)).toEqual({})
+
+    // search again
+    await type(w, 'invo')
+    expect(w.find<HTMLInputElement>(FILTER).element.value).toBe('invo')
+    expect(treeExpanded(w)).toEqual({ p1: true, p2: true, p2a: true })
+
+    // clear: back to the expansion from just before THIS search
+    await type(w, '')
+    expect(w.find<HTMLInputElement>(FILTER).element.value).toBe('')
+    expect(treeExpanded(w)).toEqual({})
+  })
+})

@@ -1284,6 +1284,7 @@
       "per_page": "{count} / σελίδα",
       "per_page_label": "Στοιχεία ανά σελίδα"
     },
+    "tag_filter_no_match": "Καμία ετικέτα δεν ταιριάζει",
     "facets_overflow": "…και {count} ακόμη",
     "mode_and": "ΚΑΙ",
     "mode_or": "Ή",

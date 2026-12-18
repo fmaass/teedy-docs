@@ -1284,6 +1284,7 @@
       "per_page": "{count} / page",
       "per_page_label": "Items per page"
     },
+    "tag_filter_no_match": "No matching tags",
     "facets_overflow": "…and {count} more",
     "mode_and": "AND",
     "mode_or": "OR",

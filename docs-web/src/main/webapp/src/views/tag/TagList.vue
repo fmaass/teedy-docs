@@ -27,6 +27,7 @@ import ContextMenu from 'primevue/contextmenu'
 import { useToast } from 'primevue/usetoast'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
 import { useTagCreate, DEFAULT_TAG_COLOR } from '../../composables/useTagCreate'
+import { useTreeFilterExpansion } from '../../composables/useTreeFilterExpansion'
 import ErrorState from '../../components/ErrorState.vue'
 import TagForm from '../../components/TagForm.vue'
 import TagDuplicateNotice from '../../components/TagDuplicateNotice.vue'
@@ -149,38 +150,9 @@ const parentOptions = computed(() => [
 
 const expandedKeys = ref<Record<string, boolean>>({})
 
-// The tree filter must REVEAL matches nested under collapsed parents (#279):
-// PrimeVue's Tree filter winnows the rendered nodes to matches and their
-// ancestors, but leaves expansion entirely to expandedKeys — without help, a
-// matching child would stay invisible inside its still-collapsed parent. So
-// while a query is active every parent node is force-expanded (the filtered
-// tree contains only matching branches, so this reveals exactly the matches),
-// and the user's own expansion state is restored once the query is cleared.
-// The handler listens for the native `input` event — which falls through to the
-// Tree's root element, and the filter box is the only input the Tree renders —
-// rather than the component's `filter` event, which fires on keyup only and
-// would miss a mouse-driven paste or cut.
-let preFilterExpandedKeys: Record<string, boolean> | null = null
-
-const allParentKeys = computed(() => {
-  const keys: Record<string, boolean> = {}
-  for (const tag of tagList.value) {
-    if (tag.parent) keys[tag.parent] = true
-  }
-  return keys
-})
-
-function onTreeFilterInput(event: Event) {
-  const input = event.target as HTMLInputElement | null
-  if (!input || typeof input.value !== 'string') return
-  if (input.value.trim().length > 0) {
-    preFilterExpandedKeys ??= { ...expandedKeys.value }
-    expandedKeys.value = { ...allParentKeys.value }
-  } else if (preFilterExpandedKeys) {
-    expandedKeys.value = preFilterExpandedKeys
-    preFilterExpandedKeys = null
-  }
-}
+// Reveals filter matches nested under collapsed parents and restores the user's expansion
+// once the query is cleared (#279); shared with the sidebar tag tree.
+const { onTreeFilterInput, filterBy } = useTreeFilterExpansion(expandedKeys, () => tagTreeNodes.value)
 
 async function handleAddTag() {
   if (creating.value) return
@@ -695,6 +667,7 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
           :selectionMode="mergeMode ? 'multiple' : 'single'"
           filter
           filterMode="lenient"
+          :filterBy="filterBy"
           :filterPlaceholder="t('ui.tags_page.filter_placeholder')"
           @node-select="selectTag"
           @input="onTreeFilterInput"

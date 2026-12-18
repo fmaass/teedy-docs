@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type Tag } from '../api/tag'
 import type { FacetNodeData, FacetTreeNodeData, OverflowNodeData } from '../composables/useCoOccurrenceTree'
 import Tree from 'primevue/tree'
 import SelectButton from 'primevue/selectbutton'
 import TagIconMark from './TagIconMark.vue'
+import { useTreeFilterExpansion } from '../composables/useTreeFilterExpansion'
 
 const { t } = useI18n()
 
@@ -52,6 +53,29 @@ const viewModeOptions = computed(() => [
   { label: t('ui.facets_view'), value: 'facets' },
 ])
 
+// The Tree owns expansion locally (so a hand-opened branch and the search's forced
+// expansion can coexist) and takes the store's expansion as a base whenever it changes.
+const localExpanded = ref<Record<string, boolean>>({ ...props.expandedKeys })
+const { onTreeFilterInput, setBaseExpandedKeys, endSearch, filterBy } = useTreeFilterExpansion(
+  localExpanded,
+  () => props.tagTreeNodes,
+)
+
+// One watcher for both, so a mode switch (which swaps nodes, expansion and mode in one tick)
+// is seen as a switch and never as a mere expansion update. The Tree is keyed on the mode, so
+// its filter box comes back empty; the search ends with it, adopting the new mode's expansion.
+watch(
+  () => [props.viewMode, props.expandedKeys] as const,
+  ([mode, keys], [oldMode]) => {
+    if (mode !== oldMode) endSearch(keys)
+    else setBaseExpandedKeys(keys)
+  },
+)
+
+// Facets children are co-occurrences, not sub-tags: a name filter there would mean
+// something different, so search is a tree-mode feature.
+const searchable = computed(() => props.viewMode !== 'facets' && props.tagTreeNodes.length > 0)
+
 function nodeTagId(key: string): string {
   const idx = key.indexOf('__')
   return idx >= 0 ? key.slice(idx + 2) : key
@@ -97,11 +121,24 @@ function getNodeCount(node: any): number | undefined {
     />
   </div>
   <div class="panel-tree">
+    <!-- Keyed on the mode: PrimeVue applies a typed query even with filter off, so a tree-mode
+         query carried into facets would silently hide facet nodes. filterMode "lenient" keeps
+         a matched parent's whole subtree and a matched child's ancestor chain (#279). -->
     <Tree
+      :key="viewMode"
       :value="tagTreeNodes"
-      :expandedKeys="expandedKeys"
+      v-model:expandedKeys="localExpanded"
+      :filter="searchable"
+      filterMode="lenient"
+      :filterBy="filterBy"
+      :filterPlaceholder="t('ui.tags_page.filter_placeholder')"
+      :pt="{ pcFilterInput: { root: { 'aria-label': t('ui.tags_page.filter_placeholder') } } }"
       class="tag-tree"
+      @input="onTreeFilterInput"
     >
+      <template v-if="tagTreeNodes.length" #empty>
+        <span class="meta-text">{{ t('ui.tag_filter_no_match') }}</span>
+      </template>
       <template #default="{ node }">
         <!-- Terminal "…and K more" overflow node (#12): NON-interactive. No
              button role, no tabindex, no aria-pressed, no activation handlers —
@@ -174,6 +211,28 @@ function getNodeCount(node: any): number | undefined {
   border: none;
   padding: 0;
   background: transparent;
+}
+
+/* .panel-tree is the scroll container: keep the search box reachable over a long tree. */
+.tag-tree :deep(.p-tree-filter) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-bottom: 0.25rem;
+  background: var(--p-content-background);
+}
+
+.tag-tree :deep(.p-tree-filter-input) {
+  width: 100%;
+  padding-block: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+/* Below 16px iOS Safari zooms the page when the box takes focus. */
+@media (max-width: 1024px) {
+  .tag-tree :deep(.p-tree-filter-input) {
+    font-size: 1rem;
+  }
 }
 
 .tag-tree :deep(.p-tree-node-content) {

@@ -1284,6 +1284,7 @@
       "per_page": "{count} / Seite",
       "per_page_label": "Einträge pro Seite"
     },
+    "tag_filter_no_match": "Keine passenden Tags",
     "facets_overflow": "…und {count} weitere",
     "mode_and": "UND",
     "mode_or": "ODER",

@@ -1284,6 +1284,7 @@
       "per_page": "{count} / 頁",
       "per_page_label": "每頁項目數"
     },
+    "tag_filter_no_match": "沒有符合的標籤",
     "facets_overflow": "…還有 {count} 個",
     "mode_and": "且",
     "mode_or": "或",

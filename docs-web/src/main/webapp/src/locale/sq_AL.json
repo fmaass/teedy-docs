@@ -1284,6 +1284,7 @@
       "per_page": "{count} / faqe",
       "per_page_label": "Zëra për faqe"
     },
+    "tag_filter_no_match": "Asnjë etiketë që përputhet",
     "facets_overflow": "…dhe {count} të tjera",
     "mode_and": "DHE",
     "mode_or": "OSE",

@@ -1284,6 +1284,7 @@
       "per_page": "{count} / 页",
       "per_page_label": "每页项数"
     },
+    "tag_filter_no_match": "没有匹配的标签",
     "facets_overflow": "…还有 {count} 个",
     "mode_and": "与",
     "mode_or": "或",

@@ -1284,6 +1284,7 @@
       "per_page": "{count} / страница",
       "per_page_label": "Элементов на странице"
     },
+    "tag_filter_no_match": "Нет подходящих тегов",
     "facets_overflow": "…и ещё {count}",
     "mode_and": "И",
     "mode_or": "ИЛИ",
