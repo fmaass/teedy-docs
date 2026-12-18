@@ -76,11 +76,25 @@ jobs:
           ref: ${{ needs.resolve-ref.outputs.ref }}
 
       - name: Set up JDK 25
+        id: java
         uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
         with:
           java-version: "25"
           distribution: "temurin"
           cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            **/.mvn/wrapper/maven-wrapper.properties
+            scripts/ci-warm-maven-cache.sh
+
+      # Every job that uses `cache: maven` shares this key and the first to finish a miss saves
+      # it, so each of them fills the repository completely first (see the script's header).
+      # `cache-dependency-path` must stay identical in every such job of build-deploy.yml and
+      # regression.yml. It adds the script to setup-java's default Maven patterns.
+      # The hashFiles check covers a manual dispatch against a ref older than the script.
+      - name: Warm the Maven cache
+        if: steps.java.outputs.cache-hit != 'true' && hashFiles('scripts/ci-warm-maven-cache.sh') != ''
+        run: bash scripts/ci-warm-maven-cache.sh
 
       - name: Set up Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -112,11 +126,20 @@ jobs:
           ref: ${{ needs.resolve-ref.outputs.ref }}
 
       - name: Set up JDK 25
+        id: java
         uses: actions/setup-java@0f481fcb613427c0f801b606911222b5b6f3083a # v5.5.0
         with:
           java-version: "25"
           distribution: "temurin"
           cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            **/.mvn/wrapper/maven-wrapper.properties
+            scripts/ci-warm-maven-cache.sh
+
+      - name: Warm the Maven cache
+        if: steps.java.outputs.cache-hit != 'true' && hashFiles('scripts/ci-warm-maven-cache.sh') != ''
+        run: bash scripts/ci-warm-maven-cache.sh
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@cdefb33c0f6224e58673d9004f47f7cb3e328b89 # v4.31.10
