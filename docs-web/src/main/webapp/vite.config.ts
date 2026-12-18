@@ -1,9 +1,69 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import { resolve } from 'path'
+import { resolve, join } from 'path'
+import { readdirSync, readFileSync } from 'fs'
+import { PDFJS_WASM_DIR, PDFJS_STANDARD_FONTS_DIR } from './src/utils/pdfjsAssets'
+
+// pdf.js fetches these at render time instead of bundling them (see src/utils/pdfjsAssets.ts),
+// so nothing in the module graph references them and Rollup would never emit them on its own.
+// From wasm/ only the JPEG 2000 and JBIG2/CCITT decoders (WebAssembly plus the JS fallback pdf.js
+// loads when WebAssembly is unavailable) and their licences ship: quickjs-eval is the sandbox for
+// in-document JavaScript, which Teedy never enables, and qcms_bg.wasm (ICC colour) is only
+// used when pdf.js fetches from its worker, which it does not without a cMapUrl.
+const PDFJS_SHIPPED = [
+  { from: 'wasm', to: PDFJS_WASM_DIR, keep: /^(LICENSE_(PDFJS_)?)?(openjpeg|jbig2)/i },
+  { from: 'standard_fonts', to: PDFJS_STANDARD_FONTS_DIR, keep: /./ },
+]
+// A pdfjs-dist upgrade that renames or drops these would otherwise ship pages that render white.
+const PDFJS_REQUIRED = [
+  PDFJS_WASM_DIR + 'openjpeg.wasm',
+  PDFJS_WASM_DIR + 'jbig2.wasm',
+  PDFJS_STANDARD_FONTS_DIR + 'LiberationSans-Regular.ttf',
+]
+const PDFJS_CONTENT_TYPES: Record<string, string> = {
+  '.wasm': 'application/wasm',
+  '.js': 'text/javascript',
+  '.ttf': 'font/ttf',
+}
+
+/** Served path (e.g. `pdfjs/wasm/jbig2.wasm`) to its file in node_modules; throws if incomplete. */
+function pdfjsRuntimeFiles(): Map<string, string> {
+  const pdfjsRoot = resolve(__dirname, 'node_modules/pdfjs-dist')
+  const files = new Map<string, string>()
+  for (const { from, to, keep } of PDFJS_SHIPPED) {
+    for (const name of readdirSync(join(pdfjsRoot, from))) {
+      if (keep.test(name)) files.set(to + name, join(pdfjsRoot, from, name))
+    }
+  }
+  const missing = PDFJS_REQUIRED.filter((path) => !files.has(path))
+  if (missing.length) throw new Error(`pdfjs-dist runtime assets missing: ${missing.join(', ')}`)
+  return files
+}
+
+function pdfjsRuntimeAssets(): Plugin {
+  return {
+    name: 'teedy-pdfjs-runtime-assets',
+    configureServer(server) {
+      const files = pdfjsRuntimeFiles()
+      server.middlewares.use((req, res, next) => {
+        // Lookup by exact served path, so nothing outside the shipped set is reachable.
+        const file = files.get((req.url ?? '').split('?')[0].replace(/^\//, ''))
+        if (!file) return next()
+        const type = PDFJS_CONTENT_TYPES[file.slice(file.lastIndexOf('.'))]
+        res.setHeader('Content-Type', type ?? 'application/octet-stream')
+        res.end(readFileSync(file))
+      })
+    },
+    generateBundle() {
+      for (const [fileName, file] of pdfjsRuntimeFiles()) {
+        this.emitFile({ type: 'asset', fileName, source: readFileSync(file) })
+      }
+    },
+  }
+}
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), pdfjsRuntimeAssets()],
   base: './',
   resolve: {
     alias: {

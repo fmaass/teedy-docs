@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import * as pdfjsLib from 'pdfjs-dist'
 import Button from 'primevue/button'
 import { getPdfBytes } from '../api/pdfBytesCache'
+import { pdfjsAssetOptions } from '../utils/pdfjsAssets'
 
 const { t } = useI18n()
 
@@ -203,7 +204,7 @@ async function loadPdf() {
     // its worker, so handing both viewers the same buffer would let the first detach it and
     // leave the second with a zero-length buffer. The cache holds the canonical bytes (fetched
     // once); each viewer parses its own slice.
-    const loadingTask = pdfjsLib.getDocument({ data: bytes.slice(0) })
+    const loadingTask = pdfjsLib.getDocument({ data: bytes.slice(0), ...pdfjsAssetOptions() })
     const doc = await loadingTask.promise
     // A newer load started (src changed) or the viewer unmounted while getDocument was in
     // flight: abandon this stale one — destroy its loading task (tearing down the document)

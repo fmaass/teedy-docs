@@ -13,6 +13,7 @@ import ErrorState from './ErrorState.vue'
 import PdfPageThumbnail from './PdfPageThumbnail.vue'
 import { getFileUrl, getFileVersions, applyPageOperations, type PageManifest } from '../api/file'
 import { createGeneration } from '../utils/staleGuard'
+import { pdfjsAssetOptions } from '../utils/pdfjsAssets'
 
 // The #73 PDF page organizer, mounted per PDF file row from FileExtraActions (writable-only).
 // It renders every page of the CURRENT pdf client-side (pdf.js — no server rasters), lets the
@@ -113,7 +114,7 @@ async function load() {
 
     const pdfjs = await loadPdfjs()
     if (!gen.isCurrent(myGen)) return
-    const loadingTask = pdfjs.getDocument({ url: getFileUrl(props.fileId) })
+    const loadingTask = pdfjs.getDocument({ url: getFileUrl(props.fileId), ...pdfjsAssetOptions() })
     const doc = await loadingTask.promise
     if (!gen.isCurrent(myGen)) {
       loadingTask.destroy()

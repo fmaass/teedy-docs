@@ -610,3 +610,17 @@ describe('PdfViewer — openable page area (#235)', () => {
     expect(wrapper.emitted('open')).toBeUndefined()
   })
 })
+
+describe('PdfViewer image decoders (#340)', () => {
+  it('hands pdf.js the shipped decoder and font URLs, or scanned pages render white', async () => {
+    mountViewer()
+    await flushPromises()
+
+    expect(getDocumentMock).toHaveBeenCalledTimes(1)
+    expect(getDocumentMock).toHaveBeenCalledWith({
+      data: expect.any(ArrayBuffer),
+      wasmUrl: 'http://localhost:3000/pdfjs/wasm/',
+      standardFontDataUrl: 'http://localhost:3000/pdfjs/standard_fonts/',
+    })
+  })
+})

@@ -123,7 +123,12 @@ describe('PdfPageOrganizer', () => {
     await openDialog(wrapper)
 
     expect(getFileVersionsMock).toHaveBeenCalledWith('f1')
-    expect(getDocumentMock).toHaveBeenCalledWith({ url: 'api/file/f1/data' })
+    // The decoder URLs ride along so scanned pages (JPEG 2000 / JBIG2) do not thumbnail white (#340).
+    expect(getDocumentMock).toHaveBeenCalledWith({
+      url: 'api/file/f1/data',
+      wasmUrl: 'http://localhost:3000/pdfjs/wasm/',
+      standardFontDataUrl: 'http://localhost:3000/pdfjs/standard_fonts/',
+    })
     expect(sources(wrapper)).toEqual(['0', '1', '2'])
     expect(wrapper.findAll('.thumb').map((t) => t.attributes('data-position'))).toEqual(['1', '2', '3'])
   })
