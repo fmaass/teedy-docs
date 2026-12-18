@@ -48,7 +48,9 @@ describe('SearchSynonymHint', () => {
     expect(region.attributes('aria-live')).toBe('polite')
     expect(region.findAll('.synonym-hint-item')).toHaveLength(0)
     // Empty means EMPTY: the address bar spaces its rows with a gap, and only an element with no
-    // content at all can cancel its share of it.
-    expect(region.element.innerHTML.replace(/<!--.*?-->/g, '')).toBe('')
+    // content at all can cancel its share of it. Vue's list anchors are empty text and comment
+    // nodes that render nothing, so emptiness is no child element and no text.
+    expect(region.element.children).toHaveLength(0)
+    expect(region.element.textContent).toBe('')
   })
 })
