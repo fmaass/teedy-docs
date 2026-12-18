@@ -546,6 +546,8 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
           />
 
           <div class="create-row">
+            <!-- #314 — filterable like the shared form's parent picker, so finding a parent among
+                 many tags works the same whether the tag is being created or edited. -->
             <Select
               v-model="newTagParent"
               :options="parentOptions"
@@ -554,6 +556,7 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
               :placeholder="t('ui.tags_page.parent_placeholder')"
               class="flex-1"
               showClear
+              filter
             />
             <Button
               class="tag-create-btn"

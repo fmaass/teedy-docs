@@ -506,3 +506,33 @@ describe('TagList — a created tag is deletable at once (TEEDY-237)', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.tagMaintenance() })
   })
 })
+
+// #314 — "should be exactly the same function when creating a tag, like editing a tag is
+// nowadays" (the reporter). The edit page's parent picker narrows as you type; the create row's
+// did not, so on an instance with hundreds of tags the parent had to be found by scrolling.
+describe('TagList — the create row\'s parent picker filters as you type (#314)', () => {
+  it('narrows the parents to the typed text and creates the tag under the one picked', async () => {
+    const { wrapper } = await mountList()
+    // The overlay is teleported to <body>, so its filter and options are read from the document.
+    await wrapper.get('.create-row .p-select').trigger('click')
+    await flushPromises()
+
+    const filterInput = document.querySelector<HTMLInputElement>('.p-select-filter')
+    expect(filterInput, 'the create-row parent picker offers a filter field').not.toBeNull()
+    filterInput!.value = 'brav'
+    filterInput!.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    const options = Array.from(document.querySelectorAll<HTMLElement>('.p-select-option'))
+    expect(options.map((o) => o.textContent?.trim())).toEqual(['Bravo'])
+
+    // PrimeVue selects on mousedown (its click handler only stops propagation).
+    options[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await flushPromises()
+    await typeName(wrapper, 'Policy 2026')
+    await clickCreate(wrapper)
+
+    expect(tagApi.createTag).toHaveBeenCalledWith('Policy 2026', '#2aabd2', 'tag-b', null)
+    wrapper.unmount()
+  })
+})
