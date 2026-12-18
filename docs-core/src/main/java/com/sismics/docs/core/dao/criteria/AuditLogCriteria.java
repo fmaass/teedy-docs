@@ -2,6 +2,8 @@ package com.sismics.docs.core.dao.criteria;
 
 import com.sismics.docs.core.constant.AuditLogType;
 
+import java.util.List;
+
 /**
  * Audit log criteria.
  *
@@ -17,6 +19,12 @@ public class AuditLogCriteria {
      * Document ID.
      */
     private String documentId;
+
+    /**
+     * The caller's own ACL targets (user and groups), used in a document scope to decide whether the
+     * caller may be shown the IDs of the document's share links. Null withholds them.
+     */
+    private List<String> targetIdList;
 
     /**
      * User ID.
@@ -72,6 +80,14 @@ public class AuditLogCriteria {
 
     public void setDocumentId(String documentId) {
         this.documentId = documentId;
+    }
+
+    public List<String> getTargetIdList() {
+        return targetIdList;
+    }
+
+    public void setTargetIdList(List<String> targetIdList) {
+        this.targetIdList = targetIdList;
     }
 
     public String getUserId() {

@@ -109,10 +109,12 @@ public class JpaDocumentRepository implements DocumentRepository {
         }
 
         // Direct ACLs + the writable flag (the WRITE check against the READ target set, so a share
-        // WRITE ACL can make it true).
+        // WRITE ACL can make it true). Which share entries the caller is shown is judged on their own
+        // targets instead, so that a share can never reveal another one.
         AclDao aclDao = new AclDao();
         List<AclView> acls = new ArrayList<>();
-        for (AclDto aclDto : aclDao.getBySourceId(documentId, AclType.USER)) {
+        for (AclDto aclDto : aclDao.getVisibleBySourceId(documentId, AclType.USER,
+                query.userTargetIds(), query.shareId())) {
             acls.add(new AclView(aclDto.getPerm().name(), aclDto.getTargetId(),
                     aclDto.getTargetName(), aclDto.getTargetType()));
         }
@@ -123,7 +125,8 @@ public class JpaDocumentRepository implements DocumentRepository {
         if (tagDtoList != null) {
             List<InheritedAclView> inherited = new ArrayList<>();
             for (TagDto tagDto : tagDtoList) {
-                for (AclDto aclDto : new AclDao().getBySourceId(tagDto.getId(), AclType.USER)) {
+                for (AclDto aclDto : aclDao.getVisibleBySourceId(tagDto.getId(), AclType.USER,
+                        query.userTargetIds(), query.shareId())) {
                     inherited.add(new InheritedAclView(aclDto.getPerm().name(), tagDto.getId(),
                             tagDto.getName(), tagDto.getColor(), aclDto.getTargetId(),
                             aclDto.getTargetName(), aclDto.getTargetType()));

@@ -222,6 +222,7 @@ public class AuditLogResource extends BaseResource {
                 throw new NotFoundException();
             }
             criteria.setDocumentId(documentId);
+            criteria.setTargetIdList(getTargetIdList(null));
         }
         if (hasBeforeDate) {
             criteria.setBeforeDate(beforeDate);

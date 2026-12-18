@@ -18,15 +18,15 @@ import java.util.List;
  */
 public class AclUtil {
     /**
-     * Add ACLs to a JSON response.
+     * Add the ACLs the caller may see to a JSON response.
      *
      * @param json JSON
      * @param sourceId Source ID
-     * @param targetIdList List of target ID
+     * @param targetIdList The caller's own ACL targets (user and groups), without any share ID
      */
     public static void addAcls(JsonObjectBuilder json, String sourceId, List<String> targetIdList) {
         AclDao aclDao = new AclDao();
-        List<AclDto> aclDtoList = aclDao.getBySourceId(sourceId, AclType.USER);
+        List<AclDto> aclDtoList = aclDao.getVisibleBySourceId(sourceId, AclType.USER, targetIdList, null);
         JsonArrayBuilder aclList = Json.createArrayBuilder();
         for (AclDto aclDto : aclDtoList) {
             aclList.add(Json.createObjectBuilder()

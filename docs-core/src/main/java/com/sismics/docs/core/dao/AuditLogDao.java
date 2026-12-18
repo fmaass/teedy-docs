@@ -225,8 +225,35 @@ public class AuditLogDao {
             auditLogDto.setMessage((String) o[i++]);
             auditLogDtoList.add(auditLogDto);
         }
+        withholdShareIds(auditLogDtoList, criteria);
 
         return new AuditLogPage(auditLogDtoList, total, hasMore);
+    }
+
+    /**
+     * Replaces the share IDs the caller must not be shown in the messages of a document's ACL rows.
+     *
+     * <p>An ACL row names its grantee, and a share link without a name is recorded by its ID. The
+     * stored message stays as written, since callers who may edit the document are entitled to it, so
+     * the ID is taken out when the row is read. That also covers the rows already stored.</p>
+     *
+     * @param auditLogDtoList Audit logs (updated by side effects)
+     * @param criteria Search criteria the logs were found with
+     */
+    private static void withholdShareIds(List<AuditLogDto> auditLogDtoList, AuditLogCriteria criteria) {
+        if (criteria.getDocumentId() == null) {
+            // The user and admin scopes exclude ACL rows altogether
+            return;
+        }
+        Set<String> hiddenShareIds = new AclDao().getHiddenShareIds(criteria.getDocumentId(), criteria.getTargetIdList(), null);
+        for (AuditLogDto auditLogDto : auditLogDtoList) {
+            if (!"Acl".equals(auditLogDto.getEntityClass()) || auditLogDto.getMessage() == null) {
+                continue;
+            }
+            for (String shareId : hiddenShareIds) {
+                auditLogDto.setMessage(auditLogDto.getMessage().replace(shareId, "a share link"));
+            }
+        }
     }
 
     /**

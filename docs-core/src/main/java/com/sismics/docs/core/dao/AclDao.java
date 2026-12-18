@@ -123,6 +123,59 @@ public class AclDao {
     }
 
     /**
+     * Search ACLs by source ID, as a given caller may see them: {@link #getBySourceId} without the
+     * share entries {@link #getHiddenShareIds} withholds. Every response that lists ACLs reads them
+     * through here.
+     *
+     * @param sourceId Source ID
+     * @param type ACL type
+     * @param ownTargetIdList The caller's own ACL targets (user and groups), without any share ID
+     * @param usedShareId Share ID the caller passed on the request (may be null)
+     * @return ACL DTO list
+     */
+    public List<AclDto> getVisibleBySourceId(String sourceId, AclType type, List<String> ownTargetIdList, String usedShareId) {
+        List<AclDto> aclDtoList = getBySourceId(sourceId, type);
+        // Most sources carry no share, so the extra lookups are only paid where one exists
+        if (aclDtoList.stream().anyMatch(aclDto -> AclTargetType.SHARE.name().equals(aclDto.getTargetType()))) {
+            Set<String> hiddenShareIds = getHiddenShareIds(sourceId, ownTargetIdList, usedShareId);
+            aclDtoList.removeIf(aclDto -> hiddenShareIds.contains(aclDto.getTargetId()));
+        }
+        return aclDtoList;
+    }
+
+    /**
+     * Returns the share IDs attached to a source that a caller must not be shown.
+     *
+     * <p>A share ID is a credential: whoever knows it can open the source. It is therefore only shown
+     * to callers who could create such a link themselves, i.e. who hold WRITE on the source in their
+     * own right. Everyone else is shown at most the link they already used. This is the single place
+     * that takes this decision.</p>
+     *
+     * <p>Revoked shares are included, because the audit log still names them.</p>
+     *
+     * @param sourceId Source ID
+     * @param ownTargetIdList The caller's own ACL targets (user and groups). It must not contain a share
+     *                        ID: WRITE reached through a link is not the caller's own right. Null hides
+     *                        everything.
+     * @param usedShareId Share ID the caller passed on the request (may be null)
+     * @return Share IDs to withhold (never null)
+     */
+    @SuppressWarnings("unchecked")
+    public Set<String> getHiddenShareIds(String sourceId, List<String> ownTargetIdList, String usedShareId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createNativeQuery("select distinct s.SHA_ID_C from T_ACL a"
+                + " join T_SHARE s on s.SHA_ID_C = a.ACL_TARGETID_C where a.ACL_SOURCEID_C = :sourceId");
+        q.setParameter("sourceId", sourceId);
+        Set<String> shareIds = new HashSet<>((List<String>) q.getResultList());
+        shareIds.remove(usedShareId);
+        if (shareIds.isEmpty()
+                || ownTargetIdList != null && checkPermission(sourceId, PermType.WRITE, ownTargetIdList)) {
+            return new HashSet<>();
+        }
+        return shareIds;
+    }
+
+    /**
      * Check whether a DIRECT, non-deleted USER-type ACL row grants {@code perm} on {@code sourceId} to
      * {@code targetId}. Unlike {@link #checkPermission(String, PermType, List)} — which answers the
      * broader "is this accessible?" question and returns true via admin-bypass, tag inheritance, or a

@@ -74,6 +74,12 @@ returns a share ID. The public URL embeds both the document ID and the share ID;
 opening it serves the document read-only to an anonymous visitor. Delete the share
 to revoke the link.
 
+Anyone who knows a share ID can open the document, so share IDs are only returned to
+users who hold `WRITE` on the document themselves. Everyone else gets at most the
+`SHARE` entry of the link they used: `acls` omits the others, and the document's
+activity log says "a share link" where it would otherwise give the ID. `SHARE` entries
+on a tag follow the same rule, based on `WRITE` on that tag.
+
 ## Comments
 
 Users with `READ` on a document can leave comments on it.
