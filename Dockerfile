@@ -53,7 +53,8 @@ RUN dpkg-reconfigure -f noninteractive tzdata
 # SHA-512 pinned for JETTY_VERSION 12.1.11 (cross-checked against Maven Central .sha512).
 # Bump this when JETTY_VERSION changes, or the build fails closed.
 ENV JETTY_SHA512=352e2237f2f6dc393b494cacd00c7069b2553f3f8227ca60ac3c0c05a77b10d94491a29a2f2fee97e38548454eb1c163f8bb40d5b758ece01d32501d3f2d877d
-RUN wget -nv -O /tmp/jetty.tar.gz \
+# Maven Central rate-limits shared CI runners with 429; one refusal must not fail a release build.
+RUN wget -nv --tries=5 --waitretry=15 --retry-on-http-error=429,500,502,503,504 -O /tmp/jetty.tar.gz \
     "https://repo1.maven.org/maven2/org/eclipse/jetty/jetty-home/${JETTY_VERSION}/jetty-home-${JETTY_VERSION}.tar.gz" \
     && echo "${JETTY_SHA512}  /tmp/jetty.tar.gz" | sha512sum -c - \
     && tar xzf /tmp/jetty.tar.gz -C /opt \
