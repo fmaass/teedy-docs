@@ -169,6 +169,11 @@
       "create_named": "Criar etiqueta «{name}»…",
       "via_named": "{name} (via {synonym})"
     },
+    "tag_duplicate": {
+      "notice": "Já existe uma etiqueta chamada «{name}» entre as etiquetas que pode ver ({path}). Criá-la novamente adiciona uma segunda etiqueta, separada.",
+      "notice_several": "Já existem várias etiquetas chamadas «{name}» entre as etiquetas que pode ver: {paths}. Criá-la novamente adiciona outra etiqueta, separada.",
+      "more": "+{count} outra | +{count} outras"
+    },
     "tag_panel": {
       "lead": "A etiqueta é criada e adicionada a {title} ao guardar.",
       "lead_untitled": "A etiqueta é criada e adicionada a este documento ao guardar.",

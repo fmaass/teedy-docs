@@ -169,6 +169,11 @@
       "create_named": "Créer le tag « {name} »…",
       "via_named": "{name} (via {synonym})"
     },
+    "tag_duplicate": {
+      "notice": "Un tag nommé « {name} » existe déjà parmi les tags que vous pouvez voir ({path}). Le créer à nouveau ajoute un deuxième tag, distinct.",
+      "notice_several": "Plusieurs tags nommés « {name} » existent déjà parmi les tags que vous pouvez voir : {paths}. Le créer à nouveau ajoute un autre tag, distinct.",
+      "more": "+{count} autre | +{count} autres"
+    },
     "tag_panel": {
       "lead": "Le tag est créé et ajouté à {title} lors de l'enregistrement.",
       "lead_untitled": "Le tag est créé et ajouté à ce document lors de l'enregistrement.",

@@ -34,10 +34,12 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { useToast } from 'primevue/usetoast'
 import TagForm from './TagForm.vue'
+import TagDuplicateNotice from './TagDuplicateNotice.vue'
 import { type Tag } from '../api/tag'
 import { queryKeys } from '../api/queryKeys'
 import { useResizablePanel, type ClampCfg } from '../composables/useResizablePanel'
 import { useTagCreate, DEFAULT_TAG_COLOR } from '../composables/useTagCreate'
+import { normalizeTagName } from '../utils/tagNameDuplicates'
 
 const props = defineProps<{
   visible: boolean
@@ -45,7 +47,10 @@ const props = defineProps<{
   initialName: string
   /** Title of the document the tag will be added to. Blank while the document is untitled. */
   documentTitle: string
-  /** Every tag the caller knows about, offered as possible parents. */
+  /**
+   * Every tag the caller knows about — the tags the user can read — offered as possible parents
+   * and compared against for the duplicate-name warning (#315).
+   */
   tags: Tag[]
 }>()
 
@@ -74,6 +79,18 @@ const icon = ref<string | null>(null)
 // still not been emitted, stranding a tag that exists on the server but reaches no document.
 const saving = ref(false)
 
+// The name a save has just created a tag under (normalised as the duplicate matcher compares),
+// set the moment the create succeeds and cleared when the panel is opened again. The list refresh
+// that follows a create lands while the panel is still open, and from then on the new tag matches
+// the name field: the duplicate warning would call the tag just made a duplicate of itself, and
+// announce it, in the instant before the panel closes (#315). Only THAT name is exempt — the field
+// stays editable through the save's tail, and another visible tag's name typed there is a real
+// duplicate.
+const savedName = ref<string | null>(null)
+const hintName = computed(() =>
+  savedName.value !== null && normalizeTagName(name.value) === savedName.value ? '' : name.value,
+)
+
 // Every open starts from scratch: the panel is opened FOR a particular typed name, and a
 // draft abandoned by a cancel must not come back with the next one. `immediate` covers the
 // panel being mounted already visible.
@@ -86,6 +103,7 @@ watch(
     parent.value = null
     icon.value = null
     saving.value = false
+    savedName.value = null
     reset()
   },
   { immediate: true },
@@ -146,6 +164,7 @@ async function save() {
     // The create failed: `errorMessage` carries the server's own reason and the panel stays
     // open on the draft that produced it.
     if (!outcome) return
+    savedName.value = normalizeTagName(draft.name)
 
     await queryClient.invalidateQueries({ queryKey: queryKeys.tags() })
     toast.add(
@@ -252,10 +271,20 @@ const drawerStyle = computed(() => (isMobile.value ? {} : { width: panelWidth.va
       v-model:icon="icon"
       v-model:parent="parent"
       :parent-options="parentOptions"
+      name-described-by="tag-create-name-duplicate"
       :acl="aclState"
       @acl-add="addGrant"
       @acl-remove="removeGrant"
     >
+      <!-- #315: the picker only offers "create" for a name it cannot find, but the name stays
+           editable here and can be changed into one that is already a visible tag. -->
+      <template #name-hint>
+        <TagDuplicateNotice
+          id="tag-create-name-duplicate"
+          :tags="tags"
+          :name="hintName"
+        />
+      </template>
       <template #permissions-hint>
         <Message
           severity="info"

@@ -169,6 +169,11 @@
       "create_named": "Krijo etiketën «{name}»…",
       "via_named": "{name} (përmes {synonym})"
     },
+    "tag_duplicate": {
+      "notice": "Midis etiketave që shihni ekziston tashmë një etiketë me emrin «{name}» ({path}). Nëse e krijoni përsëri, do të shtohet një etiketë e dytë, më vete.",
+      "notice_several": "Midis etiketave që shihni ekzistojnë tashmë disa etiketa me emrin «{name}»: {paths}. Nëse e krijoni përsëri, do të shtohet edhe një etiketë tjetër, më vete.",
+      "more": "+{count} tjetër | +{count} të tjera"
+    },
     "tag_panel": {
       "lead": "Etiketa krijohet dhe i shtohet {title} kur ruani.",
       "lead_untitled": "Etiketa krijohet dhe i shtohet këtij dokumenti kur ruani.",

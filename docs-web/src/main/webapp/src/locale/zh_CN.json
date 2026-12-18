@@ -169,6 +169,11 @@
       "create_named": "创建标签“{name}”…",
       "via_named": "{name}（通过 {synonym}）"
     },
+    "tag_duplicate": {
+      "notice": "在您可见的标签中，已有一个名为“{name}”的标签（{path}）。再次创建将新增第二个独立的标签。",
+      "notice_several": "在您可见的标签中，已有多个名为“{name}”的标签：{paths}。再次创建将再新增一个独立的标签。",
+      "more": "另有 {count} 个"
+    },
     "tag_panel": {
       "lead": "保存时将创建该标签并添加到{title}。",
       "lead_untitled": "保存时将创建该标签并添加到此文档。",

@@ -78,6 +78,12 @@ const props = defineProps<{
    */
   namePlaceholder?: string
   /**
+   * Id of what the `name-hint` slot renders, as the Name field's `aria-describedby`. Only the two
+   * CREATE hosts set it, for their duplicate-name warning (#315); the edit page leaves the field
+   * undescribed, exactly as before.
+   */
+  nameDescribedBy?: string
+  /**
    * Drop the card chrome. The management page has always shown the form as two cards and its
    * screenshots pin that; the side panel is already a surface of its own, so it renders flat.
    */
@@ -446,9 +452,12 @@ function onHexBlur() {
           :modelValue="props.name"
           :autofocus="autofocusName"
           :placeholder="namePlaceholder"
+          :aria-describedby="nameDescribedBy"
           class="w-full"
           @update:modelValue="emit('update:name', $event ?? '')"
         />
+        <!-- Under the field it is about, inside the same block, so it reads as part of the name. -->
+        <slot name="name-hint" />
       </div>
       <div class="form-field">
         <label :id="`${idPrefix}-color-label`">{{ t('ui.tag_edit.color') }}</label>

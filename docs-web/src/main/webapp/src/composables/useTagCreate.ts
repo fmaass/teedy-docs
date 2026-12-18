@@ -147,8 +147,10 @@ export function useTagCreate() {
       return { id: data.id, grantFailed }
     } catch (error) {
       // The tag endpoints answer with a named client error (IllegalTagName, ValidationError,
-      // ParentNotFound, and the duplicate-name case). Quoting it is the difference between
-      // "fix the name" and "try again"; a toast would be gone by the time the name is retyped.
+      // ParentNotFound, TagNameIsSynonym). A name another tag already has is NOT one of them —
+      // same-named tags are allowed, and the forms only warn about them (#315). Quoting the
+      // error is the difference between "fix the name" and "try again"; a toast would be gone
+      // by the time the name is retyped.
       errorMessage.value =
         (error as ApiError).response?.data?.message || t('ui.tags_page.failed_create_tag')
       return null

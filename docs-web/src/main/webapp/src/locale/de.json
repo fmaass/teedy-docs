@@ -169,6 +169,11 @@
       "create_named": "Tag „{name}“ erstellen…",
       "via_named": "{name} (über {synonym})"
     },
+    "tag_duplicate": {
+      "notice": "Unter den Tags, die du sehen kannst, gibt es bereits einen Tag namens „{name}“ ({path}). Legst du ihn erneut an, entsteht ein zweiter, separater Tag.",
+      "notice_several": "Unter den Tags, die du sehen kannst, gibt es bereits mehrere Tags namens „{name}“: {paths}. Legst du ihn erneut an, entsteht ein weiterer, separater Tag.",
+      "more": "+{count} weitere"
+    },
     "tag_panel": {
       "lead": "Der Tag wird erstellt und beim Speichern zu {title} hinzugefügt.",
       "lead_untitled": "Der Tag wird erstellt und beim Speichern zu diesem Dokument hinzugefügt.",

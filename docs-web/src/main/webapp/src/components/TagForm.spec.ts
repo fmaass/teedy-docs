@@ -675,3 +675,26 @@ describe('TagForm — locked synonym chips (TEEDY-125)', () => {
     expect(wrapper.emitted('update:synonyms')?.at(-1)).toEqual([['Quittung', 'Beleg', 'Faktura']])
   })
 })
+
+// #315 — the two CREATE hosts put a duplicate-name warning under the Name field. The form
+// owns where it goes (directly under the field it is about) and the field's description; the
+// hosts own what it says, because only they hold the list of tags to compare against.
+describe('TagForm — the name hint slot (#315)', () => {
+  it('renders the hint directly under the name field and lets it describe the field', () => {
+    const wrapper = mountForm(
+      { nameDescribedBy: 'tag-name-hint' },
+      { 'name-hint': '<div id="tag-name-hint" class="probe-hint">hint</div>' },
+    )
+    const input = wrapper.get('#tag-name')
+    expect(input.attributes('aria-describedby')).toBe('tag-name-hint')
+    const hint = wrapper.get('.probe-hint')
+    // Same field block, after the input: read in order, the hint belongs to the name.
+    expect(hint.element.parentElement).toBe(input.element.parentElement)
+    expect(input.element.compareDocumentPosition(hint.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('leaves the name field undescribed when the host passes no hint (the edit page)', () => {
+    const wrapper = mountForm()
+    expect(wrapper.get('#tag-name').attributes('aria-describedby')).toBeUndefined()
+  })
+})

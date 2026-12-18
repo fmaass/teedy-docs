@@ -52,3 +52,29 @@ describe('PrimeVue aria-labels are translated in every non-English catalog', () 
     }
   })
 })
+
+// #315 — the duplicate-name warning must not read as ownership ("you already have") nor as a
+// statement about every tag on the server: it speaks only of the tags the user can see.
+describe('the duplicate-tag warning names only the tags the user can see', () => {
+  it('English wording', () => {
+    expect(lookup(en, 'ui.tag_duplicate.notice')).toBe(
+      'A tag named “{name}” already exists among the tags you can see ({path}). ' +
+        'Creating it again adds a second, separate tag.',
+    )
+  })
+
+  it('German wording', () => {
+    expect(lookup(de, 'ui.tag_duplicate.notice')).toBe(
+      'Unter den Tags, die du sehen kannst, gibt es bereits einen Tag namens „{name}“ ({path}). ' +
+        'Legst du ihn erneut an, entsteht ein zweiter, separater Tag.',
+    )
+  })
+
+  it.each(Object.entries(NON_ENGLISH))('%s translates every ui.tag_duplicate value', (_name, catalog) => {
+    for (const key of ['notice', 'notice_several', 'more']) {
+      const value = lookup(catalog, `ui.tag_duplicate.${key}`)
+      expect(typeof value, key).toBe('string')
+      expect(value, key).not.toBe(lookup(en, `ui.tag_duplicate.${key}`))
+    }
+  })
+})

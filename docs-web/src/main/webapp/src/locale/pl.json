@@ -169,6 +169,11 @@
       "create_named": "Utwórz etykietę „{name}”…",
       "via_named": "{name} (przez {synonym})"
     },
+    "tag_duplicate": {
+      "notice": "Wśród etykiet, które widzisz, istnieje już etykieta o nazwie „{name}” ({path}). Utworzenie jej ponownie doda drugą, osobną etykietę.",
+      "notice_several": "Wśród etykiet, które widzisz, istnieje już kilka etykiet o nazwie „{name}”: {paths}. Utworzenie jej ponownie doda kolejną, osobną etykietę.",
+      "more": "+{count} kolejna | +{count} kolejne | +{count} kolejnych"
+    },
     "tag_panel": {
       "lead": "Etykieta zostanie utworzona i dodana do {title} po zapisaniu.",
       "lead_untitled": "Etykieta zostanie utworzona i dodana do tego dokumentu po zapisaniu.",

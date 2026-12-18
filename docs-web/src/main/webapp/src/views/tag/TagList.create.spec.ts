@@ -536,3 +536,147 @@ describe('TagList — the create row\'s parent picker filters as you type (#314)
     wrapper.unmount()
   })
 })
+
+// #315 — a second tag with the name of one already there was created without a word, and the
+// reporter only noticed the duplicate later. The page now SAYS so while the name is typed, and
+// never stops the create: two same-named tags under different parents are sometimes wanted.
+// The comparison runs over the tag list this page already holds — the tags the user can read —
+// so a tag the user cannot see produces no signal at all (the server is never asked about a
+// name, which would make this field a lookup tool for tags hidden from the user).
+describe('TagList — warning when the typed name is already a visible tag (#315)', () => {
+  const FINANCE: Tag = { id: 'tag-fin', name: 'Finance', color: '#333333', parent: null }
+  const INVOICE: Tag = { id: 'tag-inv', name: 'Invoice', color: '#444444', parent: 'tag-fin' }
+  const VISIBLE: Tag[] = [...TAGS, FINANCE, INVOICE]
+
+  const EXPECTED_ONE =
+    'A tag named “invoice” already exists among the tags you can see (Finance › Invoice). ' +
+    'Creating it again adds a second, separate tag.'
+
+  beforeEach(() => {
+    tagApi.listTags.mockResolvedValue({ data: { tags: VISIBLE } })
+  })
+
+  const notice = (wrapper: Wrapper) => wrapper.find('.tag-duplicate-notice')
+
+  it('warns on the compact row with the match\'s path, and Create still creates the tag', async () => {
+    const { wrapper } = await mountList()
+    await typeName(wrapper, 'invoice ')
+
+    expect(notice(wrapper).exists(), 'the warning is shown').toBe(true)
+    expect(notice(wrapper).text()).toBe(EXPECTED_ONE)
+    const create = wrapper.get('.tag-create-btn')
+    expect(create.attributes('disabled'), 'a warning, never a block').toBeUndefined()
+
+    await clickCreate(wrapper)
+    expect(tagApi.createTag).toHaveBeenCalledWith('invoice', '#2aabd2', undefined, null)
+  })
+
+  it('still creates on Enter in the name field while the warning shows', async () => {
+    const { wrapper } = await mountList()
+    await typeName(wrapper, 'Invoice')
+    expect(notice(wrapper).exists()).toBe(true)
+    await wrapper.get('input[placeholder="Tag name"]').trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(tagApi.createTag).toHaveBeenCalledTimes(1)
+  })
+
+  it('is described by the warning region and announces politely, never as an alert', async () => {
+    const { wrapper } = await mountList()
+    await typeName(wrapper, 'invoice')
+    const input = wrapper.get('input[placeholder="Tag name"]')
+    const regionId = input.attributes('aria-describedby')
+    expect(regionId, 'the name field points at the warning').toBeTruthy()
+    const region = wrapper.get(`[id="${regionId}"]`)
+    expect(region.attributes('role')).toBe('status')
+    expect(region.attributes('aria-live')).toBe('polite')
+    expect(region.text()).toBe(EXPECTED_ONE)
+    expect(wrapper.find('[role="alert"]').exists(), 'no alert fires on a keystroke').toBe(false)
+  })
+
+  it('follows the name as it is typed: it appears on a duplicate and goes when the name moves on', async () => {
+    const { wrapper } = await mountList()
+    await typeName(wrapper, 'Invoic')
+    expect(notice(wrapper).exists()).toBe(false)
+    await typeName(wrapper, 'Invoice')
+    expect(notice(wrapper).exists()).toBe(true)
+    await typeName(wrapper, 'Invoices')
+    expect(notice(wrapper).exists()).toBe(false)
+  })
+
+  it('shows on the full form under the name field, and Create stays enabled', async () => {
+    const { wrapper } = await mountList()
+    await openFullForm(wrapper)
+    await typeName(wrapper, 'INVOICE')
+
+    const input = wrapper.get('#tag-new-name')
+    const regionId = input.attributes('aria-describedby')
+    expect(regionId).toBeTruthy()
+    expect(wrapper.get(`[id="${regionId}"]`).text()).toBe(
+      EXPECTED_ONE.replace('“invoice”', '“INVOICE”'),
+    )
+    const create = wrapper.get('.tag-create-btn')
+    expect(create.attributes('disabled')).toBeUndefined()
+    await clickCreate(wrapper)
+    expect(tagApi.createTag).toHaveBeenCalledTimes(1)
+  })
+
+  it('lists several matches, three paths and then how many more', async () => {
+    const extra: Tag[] = [
+      { id: 'd1', name: 'dup', color: '#000000', parent: null },
+      { id: 'd2', name: 'Dup', color: '#000000', parent: 'tag-fin' },
+      { id: 'd3', name: 'DUP', color: '#000000', parent: 'tag-a' },
+      { id: 'd4', name: 'dUp', color: '#000000', parent: 'tag-b' },
+      { id: 'd5', name: 'duP', color: '#000000', parent: 'tag-inv' },
+    ]
+    tagApi.listTags.mockResolvedValue({ data: { tags: [...VISIBLE, ...extra] } })
+    const { wrapper } = await mountList()
+    await typeName(wrapper, 'Dup')
+    expect(notice(wrapper).text()).toBe(
+      'Several tags named “Dup” already exist among the tags you can see: ' +
+        'dup, Finance › Dup, Alpha › DUP, +2 more. Creating it again adds another, separate tag.',
+    )
+  })
+
+  it('still shows the server\'s refusal of a create, next to the warning', async () => {
+    tagApi.createTag.mockRejectedValue({
+      response: { data: { message: 'The name is already a synonym of another visible tag' } },
+    })
+    const { wrapper } = await mountList()
+    await typeName(wrapper, 'Invoice')
+    await clickCreate(wrapper)
+    expect(wrapper.get('.tag-new-error').text()).toBe('The name is already a synonym of another visible tag')
+    expect(notice(wrapper).exists(), 'the draft, and its warning, stay as they were').toBe(true)
+  })
+
+  it('warns about a tag created a moment ago, once the refreshed list arrives', async () => {
+    const { wrapper } = await mountList()
+    await typeName(wrapper, 'Zeta')
+    expect(notice(wrapper).exists()).toBe(false)
+    tagApi.listTags.mockResolvedValue({
+      data: { tags: [...VISIBLE, { id: 'tag-zeta', name: 'Zeta', color: '#2aabd2', parent: null }] },
+    })
+    await clickCreate(wrapper)
+    await flushPromises()
+    await typeName(wrapper, 'zeta')
+    expect(notice(wrapper).exists(), 'the list the warning reads is the live one').toBe(true)
+  })
+
+  it('gives NO signal for a tag the user cannot see: the page is identical to a brand-new name', async () => {
+    // "Secret" exists on the server but is not in this user's list. What the page renders must
+    // not differ from typing a name that exists nowhere, or the field would reveal it.
+    const { wrapper: hidden } = await mountList()
+    const listCallsBefore = tagApi.listTags.mock.calls.length
+    await typeName(hidden, 'Secret')
+    const fresh = (await mountList()).wrapper
+    await typeName(fresh, 'Zebra42')
+
+    expect(hidden.find('.tag-duplicate-notice').exists()).toBe(false)
+    // The typed text itself is the one legitimate difference between the two cards.
+    const card = (w: Wrapper, typed: string) =>
+      w.findAll('.p-card')[0].html().replaceAll(`value="${typed}"`, 'value="…"')
+    expect(card(hidden, 'Secret')).toBe(card(fresh, 'Zebra42'))
+    // Nothing is asked of the server about the typed name: only the second mount's own list.
+    expect(tagApi.listTags.mock.calls.length).toBe(listCallsBefore + 1)
+    expect(tagApi.createTag).not.toHaveBeenCalled()
+  })
+})

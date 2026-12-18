@@ -169,6 +169,11 @@
       "create_named": "建立標籤「{name}」…",
       "via_named": "{name}（透過 {synonym}）"
     },
+    "tag_duplicate": {
+      "notice": "在您可見的標籤中，已有一個名為「{name}」的標籤（{path}）。再次建立將新增第二個獨立的標籤。",
+      "notice_several": "在您可見的標籤中，已有多個名為「{name}」的標籤：{paths}。再次建立將再新增一個獨立的標籤。",
+      "more": "另有 {count} 個"
+    },
     "tag_panel": {
       "lead": "儲存時將建立此標籤並新增到{title}。",
       "lead_untitled": "儲存時將建立此標籤並新增到此文件。",

@@ -506,3 +506,129 @@ describe('TagCreatePanel — the tail between the tag landing and the panel clos
     wrapper.unmount()
   })
 })
+
+// #315 — the document editor's create panel is the third place a tag is named into existence,
+// and its name field is editable: the picker offers "create" only for a name it cannot find,
+// but the name can be changed in the panel into one that already exists. The same warning as
+// the tag management page shows under the field; Save is never held back by it.
+describe('TagCreatePanel — warning when the name is already a visible tag (#315)', () => {
+  const notice = () => document.querySelector('.tag-create-panel .tag-duplicate-notice')
+
+  async function typeInPanel(value: string) {
+    const input = nameInput()!
+    input.value = value
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+  }
+
+  it('says so under the name field when the name becomes a visible tag\'s, and still saves', async () => {
+    const wrapper = mountPanel()
+    await flushPromises()
+    expect(notice(), 'a fresh name gets no warning').toBeNull()
+
+    await typeInPanel('contract')
+    const regionId = nameInput()!.getAttribute('aria-describedby')
+    expect(regionId, 'the name field points at the warning').toBeTruthy()
+    const region = document.getElementById(regionId!)!
+    expect(region.getAttribute('role')).toBe('status')
+    expect(notice()!.textContent!.trim()).toBe(
+      'A tag named “contract” already exists among the tags you can see (Contract). ' +
+        'Creating it again adds a second, separate tag.',
+    )
+
+    expect(saveButton()!.hasAttribute('disabled'), 'a warning, never a block').toBe(false)
+    saveButton()!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(tagApi.createTag).toHaveBeenCalledWith('contract', '#2aabd2', undefined, null)
+    wrapper.unmount()
+  })
+
+  it('warns from the moment it opens when the seeded name is already a visible tag', async () => {
+    const wrapper = mountPanel({ initialName: 'Invoice' })
+    await flushPromises()
+    expect(notice()).not.toBeNull()
+    wrapper.unmount()
+  })
+
+  it('gives no signal for a name that is not among the tags the host passed in', async () => {
+    // The host passes the tags the user can read (GET /tag/list); a tag missing from that list
+    // is one the user cannot see, and the panel must look exactly as it does for a new name.
+    const wrapper = mountPanel({ initialName: 'Secret' })
+    await flushPromises()
+    expect(notice()).toBeNull()
+    expect(tagApi.listTags).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
+// The tag list refreshes as part of a successful save, while the panel is still open: from then
+// on the tag just created is in the list, and its name matches the name field. A warning there
+// would tell the user the tag they just made is a duplicate of itself — and announce it.
+describe('TagCreatePanel — no warning about the tag the save itself created (#315)', () => {
+  const ZETA: Tag = { id: 'tag-new', name: 'Zeta', color: '#2aabd2', parent: null }
+
+  async function saveWhileTheListRefreshes() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    // The panel's own refresh is where the new tag arrives: the host's list query refetches
+    // and hands the panel a `tags` prop that now holds it.
+    let wrapper: ReturnType<typeof mountPanel> | null = null
+    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(async () => {
+      await wrapper!.setProps({ tags: [...TAGS, ZETA] })
+    })
+    wrapper = mountPanel({ initialName: 'Zeta' }, { queryClient })
+    await flushPromises()
+    expect(notice(), 'a fresh name gets no warning').toBeNull()
+    saveButton()!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(tagApi.createTag).toHaveBeenCalledWith('Zeta', '#2aabd2', undefined, null)
+    return wrapper
+  }
+
+  const notice = () => document.querySelector('.tag-create-panel .tag-duplicate-notice')
+  const region = () => document.getElementById('tag-create-name-duplicate')
+
+  it('shows and announces nothing once the save has succeeded, even with the new tag listed', async () => {
+    const wrapper = await saveWhileTheListRefreshes()
+    // The host has not closed the panel in this test, so the window stays open to look at.
+    expect(drawer(), 'the panel is still on screen').not.toBeNull()
+    expect(notice(), 'no warning about the tag that was just created').toBeNull()
+    expect(region()!.textContent!.trim(), 'the live region stays silent').toBe('')
+    wrapper.unmount()
+  })
+
+  it('still warns about a DIFFERENT existing name typed while the refresh is pending', async () => {
+    // Only the tag the save created is exempt. The field stays editable through the save's tail,
+    // and a name changed there to another visible tag's is a real duplicate worth saying so.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    let landRefresh: () => void = () => {}
+    vi.spyOn(queryClient, 'invalidateQueries').mockImplementation(
+      () => new Promise<void>((resolve) => (landRefresh = resolve)),
+    )
+    const wrapper = mountPanel({ initialName: 'Zeta' }, { queryClient })
+    await flushPromises()
+    saveButton()!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    expect(tagApi.createTag).toHaveBeenCalledTimes(1)
+
+    const input = nameInput()!
+    input.value = 'contract'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    expect(notice(), 'Contract is another visible tag, not the one just created').not.toBeNull()
+    expect(region()!.textContent).toContain('(Contract)')
+
+    landRefresh()
+    await flushPromises()
+    wrapper.unmount()
+  })
+
+  it('warns again on the next opening, where the name really is an existing tag', async () => {
+    const wrapper = await saveWhileTheListRefreshes()
+    await wrapper.setProps({ visible: false })
+    await flushPromises()
+    await wrapper.setProps({ visible: true, initialName: 'Zeta' })
+    await flushPromises()
+    expect(notice(), 'the suppression ends with the save it belonged to').not.toBeNull()
+    wrapper.unmount()
+  })
+})

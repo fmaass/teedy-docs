@@ -29,6 +29,7 @@ import { useConfirmDanger } from '../../composables/useConfirmDanger'
 import { useTagCreate, DEFAULT_TAG_COLOR } from '../../composables/useTagCreate'
 import ErrorState from '../../components/ErrorState.vue'
 import TagForm from '../../components/TagForm.vue'
+import TagDuplicateNotice from '../../components/TagDuplicateNotice.vue'
 import TagIconField from '../../components/TagIconField.vue'
 import TagIconMark from '../../components/TagIconMark.vue'
 import TagIconSetManager from '../../components/TagIconSetManager.vue'
@@ -196,9 +197,9 @@ async function handleAddTag() {
   creating.value = true
   try {
     const outcome = await create(draft)
-    // The create failed: `createError` carries the server's own reason (a duplicate name, an
-    // illegal character, a parent that has gone) and the draft stays exactly as it was, so the
-    // name and the collected grants can be corrected rather than retyped.
+    // The create failed: `createError` carries the server's own reason (a name that is already
+    // a synonym, an illegal character, a parent that has gone) and the draft stays exactly as it
+    // was, so the name and the collected grants can be corrected rather than retyped.
     if (!outcome) return
 
     newTagName.value = ''
@@ -529,9 +530,13 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
               v-model="newTagName"
               :placeholder="t('ui.tags_page.tag_name_placeholder')"
               class="flex-1"
+              aria-describedby="tag-new-name-duplicate"
               @keydown.enter="handleAddTag"
             />
           </div>
+          <!-- #315: a name already among the visible tags is pointed out, never refused — so
+               Enter and Create above keep working with the warning showing. -->
+          <TagDuplicateNotice id="tag-new-name-duplicate" :tags="tagList" :name="newTagName" />
           <!-- #324 — the icon field, the SAME component the full form hosts, on the row itself.
                It was reachable only behind the button below, which says "Permissions": a user who
                never expanded that never saw the icon feature at all. It needs no tag id, so the
@@ -592,13 +597,18 @@ const { mutate: runCleanup, isPending: cleanupPending } = useMutation({
           v-model:parent="newTagParent"
           :parent-options="parentOptions"
           :name-placeholder="t('ui.tags_page.tag_name_placeholder')"
+          name-described-by="tag-new-name-duplicate"
           :acl="createAclState"
           @acl-add="addGrant"
           @acl-remove="removeGrant"
-        />
+        >
+          <template #name-hint>
+            <TagDuplicateNotice id="tag-new-name-duplicate" :tags="tagList" :name="newTagName" />
+          </template>
+        </TagForm>
 
-        <!-- The server's own reason for refusing a create (a duplicate name, an illegal
-             character, a parent that has gone), stated where the name is being typed. -->
+        <!-- The server's own reason for refusing a create (a name that is already a synonym, an
+             illegal character, a parent that has gone), stated where the name is being typed. -->
         <Message v-if="createError" severity="error" :closable="false" class="tag-new-error">
           {{ createError }}
         </Message>
