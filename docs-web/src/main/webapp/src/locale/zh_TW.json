@@ -1230,6 +1230,7 @@
       "class_acl": "權限",
       "class_comment": "留言",
       "class_document": "文件",
+      "class_document_type": "文件類型",
       "class_export": "匯出",
       "class_file": "檔案",
       "class_group": "群組",

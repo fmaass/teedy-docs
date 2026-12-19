@@ -52,8 +52,9 @@ public class TestPopulatedMigration {
      * + comment edit-date column 065 + T_ACCESS_EVENT access-event table 066
      * + saved-filter publication column 067 + tag-name whitespace repair 068
      * + tag icon column &amp; T_TAG_ICON 069 + T_TAG_SYNONYM tag-synonym table 070
-     * + comparable number column on T_DOCUMENT_METADATA 071). */
-    private static final int TARGET_VERSION = 71;
+     * + comparable number column on T_DOCUMENT_METADATA 071
+     * + document-type tables &amp; T_DOCUMENT.DOC_IDTYPE_C 072). */
+    private static final int TARGET_VERSION = 72;
 
     /** Version the fixture is seeded at (before the retirements). */
     private static final int SEED_VERSION = 36;
@@ -971,6 +972,17 @@ public class TestPopulatedMigration {
         Assertions.assertTrue(indexExists(connection, "IDX_DME_IDDOCUMENT", "T_DOCUMENT_METADATA"),
                 "071 must create the document index");
 
+        // 5a. Migration 072 added DOCUMENT TYPES. Both tables arrive EMPTY and the retained
+        //           document has NO type: which types exist is an administrator's decision, and an
+        //           upgrade that assigned one would claim something about a document nobody said.
+        //           The constraints are exercised at the end (5s).
+        Assertions.assertEquals(0, count(connection, "T_DOCUMENT_TYPE"),
+                "072 must create T_DOCUMENT_TYPE and seed no type");
+        Assertions.assertEquals(0, count(connection, "T_DOCUMENT_TYPE_METADATA"),
+                "072 must create T_DOCUMENT_TYPE_METADATA and seed no link");
+        Assertions.assertEquals(1, count(connection, "T_DOCUMENT", "DOC_ID_C = 'doc-1' and DOC_IDTYPE_C is null"),
+                "072 must leave an existing document without a type");
+
         // 5b. The workflow/vocabulary tables were dropped by 037/038 (wiping the old rows) and then
         //     REINSTATED empty by 042. The data-loss guardrail is that the OLD seed rows did not
         //     survive the drop: the tables exist again but the retired rows are gone.
@@ -1306,7 +1318,110 @@ public class TestPopulatedMigration {
         Assertions.assertEquals(1, count(connection, "T_USER", "USE_ID_C = 'u-alice' and USE_TOTPKEYPENDING_C is null"),
                 "061 column must be nullable");
 
+        // 5s. Migration 072's constraints, on populated data. The type in use is refused by the
+        //     DATABASE, which is what backs the application's refusal when an assignment commits
+        //     between its count and its delete.
+        assertDocumentTypeConstraints(connection);
+
+        // 5t. Running the migrations again changes nothing: an ordinary restart finds the version
+        //     current, and a retry that replays the 072 script over its own finished schema (H2
+        //     auto-commits DDL, so a failed upgrade can leave it behind) keeps every row.
+        migrateAgain(connection, TARGET_VERSION);
+        assertDocumentTypeRowsUntouched(connection);
+        try (Statement s = connection.createStatement()) {
+            s.executeUpdate("update T_CONFIG set CFG_VALUE_C = '" + (TARGET_VERSION - 1) + "' where CFG_ID_C = 'DB_VERSION'");
+        }
         connection.commit();
+        migrateAgain(connection, TARGET_VERSION - 1);
+        assertDocumentTypeRowsUntouched(connection);
+
+        connection.commit();
+    }
+
+    /** Seeds a type in use by the retained document, and proves what its constraints refuse. */
+    private static void assertDocumentTypeConstraints(Connection connection) throws Exception {
+        try (Statement s = connection.createStatement()) {
+            s.executeUpdate("insert into T_METADATA (MET_ID_C, MET_NAME_C, MET_TYPE_C) values ('met-072','Amount','FLOAT')");
+            s.executeUpdate("insert into T_DOCUMENT_TYPE (DTY_ID_C, DTY_NAME_C, DTY_ORDER_N) values ('dty-1','Invoice',0)");
+            s.executeUpdate("insert into T_DOCUMENT_TYPE_METADATA (DTM_ID_C, DTM_IDTYPE_C, DTM_IDMETADATA_C, DTM_ORDER_N) values ('dtm-1','dty-1','met-072',0)");
+        }
+        connection.commit();
+
+        // Each foreign key of the link table on its own: no document uses the type yet, so nothing
+        // else can refuse in its place. All are reported, not only the first.
+        String link = "insert into T_DOCUMENT_TYPE_METADATA (DTM_ID_C, DTM_IDTYPE_C, DTM_IDMETADATA_C, DTM_ORDER_N) values ";
+        Assertions.assertAll(
+                () -> assertConstraintRefuses(connection, link + "('dtm-2','dty-none','met-072',1)",
+                        "a link to no type"),
+                () -> assertConstraintRefuses(connection, "delete from T_DOCUMENT_TYPE where DTY_ID_C = 'dty-1'",
+                        "deleting a type that still has links"),
+                () -> assertConstraintRefuses(connection, link + "('dtm-2','dty-1','met-none',1)",
+                        "a link to no definition"),
+                () -> assertConstraintRefuses(connection, "delete from T_METADATA where MET_ID_C = 'met-072'",
+                        "deleting a definition that a type lists"),
+                () -> assertConstraintRefuses(connection, link + "('dtm-2','dty-1','met-072',1)",
+                        "the same definition twice on one type"),
+                () -> assertConstraintRefuses(connection,
+                        "update T_DOCUMENT set DOC_IDTYPE_C = 'dty-none' where DOC_ID_C = 'doc-1'",
+                        "a document pointing at no type"));
+
+        // With the links out of the way, only the document holds the type.
+        try (Statement s = connection.createStatement()) {
+            s.executeUpdate("update T_DOCUMENT set DOC_IDTYPE_C = 'dty-1' where DOC_ID_C = 'doc-1'");
+        }
+        connection.commit();
+        java.sql.Savepoint linksPresent = connection.setSavepoint();
+        try (Statement s = connection.createStatement()) {
+            s.executeUpdate("delete from T_DOCUMENT_TYPE_METADATA where DTM_IDTYPE_C = 'dty-1'");
+        }
+        assertConstraintRefuses(connection, "delete from T_DOCUMENT_TYPE where DTY_ID_C = 'dty-1'",
+                "deleting a type that a document uses");
+        connection.rollback(linksPresent);
+        connection.commit();
+    }
+
+    /** Runs one statement and requires an integrity-constraint refusal, leaving the transaction usable. */
+    private static void assertConstraintRefuses(Connection connection, String sql, String what) throws Exception {
+        java.sql.Savepoint before = connection.setSavepoint();
+        String state = null;
+        try (Statement s = connection.createStatement()) {
+            s.executeUpdate(sql);
+        } catch (SQLException e) {
+            state = e.getSQLState();
+        }
+        connection.rollback(before);
+        Assertions.assertTrue(state != null && state.startsWith("23"),
+                "the database must refuse " + what + "; SQLState was " + state);
+    }
+
+    private static void assertDocumentTypeRowsUntouched(Connection connection) throws Exception {
+        Assertions.assertEquals(TARGET_VERSION, dbVersion(connection), "DB_VERSION must be back at the target");
+        Assertions.assertEquals(1, count(connection, "T_DOCUMENT_TYPE"), "the type must survive a second run");
+        Assertions.assertEquals(1, count(connection, "T_DOCUMENT_TYPE_METADATA", "DTM_ID_C = 'dtm-1' and DTM_REQUIRED_B = false"),
+                "the link must survive a second run, not required by default");
+        Assertions.assertEquals(1, count(connection, "T_DOCUMENT", "DOC_ID_C = 'doc-1' and DOC_IDTYPE_C = 'dty-1'"),
+                "the document must keep its type across a second run");
+        Assertions.assertEquals(270, count(connection, "T_VOCABULARY"), "a second run must not seed twice");
+    }
+
+    /** Opens the database again through the real runner, as a restart does. */
+    private static void migrateAgain(Connection connection, int expectedOldVersion) throws Exception {
+        DbOpenHelper helper = new DbOpenHelper(connection) {
+            @Override
+            public void onCreate() {
+                throw new IllegalStateException("onCreate must not run when DB_VERSION is present");
+            }
+
+            @Override
+            public void onUpgrade(int oldVersion, int newVersion) throws Exception {
+                Assertions.assertEquals(expectedOldVersion, oldVersion);
+                for (int version = oldVersion + 1; version <= newVersion; version++) {
+                    executeAllScript(version);
+                }
+            }
+        };
+        helper.open();
+        Assertions.assertTrue(helper.getExceptions().isEmpty(), "a second run must be clean");
     }
 
     // --- migration 061 TOTP-key clearing: OIDC cleared, LDAP + internal preserved (both dialects) -------

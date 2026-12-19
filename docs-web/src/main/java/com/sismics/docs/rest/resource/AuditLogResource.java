@@ -80,8 +80,8 @@ public class AuditLogResource extends BaseResource {
      * offer Acl as a choice.
      */
     public static final Set<String> ALLOWED_CLASSES = Set.of(
-            "Acl", "Comment", "Document", "Export", "File", "Group", "Metadata", "Route", "RouteModel",
-            "Tag", "User", "Webhook");
+            "Acl", "Comment", "Document", "DocumentType", "Export", "File", "Group", "Metadata", "Route",
+            "RouteModel", "Tag", "User", "Webhook");
 
     /**
      * Returns one page of logs for a document or user, newest first, with keyset pagination.
@@ -99,7 +99,7 @@ public class AuditLogResource extends BaseResource {
      * @apiParam {Number} [before_date] Keyset cursor: create_date (epoch millis) of the previous page's last row. Must be paired with before_id.
      * @apiParam {String} [before_id] Keyset cursor: id of the previous page's last row. Must be paired with before_date.
      * @apiParam {String="CREATE","UPDATE","DELETE","AUTHENTICATION"} [type] Narrow to one audit type
-     * @apiParam {String="Acl","Comment","Document","Export","File","Group","Metadata","Route","RouteModel","Tag","User","Webhook"} [class] Narrow to one entity type
+     * @apiParam {String="Acl","Comment","Document","DocumentType","Export","File","Group","Metadata","Route","RouteModel","Tag","User","Webhook"} [class] Narrow to one entity type
      * @apiParam {String} [user] Narrow to the rows authored by this username
      * @apiParam {Number} [after_date] Narrow to rows created at or after this instant (epoch millis, inclusive)
      * @apiSuccess {String} total Total number of logs (un-cursored, and reflecting the filters: the full count for the filtered scope)
@@ -108,7 +108,7 @@ public class AuditLogResource extends BaseResource {
      * @apiSuccess {String} logs.id ID
      * @apiSuccess {String} logs.username Username
      * @apiSuccess {String} logs.target Entity ID
-     * @apiSuccess {String="Acl","Comment","Document","Export","File","Group","Metadata","Route","RouteModel","Tag","User","Webhook"} logs.class Entity type
+     * @apiSuccess {String="Acl","Comment","Document","DocumentType","Export","File","Group","Metadata","Route","RouteModel","Tag","User","Webhook"} logs.class Entity type
      * @apiSuccess {String="CREATE","UPDATE","DELETE","AUTHENTICATION"} logs.type Type
      * @apiSuccess {String} logs.message Message
      * @apiSuccess {Number} logs.create_date Create date (timestamp)

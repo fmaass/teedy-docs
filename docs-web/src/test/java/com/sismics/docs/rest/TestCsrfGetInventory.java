@@ -70,6 +70,7 @@ public class TestCsrfGetInventory {
             "/document/{}/pdf",
             "/document/list",
             "/document/trash",
+            "/documenttype",
             "/favorite",
             "/file/{}/data",
             "/file/{}/versions",

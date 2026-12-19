@@ -1230,6 +1230,7 @@
       "class_acl": "Δικαίωμα",
       "class_comment": "Σχόλιο",
       "class_document": "Έγγραφο",
+      "class_document_type": "Τύπος εγγράφου",
       "class_export": "Εξαγωγή",
       "class_file": "Αρχείο",
       "class_group": "Ομάδα",

@@ -104,6 +104,11 @@ public class MetadataDao {
         Date dateNow = new Date();
         metadataDb.setDeleteDate(dateNow);
 
+        // Take it off the document types: a type must not ask for a field that no longer exists
+        em.createQuery("delete from DocumentTypeMetadata l where l.metadataId = :id")
+                .setParameter("id", id)
+                .executeUpdate();
+
         // Create audit log
         AuditLogUtil.create(metadataDb, AuditLogType.DELETE, userId);
     }

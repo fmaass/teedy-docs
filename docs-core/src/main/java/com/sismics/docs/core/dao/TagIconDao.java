@@ -70,7 +70,7 @@ public class TagIconDao {
     }
 
     /**
-     * Soft-deletes an icon AND clears it off every tag still pointing at it.
+     * Soft-deletes an icon AND clears it off every tag and document type still pointing at it.
      *
      * <p>The two happen together on purpose. A tag holding a reference to an icon that no longer
      * exists would render as a broken image on every document that carries the tag, and there is
@@ -79,7 +79,7 @@ public class TagIconDao {
      * what makes "the icon is gone" mean "those tags simply have no icon" — which is the same
      * state they were in before anyone chose one.</p>
      *
-     * <p>Both statements run in the caller's transaction, so a failure between them rolls the
+     * <p>All statements run in the caller's transaction, so a failure between them rolls the
      * deletion back rather than stranding the references.</p>
      *
      * <p>IDEMPOTENT: an icon that is already gone is reported as absent rather than thrown at the
@@ -108,6 +108,12 @@ public class TagIconDao {
         // clear exists to prevent, surfacing later with nothing left to explain it.
         Query clear = em.createQuery("update Tag t set t.icon = null where t.icon = :reference");
         clear.setParameter("reference", TagIcon.setReference(id));
-        return OptionalInt.of(clear.executeUpdate());
+        int clearedTags = clear.executeUpdate();
+
+        // Document types use the same references, for the same reason without a foreign key.
+        em.createQuery("update DocumentType t set t.icon = null where t.icon = :reference")
+                .setParameter("reference", TagIcon.setReference(id))
+                .executeUpdate();
+        return OptionalInt.of(clearedTags);
     }
 }

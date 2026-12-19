@@ -1230,6 +1230,7 @@
       "class_acl": "Право доступа",
       "class_comment": "Комментарий",
       "class_document": "Документ",
+      "class_document_type": "Тип документа",
       "class_export": "Экспорт",
       "class_file": "Файл",
       "class_group": "Группа",

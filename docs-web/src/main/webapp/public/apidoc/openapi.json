@@ -34,6 +34,9 @@
       "name": "document"
     },
     {
+      "name": "documenttype"
+    },
+    {
       "name": "favorite"
     },
     {
@@ -960,6 +963,7 @@
                 "Acl",
                 "Comment",
                 "Document",
+                "DocumentType",
                 "Export",
                 "File",
                 "Group",
@@ -4127,7 +4131,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Success: how many tags were left with no icon"
+            "description": "Success: how many tags were left with no icon. Document types using the icon lose it too, but are not counted"
           },
           "403": {
             "description": "Not authenticated, or not an administrator"
@@ -5346,6 +5350,311 @@
         "responses": {
           "200": {
             "description": "Success"
+          }
+        }
+      }
+    },
+    "/documenttype": {
+      "get": {
+        "tags": [
+          "documenttype"
+        ],
+        "summary": "List document types",
+        "description": "The kinds of document administrators have defined, in their order. They are unrelated to the free-text Dublin Core type of a document.",
+        "operationId": "get_documenttype",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "document_types"
+                  ],
+                  "properties": {
+                    "document_types": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "order",
+                          "metadata"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "type": "string",
+                            "description": "Absent when the type has no icon"
+                          },
+                          "order": {
+                            "type": "integer",
+                            "format": "int32"
+                          },
+                          "metadata": {
+                            "type": "array",
+                            "description": "Metadata definitions of the type, in order",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "required"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "required": {
+                                  "type": "boolean"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authenticated"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "documenttype"
+        ],
+        "summary": "Create a document type",
+        "operationId": "put_documenttype",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50,
+                    "description": "Unique among the document types, ignoring case and surrounding spaces"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "description": "'emoji:' followed by exactly one emoji, or 'set:' followed by the id of an icon from GET /tag/icon. Omit it for no icon."
+                  },
+                  "order": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0,
+                    "description": "Position in the list of types. Omit it to put the type last; if the last position is already the largest possible number, all types are renumbered in their current order first."
+                  },
+                  "metadata_id": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ids of the metadata definitions of this type, in order. Repeat the parameter once per definition."
+                  },
+                  "required_metadata_id": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ids of the definitions that are required. Each must also be in metadata_id. The flag is for the interface; the API does not refuse a document without the value."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success: the id of the document type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ValidationError when the name is missing or too long, the order is not a number or is negative, the icon is not exactly one emoji or an icon reference, a metadata definition does not exist or is named twice, or a required definition is not in metadata_id; IconNotFound when the icon is not in the icon set; AlreadyExistingDocumentType when another type has the name"
+          },
+          "403": {
+            "description": "Not authenticated, or not an administrator"
+          }
+        }
+      }
+    },
+    "/documenttype/{id}": {
+      "post": {
+        "tags": [
+          "documenttype"
+        ],
+        "summary": "Update a document type",
+        "operationId": "post_documenttype_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50,
+                    "description": "Unique among the document types, ignoring case and surrounding spaces"
+                  },
+                  "icon": {
+                    "type": "string",
+                    "description": "'emoji:' followed by exactly one emoji, or 'set:' followed by the id of an icon from GET /tag/icon. Omit it to leave the icon unchanged; send it empty to remove it."
+                  },
+                  "order": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0,
+                    "description": "Position in the list of types. Omit it to leave it unchanged."
+                  },
+                  "metadata_id": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ids of the metadata definitions of this type, in order. Repeat the parameter once per definition. The whole list is replaced: send the parameter once with an empty value to remove them all, and omit it to leave the list and its required flags unchanged."
+                  },
+                  "required_metadata_id": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Ids of the definitions that are required. Each must also be in metadata_id. The flag is for the interface; the API does not refuse a document without the value."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success: the id of the document type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ValidationError when the name is missing or too long, the order is not a number or is negative, the icon is not exactly one emoji or an icon reference, a metadata definition does not exist or is named twice, or a required definition is not in metadata_id; IconNotFound when the icon is not in the icon set; AlreadyExistingDocumentType when another type has the name"
+          },
+          "403": {
+            "description": "Not authenticated, or not an administrator"
+          },
+          "404": {
+            "description": "The document type does not exist"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "documenttype"
+        ],
+        "summary": "Delete a document type",
+        "description": "Deletes a type that no document uses. Documents in the trash count as using it.",
+        "operationId": "delete_documenttype_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "DocumentTypeInUse: documents use the type, and nothing was deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "message",
+                    "count"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "format": "int64",
+                      "description": "Number of documents using the type, trashed ones included"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not authenticated, or not an administrator"
+          },
+          "404": {
+            "description": "The document type does not exist"
           }
         }
       }

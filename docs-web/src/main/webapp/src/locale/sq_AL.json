@@ -1230,6 +1230,7 @@
       "class_acl": "Leje",
       "class_comment": "Koment",
       "class_document": "Dokument",
+      "class_document_type": "Lloji i dokumentit",
       "class_export": "Eksport",
       "class_file": "Skedar",
       "class_group": "Grup",

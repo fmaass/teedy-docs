@@ -1230,6 +1230,7 @@
       "class_acl": "权限",
       "class_comment": "评论",
       "class_document": "文档",
+      "class_document_type": "文档类型",
       "class_export": "导出",
       "class_file": "文件",
       "class_group": "用户组",

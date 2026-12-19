@@ -18,6 +18,24 @@
       "responses": ["200", "400", "403"],
       "requestBodyRequired": false
     },
+    "GET /documenttype": {
+      "responses": ["200", "403"],
+      "requestBodyRequired": false
+    },
+    "PUT /documenttype": {
+      "responses": ["200", "400", "403"],
+      "requestBodyRequired": true,
+      "requiredFields": ["name"]
+    },
+    "POST /documenttype/{id}": {
+      "responses": ["200", "400", "403", "404"],
+      "requestBodyRequired": true,
+      "requiredFields": ["name"]
+    },
+    "DELETE /documenttype/{id}": {
+      "responses": ["200", "400", "403", "404"],
+      "requestBodyRequired": false
+    },
     "PUT /tag": {
       "responses": ["200", "400", "403"],
       "requestBodyRequired": false

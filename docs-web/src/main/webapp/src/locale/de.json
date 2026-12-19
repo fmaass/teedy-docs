@@ -1230,6 +1230,7 @@
       "class_acl": "Berechtigung",
       "class_comment": "Kommentar",
       "class_document": "Dokument",
+      "class_document_type": "Dokumenttyp",
       "class_export": "Export",
       "class_file": "Datei",
       "class_group": "Gruppe",

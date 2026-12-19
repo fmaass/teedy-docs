@@ -1230,6 +1230,7 @@
       "class_acl": "Permesso",
       "class_comment": "Commento",
       "class_document": "Documento",
+      "class_document_type": "Tipo di documento",
       "class_export": "Esportazione",
       "class_file": "File",
       "class_group": "Gruppo",
