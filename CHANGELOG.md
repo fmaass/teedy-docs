@@ -8,6 +8,12 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
 
 ## [Unreleased]
 
+### Security
+- The PostgreSQL driver moves to 42.7.15, which fixes several published vulnerabilities. If your `DATABASE_URL` has no extra parameters, nothing changes for you. Otherwise check it before you update, because the driver now refuses some settings that it used to ignore, and Teedy then cannot connect to its database:
+  - `ssl` with a value that is neither `true`, `false` nor empty, for example `ssl=require`, while `sslmode` is not set. The old driver did not enforce encryption in this case. Use `sslmode=require` or a stricter mode instead.
+  - `sslNegotiation=direct`, if a proxy in front of the database handles the encryption and does not announce the `postgresql` protocol (ALPN).
+  - `requireAuth`, if it names no method or excludes every method.
+
 ### Changed
 - The container tag `latest` now always means the newest release. Until now it followed the main branch, which carries unfinished work. Builds of the main branch are published as `edge`: if you want them, change your image tag from `latest` to `edge`. For production, a pinned version tag is still recommended.
 
