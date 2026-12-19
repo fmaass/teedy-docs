@@ -8,7 +8,7 @@ import en from '../../locale/en.json'
 import de from '../../locale/de.json'
 
 // #146: the PrimeVue FileUpload "Choose" button was hardcoded English (no chooseLabel);
-// both upload widgets (DocumentViewContent, DocumentEdit) now bind :chooseLabel="t('ui.choose')".
+// both upload widgets (DocumentFileUpload, DocumentEdit) now bind :chooseLabel="t('ui.choose')".
 // This proves that binding renders the ACTIVE locale and reacts to a locale switch (guards against
 // a regression to a static, non-reactive label or a dropped ui.choose key).
 
@@ -70,7 +70,7 @@ describe('FileUpload Choose button is localized via t(ui.choose) (#146)', () => 
   it('both production upload widgets actually bind chooseLabel to t(ui.choose) (#146)', () => {
     // Ties this spec to the real widgets: the reactive-switch test above uses a synthetic host, so
     // without this a removal of the production bindings would go unnoticed.
-    const sources = import.meta.glob('./{DocumentViewContent,DocumentEdit}.vue', {
+    const sources = import.meta.glob('./{DocumentFileUpload,DocumentEdit}.vue', {
       eager: true,
       query: '?raw',
       import: 'default',
