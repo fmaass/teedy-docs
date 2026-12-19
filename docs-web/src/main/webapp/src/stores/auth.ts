@@ -4,6 +4,8 @@ import { getCurrentUser, login as apiLogin, logout as apiLogout, type UserInfo }
 import { setLocale } from '../i18n'
 import { resetThumbnailSession } from '../api/thumbnailReadiness'
 import { resetSessionClientState } from '../sessionReset'
+import { replaceDocument, setSignOutPending } from '../documentReplacement'
+import { isLoginAddress } from '../loginAddress'
 
 // #245: how long to wait before the single retry of a failed /api/user. Long enough to clear a
 // server that is still finishing its boot (the observed trigger — a request that arrives while the
@@ -43,6 +45,12 @@ async function restoreDeviceLocale(): Promise<void> {
   }
 }
 
+// Where a document replaced for a newly confirmed account goes: where it is, except that an account
+// confirmed on the login screen has finished there.
+function replacementTarget(): string {
+  return isLoginAddress() ? '#/' : window.location.hash || '#/'
+}
+
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<UserInfo | null>(null)
   const initialized = ref(false)
@@ -50,6 +58,9 @@ export const useAuthStore = defineStore('auth', () => {
   // "anonymous" — the session is UNKNOWN, not absent — and the router turns it into an outage
   // surface instead of a login form.
   const serverUnavailable = ref(false)
+  // A signed-in account has opened a page of the app in this document. Set by the router and true for
+  // the life of the document: its requests may still be running after the session has ended.
+  const hostsAccount = ref(false)
 
   // An unreachable server does NOT make the visitor anonymous: reporting it as such is what let a
   // transient 5xx log a signed-in user out (#245). While the outage state is set this getter stays
@@ -91,6 +102,10 @@ export const useAuthStore = defineStore('auth', () => {
   // outage says nothing about who is signed in, so it must not become the baseline.
   let lastConfirmedAccount: string | null = null
 
+  // The first account confirmed in this document. Unlike the one above, a sign-out or an expired
+  // session does not clear it.
+  let documentAccount: string | null = null
+
   // Whether the UI language on screen was seeded from the signed-in account's server preference
   // (#82) rather than chosen on this device — logout puts the device's own back, as it does for
   // dark mode.
@@ -121,6 +136,10 @@ export const useAuthStore = defineStore('auth', () => {
         resetSessionClientState(account !== null)
       }
       lastConfirmedAccount = account
+      if (account !== null) {
+        documentAccount ??= account
+        if (account !== documentAccount) replaceDocument(replacementTarget())
+      }
     }
     initialized.value = true
 
@@ -171,10 +190,12 @@ export const useAuthStore = defineStore('auth', () => {
   // can navigate the browser there to end the IdP session too.
   async function logout(): Promise<string | null> {
     let logoutUrl: string | null = null
+    setSignOutPending(true)
     try {
       const { data } = await apiLogout()
       logoutUrl = (data as { logout_url?: string })?.logout_url ?? null
     } finally {
+      setSignOutPending(false)
       user.value = null
       initialized.value = false
       lastConfirmedAccount = null
@@ -184,17 +205,16 @@ export const useAuthStore = defineStore('auth', () => {
       // outage flag surviving into a logged-out app would show the error surface instead of the form.
       serverUnavailable.value = false
       // #147 follow-up: fetchCurrentUser applies the SERVER's dark-mode preference as a live class on
-      // <html> without writing it to localStorage. Logout is an SPA route change with no page reload,
-      // so that class would otherwise survive the session and the next account to log in on a shared
-      // browser would inherit the previous user's theme. Reset to this device's own explicit choice,
+      // <html> without writing it to localStorage. The session is over here, before the document is
+      // replaced (or the identity provider answers), so what is still on screen must not keep the
+      // previous user's theme. Reset to this device's own explicit choice,
       // using exactly the boot rule in main.ts (dark only when the stored value is the string 'true'),
       // so a device that never chose keeps the light default.
       document.documentElement.classList.toggle(
         'dark-mode',
         localStorage.getItem('teedy-dark-mode') === 'true',
       )
-      // Same for the language: the next account on this browser starts in the device's explicit
-      // choice, or the app default, never in the previous account's server preference.
+      // Same for the language: back to the device's explicit choice, or the app default.
       if (localeSeededFromServer) {
         localeSeededFromServer = false
         void restoreDeviceLocale()
@@ -207,6 +227,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     initialized,
     serverUnavailable,
+    hostsAccount,
     isAnonymous,
     isAdmin,
     username,

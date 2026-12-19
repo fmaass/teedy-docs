@@ -108,6 +108,24 @@ describe('api client interceptors', () => {
     expect(window.location.hash).toBe('#/login')
   })
 
+  it.each(['#/login', '#/login?local=1', '#/login?error=sso', '#/login/?local=1', '#login?local=1'])(
+    'leaves the address alone on a 401 when it already is the login screen (%s)',
+    async (hash) => {
+      window.location.hash = hash
+      await expect(capturedHandlers.rejected!(makeError(401))).rejects.toBeDefined()
+      expect(window.location.hash).toBe(hash)
+    },
+  )
+
+  it.each(['#/login-history', '#/login/history', '#/loginx?local=1', '#/document?search=#/login?local=1'])(
+    'redirects on a 401 from an address that only resembles the login screen (%s)',
+    async (hash) => {
+      window.location.hash = hash
+      await expect(capturedHandlers.rejected!(makeError(401))).rejects.toBeDefined()
+      expect(window.location.hash).toBe('#/login')
+    },
+  )
+
   // A10 (R-013): a 403 is authenticated-but-forbidden. The interceptor must NOT
   // redirect to login — the caller shows "access denied" and stays on the page.
   it('does NOT redirect on a 403 response (access-denied, stay on page)', async () => {

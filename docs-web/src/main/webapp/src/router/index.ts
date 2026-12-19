@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory, type RouteLocationRaw } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { isLeavingDocument, replaceDocument } from '../documentReplacement'
 
 // Pure navigation-guard decision, extracted so it can be unit-tested without a
 // router harness. Returns the redirect target, or null to allow navigation.
@@ -333,12 +334,43 @@ const router = createRouter({
   ],
 })
 
+// The screens where visitors identify themselves. Opening one starts no work for an account, even when
+// the server still knows a session (a sign-out that failed, a reset link opened while signed in).
+const CREDENTIAL_ROUTES: unknown[] = ['login', 'password-reset']
+
+// Whether `to` has to open in a fresh document because an account has been at work in this one.
+// During an outage the login screen asks for no credentials, and a load might not reach the server.
+function needsFreshDocument(
+  to: { name?: unknown },
+  auth: { hostsAccount: boolean; serverUnavailable: boolean },
+): boolean {
+  if (!auth.hostsAccount || !CREDENTIAL_ROUTES.includes(to.name)) return false
+  return to.name !== 'login' || !auth.serverUnavailable
+}
+
+// Suspends a navigation for good. Refusing it instead (returning false) makes vue-router step the
+// browser history back for an address that was typed or set by a 401, which would race the load.
+const suspended = () => new Promise<never>(() => {})
+
 router.beforeEach(async (to) => {
+  if (isLeavingDocument()) return suspended()
   const auth = useAuthStore()
+  // The next account's credentials are never accepted while something of the previous one is still
+  // running. Checked before the session is asked for: after a sign-out the answer could only delay
+  // the load.
+  if (needsFreshDocument(to, auth)) {
+    replaceDocument(router.resolve(to).href)
+    return suspended()
+  }
   if (!auth.initialized) {
     await auth.fetchCurrentUser()
+    if (isLeavingDocument()) return suspended()
   }
-  return resolveNavGuard(to.meta, auth) ?? undefined
+  const redirect = resolveNavGuard(to.meta, auth)
+  if (redirect) return redirect
+  if (!CREDENTIAL_ROUTES.includes(to.name) && !auth.isAnonymous && !auth.serverUnavailable) {
+    auth.hostsAccount = true
+  }
 })
 
 export default router

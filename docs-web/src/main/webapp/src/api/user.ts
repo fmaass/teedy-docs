@@ -67,8 +67,12 @@ export function login(username: string, password: string, remember: boolean, cod
   return api.post('/user/login', params)
 }
 
+// While a sign-out is pending nothing else sends the user to the login screen, so it has to end. A
+// request that times out is a failed sign-out, which ends there too.
+const LOGOUT_TIMEOUT_MS = 10_000
+
 export function logout() {
-  return api.post('/user/logout')
+  return api.post('/user/logout', undefined, { timeout: LOGOUT_TIMEOUT_MS })
 }
 
 export function listUsers() {
