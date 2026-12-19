@@ -383,7 +383,12 @@ test('the tag picker filters, selects, stops at its limit and offers to create',
   await overlay.getByRole('searchbox').fill('nothing has this name')
   await expect(overlay.getByRole('option', { name: 'Car' })).toHaveCount(0)
   await overlay.getByRole('searchbox').fill('car')
-  await overlay.getByRole('option', { name: 'Car' }).click()
+  // The list is placed anew when its length changes, and a click at that moment can be lost.
+  const car = overlay.getByRole('option', { name: 'Car' })
+  await expect(async () => {
+    if ((await car.getAttribute('aria-selected')) !== 'true') await car.click()
+    await expect(car).toHaveAttribute('aria-selected', 'true', { timeout: 1000 })
+  }).toPass({ timeout: 15_000 })
   await gallery.keyboard.press('Escape')
   await expect(overlay).toHaveCount(0)
   await expect(example(gallery, 'TagPicker / nothing selected').stage.locator('.teedy-tag')).toHaveText('Car')
