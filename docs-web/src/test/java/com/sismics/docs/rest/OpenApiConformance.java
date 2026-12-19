@@ -43,7 +43,7 @@ final class OpenApiConformance {
     /** The extension by which an operation opts in. */
     static final String MARKER = "x-conformance";
 
-    private static final Path SPEC = Path.of("src/main/webapp/public/apidoc/openapi.json");
+    static final Path SPEC = Path.of("src/main/webapp/public/apidoc/openapi.json");
 
     private static final Set<String> VERBS =
             Set.of("get", "put", "post", "delete", "options", "head", "patch", "trace");

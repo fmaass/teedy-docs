@@ -132,10 +132,14 @@ To type an operation:
    `docs-web/src/test/java/com/sismics/docs/rest/TestOpenApiConformance.java`. Name the optional
    properties the case is there for with `showing(...)`.
 
+For the document operations, the test also demands that the cases together show each optional property
+present and absent, and each nullable one with and without a value. A state the server cannot produce is
+listed in the test with the reason.
+
 Run the test from the repository root:
 
 ```bash
-./mvnw -pl docs-web -am test -Dtest='TestOpenApiConformance*' -Dsurefire.failIfNoSpecifiedTests=false
+./mvnw -pl docs-web -am test -Dtest='TestOpenApi*' -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
 ## See also
