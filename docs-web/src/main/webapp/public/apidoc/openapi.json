@@ -1251,6 +1251,21 @@
                   },
                   "metadata_reset": {
                     "type": "string"
+                  },
+                  "partial": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ],
+                    "description": "With true, nothing changes but what the request names: title and language are not required, custom metadata is merged by definition id instead of replaced, and metadata_reset is refused. A submitted value is stored as usual, an empty one included. Absent or false: title and language are required, and submitting any metadata_id clears every custom metadata value that is not submitted. Any other value is refused."
+                  },
+                  "clear": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Only with partial=true, ignored otherwise. Repeat the parameter for each field to clear: description, subject, identifier, publisher, format, source, type, coverage, rights, tags, relations, or metadata:<definition id> for a custom metadata field. An unknown name, or a field that is also submitted, is refused."
                   }
                 }
               }

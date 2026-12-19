@@ -20,7 +20,9 @@
       "create_date",
       "tags_reset",
       "relations_reset",
-      "metadata_reset"
+      "metadata_reset",
+      "partial",
+      "clear"
     ]
   }
 }

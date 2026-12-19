@@ -16,8 +16,10 @@ import jakarta.json.Json;
 import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObjectBuilder;
 import java.text.MessageFormat;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Metadata utilities.
@@ -90,6 +92,69 @@ public class MetadataUtil {
             // Add the value
             validateValue(metadata.getType(), entry.getValue(), metadata.getVocabulary());
             createValue(documentId, entry.getKey(), entry.getValue());
+        }
+    }
+
+    /**
+     * Merge custom metadata into a document: submitted values are written, named ones are cleared, and
+     * every other stored value stays as it is, without being validated again. A stored value can stop
+     * being valid (its vocabulary entry was deleted) and must still survive a save that is not about it.
+     *
+     * @param documentId Document ID
+     * @param metadataIdList Metadata IDs to write (may be null)
+     * @param metadataValueList Values, one per metadata ID (may be null)
+     * @param clearedMetadataIds Metadata IDs to clear
+     * @throws Exception On an unknown metadata ID, an invalid value, or lists of different lengths
+     */
+    public static void mergeMetadata(String documentId, List<String> metadataIdList, List<String> metadataValueList,
+                                     Set<String> clearedMetadataIds) throws Exception {
+        List<String> ids = metadataIdList == null ? List.of() : metadataIdList;
+        List<String> values = metadataValueList == null ? List.of() : metadataValueList;
+        if (ids.size() != values.size()) {
+            throw new Exception("metadata_id and metadata_value must have the same length");
+        }
+        if (ids.isEmpty() && clearedMetadataIds.isEmpty()) {
+            return;
+        }
+
+        Map<String, MetadataDto> metadataById = Maps.newHashMap();
+        for (MetadataDto metadataDto : new MetadataDao().findByCriteria(new MetadataCriteria(), null)) {
+            metadataById.put(metadataDto.getId(), metadataDto);
+        }
+        for (String metadataId : clearedMetadataIds) {
+            if (!metadataById.containsKey(metadataId)) {
+                throw new Exception(MessageFormat.format("Metadata not found: {0}", metadataId));
+            }
+        }
+        Map<String, String> newValues = Maps.newHashMap();
+        for (int i = 0; i < ids.size(); i++) {
+            newValues.put(ids.get(i), values.get(i));
+        }
+        for (Map.Entry<String, String> entry : newValues.entrySet()) {
+            MetadataDto metadata = metadataById.get(entry.getKey());
+            if (metadata == null) {
+                throw new Exception(MessageFormat.format("Metadata not found: {0}", entry.getKey()));
+            }
+            if (entry.getValue() == null) {
+                // A parameter sent without an equals sign: storing it would clear the field unnamed.
+                throw new Exception("metadata_value must be set");
+            }
+            validateValue(metadata.getType(), entry.getValue(), metadata.getVocabulary());
+        }
+
+        Set<String> storedMetadataIds = new HashSet<>();
+        for (DocumentMetadataDto stored : new DocumentMetadataDao().getByDocumentId(documentId)) {
+            storedMetadataIds.add(stored.getMetadataId());
+            if (newValues.containsKey(stored.getMetadataId())) {
+                updateValue(stored.getId(), newValues.get(stored.getMetadataId()));
+            } else if (clearedMetadataIds.contains(stored.getMetadataId())) {
+                updateValue(stored.getId(), null);
+            }
+        }
+        for (Map.Entry<String, String> entry : newValues.entrySet()) {
+            if (!storedMetadataIds.contains(entry.getKey())) {
+                createValue(documentId, entry.getKey(), entry.getValue());
+            }
         }
     }
 

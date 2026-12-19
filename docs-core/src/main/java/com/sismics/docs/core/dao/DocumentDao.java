@@ -457,6 +457,20 @@ public class DocumentDao {
      * @return Updated document
      */
     public Document update(Document document, String userId) {
+        return update(document, userId, true);
+    }
+
+    /**
+     * Update a document and log the action, leaving the stored description alone when it is not part
+     * of the update. Writing it back is not neutral: a description stored before descriptions were
+     * sanitized would lose whatever the sanitizer strips.
+     *
+     * @param document Document to update
+     * @param userId User ID
+     * @param writeDescription False to leave the stored description untouched
+     * @return Updated document
+     */
+    public Document update(Document document, String userId, boolean writeDescription) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
 
         // Get the document
@@ -466,9 +480,11 @@ public class DocumentDao {
 
         // Update the document
         documentDb.setTitle(document.getTitle());
-        // Intrinsic guard: re-sanitize at the entity write boundary so no caller can bypass
-        // description sanitization. Idempotent over already-sanitized input.
-        documentDb.setDescription(DescriptionSanitizer.sanitize(document.getDescription()));
+        if (writeDescription) {
+            // Intrinsic guard: re-sanitize at the entity write boundary so no caller can bypass
+            // description sanitization. Idempotent over already-sanitized input.
+            documentDb.setDescription(DescriptionSanitizer.sanitize(document.getDescription()));
+        }
         documentDb.setSubject(document.getSubject());
         documentDb.setIdentifier(document.getIdentifier());
         documentDb.setPublisher(document.getPublisher());

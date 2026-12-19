@@ -92,8 +92,12 @@ public class LegacyDocumentResource extends BaseResource {
     }
 
     /**
-     * Partial-updates the document. Only fields present in the submitted form are modified; omitted
-     * fields are preserved. Title and language are always required.
+     * Updates the document. Omitted fields are preserved, with two exceptions: title and language are
+     * required, and submitting any custom metadata replaces all of it.
+     *
+     * <p>With {@code partial=true} neither exception applies: nothing changes but what the form names.
+     * A submitted value is stored as it would be otherwise; {@code clear} (repeatable) names the fields
+     * to unset, custom metadata as {@code metadata:<definition id>}.</p>
      *
      * @param id   Document ID
      * @param form Form parameters
@@ -128,8 +132,13 @@ public class LegacyDocumentResource extends BaseResource {
 
         // Validate input data (field-specific trimming preserved: validateLength strips, validateDate
         // does not, and the reset sentinels are read raw).
-        title = ValidationUtil.validateLength(title, "title", 1, 100, false);
-        language = ValidationUtil.validateLength(language, "language", 3, 7, false);
+        PartialSaveParameters save = PartialSaveParameters.parse(form);
+        if (!save.partial() || form.containsKey("title")) {
+            title = ValidationUtil.validateLength(title, "title", 1, 100, false);
+        }
+        if (!save.partial() || form.containsKey("language")) {
+            language = ValidationUtil.validateLength(language, "language", 3, 7, false);
+        }
         description = DocumentResourceHelper.sanitizeDescription(description);
         subject = ValidationUtil.validateLength(subject, "subject", 0, 500, true);
         identifier = ValidationUtil.validateLength(identifier, "identifier", 0, 500, true);
@@ -148,8 +157,9 @@ public class LegacyDocumentResource extends BaseResource {
         boolean tagsReset = Boolean.parseBoolean(form.getFirst("tags_reset"));
         boolean relationsReset = Boolean.parseBoolean(form.getFirst("relations_reset"));
         boolean metadataReset = Boolean.parseBoolean(form.getFirst("metadata_reset"));
-        boolean applyTags = form.containsKey("tags") || tagsReset;
-        boolean applyRelations = form.containsKey("relations") || relationsReset;
+        // Links have no "unset" state: clearing them is submitting none.
+        boolean applyTags = form.containsKey("tags") || tagsReset || save.clearedFields().contains("tags");
+        boolean applyRelations = form.containsKey("relations") || relationsReset || save.clearedFields().contains("relations");
         List<String> effectiveTags = tagList != null ? tagList : new ArrayList<>();
         List<String> effectiveRelations = relationList != null ? relationList : new ArrayList<>();
 
@@ -177,7 +187,10 @@ public class LegacyDocumentResource extends BaseResource {
                 form.containsKey("metadata_id"),
                 metadataIdList,
                 metadataValueList,
-                metadataReset);
+                metadataReset,
+                save.partial(),
+                save.clearedFields(),
+                save.clearedMetadataIds());
 
         UpdatedDocumentResult result;
         try {
