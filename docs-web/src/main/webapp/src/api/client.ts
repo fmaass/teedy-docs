@@ -1,6 +1,7 @@
 import axios from 'axios'
 import type { InternalAxiosRequestConfig } from 'axios'
 import { isDestinationDecided } from '../documentReplacement'
+import { reportSessionExpired } from '../leaveQuestions'
 import { isLoginAddress } from '../loginAddress'
 
 const api = axios.create({
@@ -65,8 +66,10 @@ api.interceptors.response.use(
     // The address is left alone where it already is the login screen or a sign-out is about to load
     // it: the bounce would strip the `local` query, and an instance with single sign-on would then
     // sign the user straight back in.
-    if (status === 401 && !isDestinationDecided() && !isLoginAddress()) {
-      window.location.hash = '#/login'
+    if (status === 401 && !isDestinationDecided()) {
+      // Before the address changes: unsaved work must not hold up the way to the login screen.
+      reportSessionExpired()
+      if (!isLoginAddress()) window.location.hash = '#/login'
     }
     return Promise.reject(error)
   },

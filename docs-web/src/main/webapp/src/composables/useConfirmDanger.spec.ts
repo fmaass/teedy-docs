@@ -49,4 +49,15 @@ describe('useConfirmDanger', () => {
     confirmDanger({ header: 'h', message: 'm', accept: () => {} })
     expect('reject' in requireMock.mock.calls[0][0]).toBe(false)
   })
+
+  it('forwards dismissal, button texts and the focused button only when provided', () => {
+    const { confirmDanger } = useConfirmDanger()
+    const extras = { onHide: () => {}, acceptLabel: 'a', rejectLabel: 'r', defaultFocus: 'reject' as const }
+    confirmDanger({ header: 'h', message: 'm', accept: () => {}, ...extras })
+    expect(requireMock.mock.calls[0][0]).toMatchObject(extras)
+
+    requireMock.mockReset()
+    confirmDanger({ header: 'h', message: 'm', accept: () => {} })
+    for (const key of Object.keys(extras)) expect(key in requireMock.mock.calls[0][0]).toBe(false)
+  })
 })

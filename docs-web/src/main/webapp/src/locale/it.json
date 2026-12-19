@@ -144,6 +144,13 @@
   "disabled": "Disabilitato",
   "create": "Crea",
   "ui": {
+    "leave_guard": {
+      "title": "Scartare le modifiche non salvate?",
+      "message": "Ci sono modifiche o file in attesa di caricamento non ancora salvati. Se continui, andranno persi.",
+      "message_running": "Il salvataggio è ancora in corso. Se continui, i file non ancora inviati non verranno caricati e le modifiche non salvate andranno perse. Ciò che è già stato inviato potrebbe comunque essere salvato.",
+      "discard": "Scarta e continua",
+      "keep": "Continua a modificare"
+    },
     "choose": "Scegli",
     "documents": "Documenti",
     "no_documents_match": "Nessun documento corrisponde ai tuoi filtri",

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch, nextTick, onScopeDispose } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter, useRoute, isNavigationFailure, NavigationFailureType } from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { listTags, getTagStats, getTagFacets, getTagCoOccurrence, isMetaTag, type Tag, type CoOccurrencePair } from '../api/tag'
 import { useCoOccurrenceTree } from '../composables/useCoOccurrenceTree'
@@ -217,7 +217,40 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
 
   // --- Actions ---
 
+  // The list reads the filter from this store, so the filter has to change before the list opens. A page
+  // with unsaved work may not be left after all, and then the filter it had must come back. Only the
+  // navigation that settles can tell: one that was superseded says nothing about where the user ends up.
+  let restoreFilter: (() => void) | null = null
+
+  function changeAndOpenDocuments(change: () => void) {
+    const page = route.path
+    if (page !== '/document' && !restoreFilter) {
+      const [selected, excluded, search, debounced, mode] = [
+        selectedTagIds.value, excludedTagIds.value, searchText.value, debouncedText.value, tagMode.value,
+      ]
+      restoreFilter = () => {
+        selectedTagIds.value = selected
+        excludedTagIds.value = excluded
+        searchText.value = search
+        debouncedText.value = debounced
+        tagMode.value = mode
+      }
+      const stopWaiting = router.afterEach((_to, _from, failure) => {
+        if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
+        stopWaiting()
+        if (router.currentRoute.value.path === page) restoreFilter?.()
+        restoreFilter = null
+      })
+    }
+    change()
+    if (page !== '/document') navigateToDocuments()
+  }
+
   function toggleTag(tagId: string) {
+    changeAndOpenDocuments(() => cycleTag(tagId))
+  }
+
+  function cycleTag(tagId: string) {
     const resolvedId = resolveCompoundKey(tagId)
 
     if (selectedTagIds.value.has(resolvedId)) {
@@ -244,10 +277,6 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
       }
       selectedTagIds.value = next
     }
-
-    if (route.path !== '/document') {
-      navigateToDocuments()
-    }
   }
 
   // #34: clickable tag chips apply IDEMPOTENT positive filtering. Unlike
@@ -260,6 +289,10 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
   // runs in EVERY case so clicking a chip from a document view always lands on
   // the filtered list, even when the tag was already part of the active filter.
   function selectTag(tagId: string) {
+    changeAndOpenDocuments(() => addTag(tagId))
+  }
+
+  function addTag(tagId: string) {
     const resolvedId = resolveCompoundKey(tagId)
 
     if (excludedTagIds.value.has(resolvedId)) {
@@ -281,10 +314,6 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
       }
       selectedTagIds.value = next
     }
-
-    if (route.path !== '/document') {
-      navigateToDocuments()
-    }
   }
 
   // #289: the tag EDIT page's "View documents" button is an ENTRY point, not a
@@ -302,8 +331,10 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
   // freshly cleared filter. Safe to call from /tag/*: syncUrl ignores non-
   // /document routes, so the reset cannot push a stray route from the edit page.
   function showDocumentsForTag(tagId: string) {
-    clearFilters()
-    selectTag(tagId)
+    changeAndOpenDocuments(() => {
+      clearFilters()
+      addTag(tagId)
+    })
   }
 
   function removeTag(tagId: string) {
@@ -537,6 +568,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
       hydrating = false
       routeAtSessionReset = router.currentRoute.value
       manualExpandedKeys.value = {}
+      restoreFilter = null
       clearFilters()
       void nextTick(() => {
         resettingSession = false

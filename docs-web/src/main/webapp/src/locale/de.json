@@ -144,6 +144,13 @@
   "disabled": "Deaktiviert",
   "create": "Erstellen",
   "ui": {
+    "leave_guard": {
+      "title": "Ungespeicherte Änderungen verwerfen?",
+      "message": "Deine Änderungen oder zum Hochladen ausgewählte Dateien wurden noch nicht gespeichert. Wenn du fortfährst, gehen sie verloren.",
+      "message_running": "Der Speichervorgang läuft noch. Wenn du fortfährst, werden noch nicht gesendete Dateien nicht hochgeladen, und nicht gespeicherte Änderungen gehen verloren. Bereits Gesendetes wird möglicherweise trotzdem gespeichert.",
+      "discard": "Verwerfen und fortfahren",
+      "keep": "Weiter bearbeiten"
+    },
     "choose": "Auswählen",
     "documents": "Dokumente",
     "no_documents_match": "Keine Dokumente entsprechen deinen Filtern",
