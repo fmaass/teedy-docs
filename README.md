@@ -82,7 +82,9 @@ A preconfigured Docker image (with OCR and media-conversion tools) listens on po
 only**; use the PostgreSQL configuration in production.
 
 - Latest stable version: `ghcr.io/fmaass/teedy-docs:v3.8.11`
-- Development (main branch, may be unstable): `ghcr.io/fmaass/teedy-docs:latest`
+- Newest release: `ghcr.io/fmaass/teedy-docs:latest` moves to each new release. For production,
+  pin a version tag as above, so that an upgrade happens only when you choose it.
+- Development (main branch, may be unstable): `ghcr.io/fmaass/teedy-docs:edge`
 
 The data directory is `/data` — mount a volume on it — and `DOCS_BASE_URL` must be
 set to your public URL. A ready-to-run Compose stack and the minimal steps are in

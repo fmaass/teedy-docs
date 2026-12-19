@@ -78,30 +78,33 @@ the job, the `cfg` step resolves per-ref behavior:
 ```bash
 tag="${GITHUB_REF#refs/tags/}"
 if [[ "${GITHUB_REF}" == refs/tags/v* && "${tag}" == *-* ]]; then
-  # Pre-release tag (vX.Y.Z-rc.N / -beta.N / -alpha.N): amd64-only, GitHub pre-release, no latest.
-  publish=true; platforms=linux/amd64; prerelease=true; latest=false
+  # Pre-release tag (vX.Y.Z-rc.N / -beta.N / -alpha.N): amd64-only, GitHub pre-release.
+  publish=true; platforms=linux/amd64; prerelease=true
 elif [[ "${GITHUB_REF}" == refs/tags/v* || "${GITHUB_REF}" == refs/heads/main ]]; then
-  # Final release tag or main: multi-arch. `latest` only on main.
+  # Final release tag or main: multi-arch.
   publish=true; platforms=linux/amd64,linux/arm64; prerelease=false
-  latest = (ref == refs/heads/main) ? true : false
 else
   # release/**, fix/**: smoke-boot only, never published.
-  publish=false; platforms=linux/amd64; prerelease=false; latest=false
+  publish=false; platforms=linux/amd64; prerelease=false
 fi
 ```
 
 Summary:
 
-| Ref | Publishes? | Platforms | `latest` | GitHub pre-release |
+| Ref | Publishes? | Platforms | Tags set | GitHub pre-release |
 |---|---|---|---|---|
 | PR (any) | No (job skipped) | — | — | — |
 | `release/**`, `fix/**` | No (job skipped) | — | — | — |
-| Pre-release tag `vX.Y.Z-rc.N` (any `-` suffix) | Yes | amd64 only | No | Yes |
-| Final tag `vX.Y.Z` | Yes | amd64 + arm64 | No | No |
-| `main` | Yes | amd64 + arm64 | **Yes** | No |
+| Pre-release tag `vX.Y.Z-rc.N` (any `-` suffix) | Yes | amd64 only | `vX.Y.Z-rc.N` | Yes |
+| Final tag `vX.Y.Z` | Yes | amd64 + arm64 | `vX.Y.Z`, then `latest` if it is the highest final version | No |
+| `main` | Yes | amd64 + arm64 | `edge` | No |
 
-The published tag (`target` step) is `latest` on `main`, otherwise `${GITHUB_REF_NAME}` (the tag
-name). The `else` (publish=false) branch is effectively dead code kept for documentation, because
+The tags are decided by `scripts/resolve-image-tags.sh` in the final tag step, from the tag list of
+the remote at that moment. `latest` follows the highest final version, compared as numbers, so a
+later fix on an older line does not move it backwards. If the list cannot be read, or if a final
+release finds it empty or without its own version, the step fails before it sets any tag.
+
+The `else` (publish=false) branch is effectively dead code kept for documentation, because
 the job-level `if` already excludes those refs.
 
 ## 3. Exact-digest promotion (stage → sign → verify → tag)
@@ -133,9 +136,10 @@ Promotion staging (`Stage exact archives and construct release digest`, step id 
    cosign verify-attestation --type slsaprovenance ...
    ```
 
-6. **Only then** (`Assign verified human-facing tag`) is `vX.Y.Z[-rc.N]` / `latest` assigned to the
+6. **Only then** (`Assign verified human-facing tag`) is `vX.Y.Z[-rc.N]` or `edge` assigned to the
    verified digest via `crane tag`, and the published digests are re-asserted equal to the staged
-   ones. This is the first operation that exposes a human-facing tag.
+   ones. `latest`, if due, follows in the same way after the version tag. This is the first
+   operation that exposes a human-facing tag.
 7. **Staging cleanup** (`if: always()`) repoints all `staging-*` tags at one disposable empty
    manifest and deletes it; the verified release/index and child digests are never deleted.
 

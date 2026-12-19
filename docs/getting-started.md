@@ -7,8 +7,10 @@ Teedy ships as a preconfigured Docker image (with OCR and media-conversion tools
 built in) listening on port `8080`. The data directory is `/data` — always mount a
 volume on it.
 
-- Latest stable image: `ghcr.io/fmaass/teedy-docs:v3.3.0`
-- Development (main branch, may be unstable): `ghcr.io/fmaass/teedy-docs:latest`
+- Newest release: `ghcr.io/fmaass/teedy-docs:latest`. For production, pin a version tag
+  (`ghcr.io/fmaass/teedy-docs:vX.Y.Z`, see the
+  [releases](https://github.com/fmaass/teedy-docs/releases)).
+- Development (main branch, may be unstable): `ghcr.io/fmaass/teedy-docs:edge`
 
 ## Quick start — testing (embedded H2)
 

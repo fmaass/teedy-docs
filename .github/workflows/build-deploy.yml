@@ -817,7 +817,8 @@ jobs:
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
 
-      # This is the original three-way policy verbatim. The job-level condition
+      # How to build for each kind of ref. Which tags a ref sets is decided in the final
+      # tag step (scripts/resolve-image-tags.sh). The job-level condition
       # means its non-publish branch is documented but release/**, fix/**, and PRs
       # never enter a job possessing registry credentials.
       - name: Resolve publish policy
@@ -825,24 +826,18 @@ jobs:
         run: |
           tag="${GITHUB_REF#refs/tags/}"
           if [[ "${GITHUB_REF}" == refs/tags/v* && "${tag}" == *-* ]]; then
-            # Pre-release tag (vX.Y.Z-rc.N / -beta.N / -alpha.N): amd64-only, GitHub pre-release, no latest.
+            # Pre-release tag (vX.Y.Z-rc.N / -beta.N / -alpha.N): amd64-only, GitHub pre-release.
             {
               echo "publish=true"
               echo "platforms=linux/amd64"
               echo "prerelease=true"
-              echo "latest=false"
             } >> "$GITHUB_OUTPUT"
           elif [[ "${GITHUB_REF}" == refs/tags/v* || "${GITHUB_REF}" == refs/heads/main ]]; then
-            # Final release tag or main: multi-arch. `latest` only on main (unchanged).
+            # Final release tag or main: multi-arch.
             {
               echo "publish=true"
               echo "platforms=linux/amd64,linux/arm64"
               echo "prerelease=false"
-              if [[ "${GITHUB_REF}" == refs/heads/main ]]; then
-                echo "latest=true"
-              else
-                echo "latest=false"
-              fi
             } >> "$GITHUB_OUTPUT"
           else
             # release/**, fix/**: smoke-boot only, never published.
@@ -850,24 +845,13 @@ jobs:
               echo "publish=false"
               echo "platforms=linux/amd64"
               echo "prerelease=false"
-              echo "latest=false"
             } >> "$GITHUB_OUTPUT"
           fi
 
       - name: Resolve immutable publication target
         id: target
         run: |
-          repository="${REGISTRY}/${IMAGE_NAME}"
-          if [[ "${GITHUB_REF}" == refs/heads/main ]]; then
-            tag="latest"
-          else
-            tag="${GITHUB_REF_NAME}"
-          fi
-          {
-            echo "repository=${repository}"
-            echo "tag=${tag}"
-            echo "ref=${repository}:${tag}"
-          } >> "$GITHUB_OUTPUT"
+          echo "repository=${REGISTRY}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Download candidate OCI archive
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
@@ -1136,12 +1120,11 @@ jobs:
             cosign verify-attestation --type slsaprovenance --certificate-identity "${identity}" --certificate-oidc-issuer "${issuer}" "${REPOSITORY}@${ARM64_DIGEST}"
           fi
 
-      # This is the first operation that exposes vX.Y.Z[-rc.N] or latest.
+      # This is the first operation that exposes vX.Y.Z[-rc.N], latest or edge. The tag
+      # list is read here, not earlier: a newer release may have been tagged meanwhile.
       - name: Assign verified human-facing tag
         env:
           REPOSITORY: ${{ steps.target.outputs.repository }}
-          PUBLISH_TAG: ${{ steps.target.outputs.tag }}
-          TARGET: ${{ steps.target.outputs.ref }}
           INDEX_DIGEST: ${{ steps.digests.outputs.index }}
           AMD64_DIGEST: ${{ steps.digests.outputs.amd64 }}
           ARM64_DIGEST: ${{ steps.digests.outputs.arm64 }}
@@ -1151,23 +1134,30 @@ jobs:
           built_commit="$(git rev-parse "${GITHUB_SHA}^{commit}")"
           current_ref_commit="$(git rev-parse "FETCH_HEAD^{commit}")"
           test "${built_commit}" = "${current_ref_commit}"
-          crane tag "${REPOSITORY}@${INDEX_DIGEST}" "${PUBLISH_TAG}"
-          published_index="$(crane digest "${TARGET}")"
-          test "${published_index}" = "${INDEX_DIGEST}"
-          published_amd64="$(crane digest --platform linux/amd64 "${TARGET}")"
-          test "${published_amd64}" = "${AMD64_DIGEST}"
-          if [[ -n "${ARM64_DIGEST}" ]]; then
-            published_arm64="$(crane digest --platform linux/arm64 "${TARGET}")"
-            test "${published_arm64}" = "${ARM64_DIGEST}"
-          fi
-          {
-            echo "Published verified tag: ${TARGET}"
-            echo "Published index/top-level digest: ${published_index}"
-            echo "Published amd64 child digest: ${published_amd64}"
+          # Separate assignments, so that a failure of either command stops the step
+          # before any tag is set.
+          remote_tags="$(git ls-remote --tags origin)"
+          publish_tags="$(bash scripts/resolve-image-tags.sh "${GITHUB_REF}" <<< "${remote_tags}")"
+          for publish_tag in ${publish_tags}; do
+            target="${REPOSITORY}:${publish_tag}"
+            crane tag "${REPOSITORY}@${INDEX_DIGEST}" "${publish_tag}"
+            published_index="$(crane digest "${target}")"
+            test "${published_index}" = "${INDEX_DIGEST}"
+            published_amd64="$(crane digest --platform linux/amd64 "${target}")"
+            test "${published_amd64}" = "${AMD64_DIGEST}"
             if [[ -n "${ARM64_DIGEST}" ]]; then
-              echo "Published arm64 child digest: ${published_arm64}"
+              published_arm64="$(crane digest --platform linux/arm64 "${target}")"
+              test "${published_arm64}" = "${ARM64_DIGEST}"
             fi
-          } >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo "Published verified tag: ${target}"
+              echo "Published index/top-level digest: ${published_index}"
+              echo "Published amd64 child digest: ${published_amd64}"
+              if [[ -n "${ARM64_DIGEST}" ]]; then
+                echo "Published arm64 child digest: ${published_arm64}"
+              fi
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
 
       # OCI Distribution has no portable untag operation. Repoint every staging
       # tag to one disposable empty manifest, then delete that manifest once; the

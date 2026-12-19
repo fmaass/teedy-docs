@@ -8,6 +8,9 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
 
 ## [Unreleased]
 
+### Changed
+- The container tag `latest` now always means the newest release. Until now it followed the main branch, which carries unfinished work. Builds of the main branch are published as `edge`: if you want them, change your image tag from `latest` to `edge`. For production, a pinned version tag is still recommended.
+
 ## [3.8.11] - 2026-12-19
 
 There is no database migration. The schema level remains 70.
