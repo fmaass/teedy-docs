@@ -352,6 +352,16 @@ function needsFreshDocument(
 // browser history back for an address that was typed or set by a 401, which would race the load.
 const suspended = () => new Promise<never>(() => {})
 
+// The import has to stay inside this branch: that is what keeps the gallery out of a production build.
+if (import.meta.env.DEV) {
+  router.addRoute({
+    path: '/__component-gallery',
+    name: 'component-gallery',
+    component: () => import('../dev/component-gallery/ComponentGallery.vue'),
+    meta: { public: true },
+  })
+}
+
 router.beforeEach(async (to) => {
   if (isLeavingDocument()) return suspended()
   const auth = useAuthStore()

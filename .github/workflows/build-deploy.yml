@@ -327,6 +327,9 @@ jobs:
         # dialog can link the built image to its GitHub commit; unset local builds default to "unknown".
         run: ./mvnw --batch-mode -Pprod clean install -DskipTests -Dbuild.commit="${GITHUB_SHA}"
 
+      - name: Check that the component gallery is not in the build
+        run: node scripts/check-gallery-excluded.mjs docs-web/src/main/webapp/dist
+
       - name: Upload war artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -627,6 +630,10 @@ jobs:
 
       - name: Install Playwright browser
         run: cd docs-web/src/main/webapp && npx playwright install --with-deps chromium
+
+      # Needs only a browser and its own development server, so it runs before the container starts.
+      - name: Check the component gallery
+        run: cd docs-web/src/main/webapp && npm run test:gallery
 
       - name: Run e2e suite (boots container, tears down)
         env:

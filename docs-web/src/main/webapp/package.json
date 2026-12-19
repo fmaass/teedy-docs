@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "gallery": "vite --mode gallery",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{vue,ts}\" \"e2e/**/*.ts\" --ignore-pattern \"e2e/lint-fixtures/**\"",
@@ -18,7 +19,8 @@
     "fixtures:quill": "node scripts/export-quill-fixtures.mjs",
     "typecheck:e2e": "tsc --noEmit -p e2e",
     "test:unit": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:gallery": "playwright test --config playwright.gallery.config.ts"
   },
   "dependencies": {
     "@primeuix/themes": "^2.0.3",

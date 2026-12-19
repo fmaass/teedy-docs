@@ -296,6 +296,17 @@ not the identifier `page`, so secondary page objects (`anon`, `userPage`, `viewe
 `departingPage`, …) are covered too. `npm run lint` fails on a new bare goto; `helpers.ts`
 and `global-setup.ts` are not spec files and stay exempt.
 
+## Component gallery — `component-gallery/gallery.pw.ts` (own configuration)
+
+`npm run gallery` opens every shared component in its named states at `/#/__component-gallery`, on made-up
+data and without a backend. `npm run test:gallery` checks that page in a browser: each example renders in
+the light and the dark theme, text reaches 4.5:1, and the interactive states work. It has its own
+configuration (`playwright.gallery.config.ts`) and Vite server, so the projects above never collect it.
+
+A new file in `src/components` needs an entry in `src/dev/component-gallery/registry.ts`, either with states
+or with the reason it is left out; a unit test fails until it has one. The gallery is not part of a
+production build, which `scripts/check-gallery-excluded.mjs` verifies after the build in CI.
+
 ## Not covered by Playwright (by design)
 
 - **OIDC / SSO login** — the CI e2e container is booted with no OIDC properties, so
