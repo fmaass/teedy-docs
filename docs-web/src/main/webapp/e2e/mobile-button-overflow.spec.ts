@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './fixtures'
 import { login, deleteUser, ROUTE_ROOT, gotoRouteReady, SHELL_PARTS } from './helpers'
+import { SHELL } from './shell'
 
 // Regression gate for issue #86 (two buttons broken at the mobile viewport in German):
 //   1. Tag create button ("Erstellen") is squeezed by its flex row and clips its label.
@@ -228,6 +229,7 @@ test.describe('mobile button label overflow (#86)', () => {
 // in a 393px viewport. The click at the end is the user-visible consequence (Playwright then
 // reports the username span intercepting the button's pointer events).
 test('#177 a long username never overlaps the header Logout button', async ({ page, browser, cleanup }) => {
+  test.skip(SHELL === 'new', 'the new shell has another bar; top-bar.spec.ts covers a long name in it')
   // 30 chars — comfortably longer than the bar can fit beside five icon buttons at 393px.
   const username = `longname${Date.now()}`.slice(0, 30).toLowerCase()
   const password = 'LongNamePass123'

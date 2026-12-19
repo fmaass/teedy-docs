@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures'
-import { expectResponseOk, login, ROUTE_ROOT, gotoRouteReady } from './helpers'
+import { expectResponseOk, login, ROUTE_ROOT, gotoRouteReady, signOut } from './helpers'
 
 // #82 regression: a per-user UI language chosen in Settings must be stored SERVER-SIDE and reseed a
 // FRESH device on the next login. Product behaviour proven end-to-end: pick Deutsch, log out, clear
@@ -49,8 +49,8 @@ test.describe('per-user UI language persistence (#82)', () => {
     await page.getByRole('option', { name: 'Deutsch', exact: true }).click()
     await expect(page.getByRole('heading', { name: DE_ACCOUNT_TITLE })).toBeVisible()
 
-    // 2. Log out from the German UI (the header logout aria-label is "Abmelden").
-    await page.getByRole('button', { name: 'Abmelden', exact: true }).click()
+    // 2. Log out from the German UI ("Abmelden").
+    await signOut(page, 'Abmelden')
     await expect(page).toHaveURL(/#\/login/)
     // Signing out replaces the document, and the address changes before the new one is there.
     await expect(page.locator('#login-user')).toBeVisible()

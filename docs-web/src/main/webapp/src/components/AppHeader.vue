@@ -5,8 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/auth'
 import api from '../api/client'
 import { destination } from '../constants/navigation'
-import { leaveDocumentFor } from '../documentReplacement'
-import { confirmSignOut } from '../leaveQuestions'
+import { useSignOut } from '../composables/useSignOut'
 import { writeDeviceSetting } from '../utils/deviceStorage'
 import Button from 'primevue/button'
 import AboutDialog from './AboutDialog.vue'
@@ -17,6 +16,7 @@ const emit = defineEmits<{ toggleDrawer: [] }>()
 const router = useRouter()
 const { t } = useI18n()
 const auth = useAuthStore()
+const signOut = useSignOut()
 
 const headerDestinations = [destination('history'), destination('document-trash')]
 
@@ -38,25 +38,6 @@ async function toggleDarkMode() {
       console.warn('Failed to persist the dark-mode preference to your account', e)
     }
   }
-}
-
-async function handleLogout() {
-  if (!(await confirmSignOut())) return
-  let logoutUrl: string | null = null
-  try {
-    logoutUrl = await auth.logout()
-  } catch (e) {
-    // The store has dropped the session on this side either way, so this still ends at the login form.
-    console.warn('The sign-out request failed', e)
-  }
-  if (logoutUrl) {
-    // RP-initiated logout: hand off to the IdP end_session_endpoint so the SSO
-    // session is terminated too (it redirects back to us afterwards).
-    leaveDocumentFor(logoutUrl)
-    return
-  }
-  // Land on the local login form, not straight back into an SSO auto-redirect loop.
-  router.push({ name: 'login', query: { local: '1' } })
 }
 </script>
 
@@ -113,7 +94,7 @@ async function handleLogout() {
         text
         rounded
         size="small"
-        @click="handleLogout"
+        @click="signOut"
         :aria-label="t('index.logout')"
         v-tooltip.bottom="t('index.logout')"
       />

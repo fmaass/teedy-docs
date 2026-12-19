@@ -10,6 +10,7 @@ import {
   gotoRaw,
   gotoRouteReady,
   ROUTE_ROOT,
+  signOut,
 } from './helpers'
 import { expectShellFromNowOn, SHELL, SHELL_STORAGE_KEY, type ShellName } from './shell'
 
@@ -75,7 +76,7 @@ test('signing out keeps the choice of this browser', async ({ browser }) => {
   const page = await context.newPage()
   await login(page, 'admin', 'admin')
   await page.evaluate((key) => localStorage.setItem(key, 'new'), SHELL_STORAGE_KEY)
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await expectRouteReady(page, '/#/login?local=1', ROUTE_ROOT.login)
   expect(await storedShell(page)).toBe('new')
 
@@ -202,7 +203,7 @@ test.describe('with localStorage blocked', () => {
     await gotoRouteReady(deepLink, `/#/document/view/${id}/content`, ROUTE_ROOT.documentContent)
     await expect(deepLink.getByRole('heading', { name: title })).toBeVisible()
 
-    await deepLink.getByRole('button', { name: 'Logout' }).click()
+    await signOut(deepLink)
     await expectRouteReady(deepLink, '/#/login?local=1', ROUTE_ROOT.login)
     await expect(deepLink.locator('#login-user')).toBeVisible()
     expect(errors, 'no storage error escapes').toEqual([])

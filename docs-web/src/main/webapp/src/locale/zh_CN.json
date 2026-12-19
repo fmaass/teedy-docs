@@ -1251,6 +1251,14 @@
     "no_text_hint": "未从此文件提取到任何文本。请检查文档语言是否与文件内容匹配，然后尝试重新处理。",
     "dark_mode": "深色模式",
     "menu": "菜单",
+    "top_bar": {
+      "search": "搜索文档",
+      "account_menu": "帐号菜单：{name}",
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统",
+      "not_stored": "无法将外观保存到您的帐号。其他设备可能显示不同的外观。"
+    },
     "about": {
       "title": "关于",
       "whats_new_title": "{version} 的新功能",

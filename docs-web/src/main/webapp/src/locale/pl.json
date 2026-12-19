@@ -1251,6 +1251,14 @@
     "no_text_hint": "Z tego pliku nie wyodrębniono tekstu. Sprawdź, czy język dokumentu pasuje do zawartości pliku, i spróbuj przetworzyć ponownie.",
     "dark_mode": "Tryb ciemny",
     "menu": "Menu",
+    "top_bar": {
+      "search": "Szukaj dokumentów",
+      "account_menu": "Menu konta: {name}",
+      "light": "Jasny",
+      "dark": "Ciemny",
+      "system": "Systemowy",
+      "not_stored": "Nie udało się zapisać wyglądu na Twoim koncie. Inne urządzenia mogą wyświetlać inny."
+    },
     "about": {
       "title": "Informacje",
       "whats_new_title": "Co nowego w {version}",

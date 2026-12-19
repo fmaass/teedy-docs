@@ -11,6 +11,8 @@ import {
   gotoRouteReady,
   openNav,
   SHELL_PARTS,
+  openAbout,
+  setDarkMode,
 } from './helpers'
 
 // #57 + #241 — the Branding settings section.
@@ -155,12 +157,11 @@ test.describe('Settings › Branding', () => {
     await expect.poll(() => primary500(page)).toBe(BRAND_COLOR)
 
     // Dark mode shares the same semantic primary scale, so it must survive that too.
-    const darkToggle = page.getByRole('button', { name: 'Dark mode' })
-    await darkToggle.click()
+    await setDarkMode(page, true)
     await expect(page.locator('html')).toHaveClass(/dark-mode/)
     await expect.poll(() => primary500(page)).toBe(BRAND_COLOR)
 
-    await darkToggle.click()
+    await setDarkMode(page, false)
     await expect(page.locator('html')).not.toHaveClass(/dark-mode/)
     await expect.poll(() => primary500(page)).toBe(BRAND_COLOR)
 
@@ -304,7 +305,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
     // The About dialog no longer follows the brand override (#282): it shows the product
     // identity ("Teedy") regardless of the operator's rename, so a bug reporter always sees
     // which product and build they are on. The nav and drawer stay branded (asserted above).
-    await page.getByRole('button', { name: 'About', exact: true }).click()
+    await openAbout(page)
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('.about-name')).toHaveText('Teedy')

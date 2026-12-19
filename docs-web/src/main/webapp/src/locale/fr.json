@@ -1251,6 +1251,14 @@
     "no_text_hint": "Aucun texte n'a été extrait de ce fichier. Vérifiez que la langue du document correspond au contenu du fichier et réessayez le retraitement.",
     "dark_mode": "Mode sombre",
     "menu": "Menu",
+    "top_bar": {
+      "search": "Rechercher des documents",
+      "account_menu": "Menu du compte : {name}",
+      "light": "Claire",
+      "dark": "Sombre",
+      "system": "Système",
+      "not_stored": "L’apparence n’a pas pu être enregistrée dans votre compte. D’autres appareils peuvent en afficher une autre."
+    },
     "about": {
       "title": "À propos",
       "whats_new_title": "Nouveautés de {version}",

@@ -1,5 +1,14 @@
 import { test, expect, type Locator } from './fixtures'
-import { createDocument, unique, gotoDocumentList, menuButton, navDrawer, SHELL_PARTS } from './helpers'
+import {
+  createDocument,
+  unique,
+  gotoDocumentList,
+  menuButton,
+  navDrawer,
+  SHELL_PARTS,
+  sessionButton,
+} from './helpers'
+import { SHELL } from './shell'
 
 // Mobile / responsive coverage. This spec runs ONLY under the `mobile`
 // project (Pixel 5 viewport; the `desktop` project testIgnores this file), so every
@@ -62,9 +71,9 @@ async function waitForDrawerSettled(page: import('@playwright/test').Page, drawe
 test.describe('mobile layout (Pixel 5 viewport)', () => {
   test('desktop side-panel is hidden and the hamburger toggle is shown', async ({ page }) => {
     await gotoDocumentList(page)
-    // Shell up: the header Logout action renders at both viewports (unlike the brand
+    // Shell up: the control that signs out renders at both viewports (unlike the brand
     // link, which is hidden inside the closed Drawer on mobile).
-    await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible()
+    await expect(sessionButton(page)).toBeVisible()
 
     // The desktop left panel (`aside.left-panel`) is v-if="!isMobile" — it must NOT
     // be in the DOM at this viewport.
@@ -106,6 +115,7 @@ test.describe('mobile layout (Pixel 5 viewport)', () => {
   })
 
   test('header action icons (#67) all stay visible and never overlap in the narrow bar', async ({ page }) => {
+    test.skip(SHELL === 'new', 'the new shell has another bar; top-bar.spec.ts measures it at this width')
     await gotoDocumentList(page)
 
     // The four header action buttons (#67 pinned flex-shrink:0 so they hold their

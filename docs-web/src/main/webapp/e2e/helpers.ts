@@ -44,6 +44,7 @@ const PARTS: Record<ShellName, typeof OLD_SHELL_PARTS> = {
   // Still assembled from the same parts; what gets replaced is overridden here.
   new: {
     ...OLD_SHELL_PARTS,
+    userName: '.account-name',
     // The one navigation opens the settings sections in place instead of exchanging its middle.
     settingsNav: '.panel-settings',
     settingsNavSection: '.panel-heading',
@@ -98,6 +99,57 @@ export async function expectPanelLinks(page: Page, settings: 'closed' | 'persona
 /** The drawer itself, whether it is open or not. */
 export function navDrawer(page: Page): Locator {
   return page.getByRole('dialog').filter({ has: page.locator(SHELL_PARTS.drawerBody) })
+}
+
+// --- What the old shell has as single buttons in its header, the new one has in its account menu ---
+
+const inNewShell = (page: Page) => expectedShell(page.context()) === 'new'
+/** The button that opens the account menu of the new shell. */
+export const accountButton = (page: Page): Locator => page.locator('.account-button')
+
+/** Opens the account menu of the new shell. */
+export async function openAccountMenu(page: Page): Promise<Locator> {
+  await accountButton(page).click()
+  const menu = page.getByRole('menu')
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+/** On screen at every width whenever somebody is signed in, and never otherwise. */
+export function sessionButton(page: Page): Locator {
+  return inNewShell(page) ? accountButton(page) : page.getByRole('button', { name: 'Logout' })
+}
+
+/** Starts a sign-out; `name` for a run in another language. */
+export async function signOut(page: Page, name = 'Logout'): Promise<void> {
+  if (inNewShell(page)) await (await openAccountMenu(page)).getByRole('menuitem', { name, exact: true }).click()
+  else await page.getByRole('button', { name, exact: true }).click()
+}
+
+export async function openAbout(page: Page): Promise<void> {
+  if (inNewShell(page)) await (await openAccountMenu(page)).getByRole('menuitem', { name: 'About', exact: true }).click()
+  else await page.getByRole('button', { name: 'About', exact: true }).click()
+}
+
+/** Changes the appearance the way a user does. The old shell can only toggle it. */
+export async function setDarkMode(page: Page, dark: boolean): Promise<void> {
+  if (inNewShell(page)) {
+    await (await openAccountMenu(page)).getByRole('menuitemradio', { name: dark ? 'Dark' : 'Light' }).click()
+  } else {
+    await page.getByRole('button', { name: 'Dark mode' }).click()
+  }
+}
+
+/** Opens the activity history: a button in the old header, an entry of the new navigation panel. */
+export async function openHistory(page: Page): Promise<void> {
+  const name = 'Activity history'
+  if (inNewShell(page)) await (await openNav(page)).getByRole('link', { name, exact: true }).click()
+  else await page.getByRole('button', { name, exact: true }).click()
+}
+
+/** The search field of the document list; the top bar of the new shell has one as well. */
+export function listSearch(page: Page): Locator {
+  return page.locator(SHELL_PARTS.scroller).getByPlaceholder('Search')
 }
 
 // --- Viewport-aware navigation (desktop panel vs mobile Drawer) --------------
@@ -546,7 +598,9 @@ export async function openFileList(page: Page): Promise<void> {
 export async function deleteCurrentDocument(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await confirmDanger(page)
-  await expect(page).toHaveURL(/#\/document$/)
+  // The new shell returns to the list as it was left, with its filter in the address.
+  const list = inNewShell(page) ? /#\/document(\?|$)/ : /#\/document$/
+  await expect(page).toHaveURL(list)
 }
 
 

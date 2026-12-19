@@ -1,9 +1,9 @@
 import { usePrimeVue } from 'primevue/config'
 import { buildTheme } from '../theme/primary'
-import { loadPreset, themeNames, getStoredTheme } from '../theme/presets'
+import { loadPreset, themeNames } from '../theme/presets'
 import { writeDeviceSetting } from '../utils/deviceStorage'
 
-export { themeNames, getStoredTheme }
+export { themeNames }
 
 export function useThemeSwitch() {
   const PrimeVue = usePrimeVue()

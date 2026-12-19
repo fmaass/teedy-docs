@@ -14,6 +14,7 @@ import {
   gotoRouteReady,
   expectRouteReady,
   ROUTE_ROOT,
+  signOut,
 } from './helpers'
 import { SHELL } from './shell'
 
@@ -174,7 +175,7 @@ test('the next account signed in on the same tab never sees the previous account
   await markDocument(page)
 
   // --- Alice logs out through the header; Bob signs in on the same tab well inside the cache window ---
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await expectFormInFreshDocument(page)
   // Alice's layout is gone with her session; from now on her tag name must never be painted.
   await expect(page.locator('body')).not.toContainText(aliceTag)
@@ -230,7 +231,7 @@ for (const ending of ['signs out', 'has her session expire'] as const) {
     await markDocument(page)
 
     if (ending === 'signs out') {
-      await page.getByRole('button', { name: 'Logout' }).click()
+      await signOut(page)
     } else {
       await ctx.clearCookies()
       await page.evaluate(() => {
@@ -270,7 +271,7 @@ test('reopening a filtered list after signing out and in again applies its filte
   await expect(page).toHaveURL(new RegExp(`tags=${tagId}`))
   const filteredHash = new URL(page.url()).hash
 
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await expect(page).toHaveURL(/#\/login/)
 
   // She signs in again on the same tab and reopens the filtered list (a bookmark, a pasted link)
@@ -366,7 +367,7 @@ test('the next account on the same tab never sees the documents, previews or sav
     }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true })
   }, Object.values(hers))
   await markDocument(page)
-  await page.getByRole('button', { name: 'Logout' }).click()
+  await signOut(page)
   await expectFormInFreshDocument(page)
 
   // --- Bob's answers are held back, so whatever is on screen meanwhile is not his ---

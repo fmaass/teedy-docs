@@ -9,6 +9,7 @@ import {
   type DocumentListItem,
   type DocumentListResponse,
 } from '../../api/document'
+import { readShell } from '../../shellPreference'
 import { useTagFilterStore } from '../../stores/tagFilter'
 import { useDocumentTags } from '../../composables/useDocumentTags'
 import TagQuickMenu from '../../components/TagQuickMenu.vue'
@@ -188,6 +189,12 @@ watch(workflowMe, (on) => {
   else delete query.workflow
   router.replace({ name: 'documents', query })
 })
+
+// Only the new shell drops a search that was not confirmed when the list is left. The old one keeps
+// waiting for the pause in the typing, as it always has.
+function confirmSearch() {
+  if (readShell() === 'new') tf.commitSearch()
+}
 
 const SORT_FIELD_MAP: Record<string, number> = { title: 1, create_date: 3 }
 
@@ -716,6 +723,7 @@ async function bulkDownload() {
         :has-active-filters="tf.hasActiveFilters"
         :total-count="totalCount"
         @clear="tf.clearFilters()"
+        @confirm="confirmSearch"
       />
 
       <TagFilterChips

@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Locator, type APIRequestContext } from './fixtures'
 import { isMobileViewport, ROUTE_ROOT, expectRouteReady, gotoRaw, menuButton, navDrawer, SHELL_PARTS } from './helpers'
+import { SHELL } from './shell'
 
 // REAL visual-regression + multi-language (EN/DE) gate over the key screens most
 // prone to layout / overflow, at BOTH viewports (the `desktop` and `mobile`
@@ -456,11 +457,51 @@ test.describe('German layout — no overflow (functional)', () => {
     expect(cb!.x + cb!.width, `${label}: right edge within container`).toBeLessThanOrEqual(pb!.x + pb!.width + 1)
   }
 
+  // The bar of the new shell has other controls, and the rest is in its account menu.
+  async function expectGermanTopBarFits(page: Page): Promise<void> {
+    const bar = page.locator('.top-bar')
+    const add = bar.getByRole('link', { name: 'Dokument hinzufügen', exact: true })
+    const account = bar.getByRole('button', { name: /^Kontomenü: / })
+    const controls: [string, Locator][] = [
+      ...(isMobileViewport(page) ? [['Menü', menuButton(page, 'Menü')] as [string, Locator]] : []),
+      ['Dokumente suchen', bar.getByRole('searchbox', { name: 'Dokumente suchen', exact: true })],
+      ['Dokument hinzufügen', add],
+      ['Kontomenü', account],
+    ]
+    let previousRight = 0
+    for (const [name, control] of controls) {
+      await expect(control, `German bar control "${name}" visible`).toBeVisible()
+      await expectWithinContainer(control, bar, name)
+      const box = (await control.boundingBox())!
+      expect(box.x, `"${name}" does not overlap what is before it`).toBeGreaterThanOrEqual(previousRight - 1)
+      previousRight = box.x + box.width
+    }
+    const barWidth = await bar.evaluate((el) => ({ content: el.scrollWidth, room: el.clientWidth }))
+    expect(barWidth.content, 'nothing sticks out of the bar').toBeLessThanOrEqual(barWidth.room + 1)
+    expect((await bar.boundingBox())!.width, 'the bar is no wider than the window').toBeLessThanOrEqual(
+      page.viewportSize()!.width + 1,
+    )
+
+    await account.click()
+    const menu = page.getByRole('menu')
+    await expect(menu).toBeVisible()
+    await expectWithinContainer(menu, page.locator('body'), 'the account menu')
+    for (const name of ['Benutzerkonto', 'API-Schlüssel', 'Hell', 'Dunkel', 'System', 'Über', 'Abmelden']) {
+      const entry = menu.getByRole(/^(Hell|Dunkel|System)$/.test(name) ? 'menuitemradio' : 'menuitem', { name })
+      await expect(entry, `German menu entry "${name}" visible`).toBeVisible()
+      await expectWithinContainer(entry.getByText(name, { exact: true }), menu, name)
+    }
+  }
+
   test('German header action buttons stay within the viewport width', async ({ page }) => {
     await gotoRaw(page, '/#/document')
     await setLocale(page, 'de')
     await expectRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
     const vw = page.viewportSize()!.width
+    if (SHELL === 'new') {
+      await expectGermanTopBarFits(page)
+      return
+    }
     // The always-visible header actions in German (Aktivitätsverlauf=Activity history,
     // Papierkorb=Trash, Über=About, Abmelden=Logout). Each must render
     // inside the viewport. Every control added to this bar belongs in this list — a 5th icon

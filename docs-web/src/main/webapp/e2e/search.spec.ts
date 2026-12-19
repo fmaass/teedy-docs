@@ -6,6 +6,7 @@ import {
   gotoRouteReady,
   ROUTE_ROOT,
   gotoDocumentList,
+  listSearch,
 } from './helpers'
 
 // Full-text search: a created document is found by a title term and by a tag:
@@ -32,7 +33,7 @@ test('full-text and tag: operator search find a document; help popover lists ope
   await expect(page).toHaveURL(/#\/document\/view\//)
 
   await gotoDocumentList(page)
-  const search = page.getByPlaceholder('Search')
+  const search = listSearch(page)
 
   // Full-text: the unique token returns exactly our document.
   await search.fill(token)

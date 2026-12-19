@@ -9,6 +9,7 @@ import 'primeicons/primeicons.css'
 import './assets/teedy-tokens.css'
 import './assets/teedy-theme.css'
 import { buildTheme } from './theme/primary'
+import { prepareHouseTheme } from './theme/houseTheme'
 import { getStoredTheme, loadPreset } from './theme/presets'
 import { readDeviceSetting } from './utils/deviceStorage'
 
@@ -33,8 +34,8 @@ if (readDeviceSetting('teedy-dark-mode') === 'true') {
 }
 
 // Only the active theme's preset is fetched at startup (its own lazy chunk),
-// keeping the other three presets out of the initial bundle.
-const basePreset = await loadPreset(getStoredTheme())
+// keeping the other presets out of the initial bundle; the new shell adds its own.
+const [basePreset] = await Promise.all([loadPreset(getStoredTheme()), prepareHouseTheme()])
 
 // Built through the shared theme builder, which is the ONE place that knows the brand primary.
 // A custom brand colour (#241) is not known yet at this point — GET /api/theme is deliberately

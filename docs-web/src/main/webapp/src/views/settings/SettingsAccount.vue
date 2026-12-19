@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { formatDateTime } from '../../utils/formatters'
 import { useAuthStore } from '../../stores/auth'
 import { setLocale } from '../../i18n'
-import { useThemeSwitch, themeNames, getStoredTheme } from '../../composables/useThemeSwitch'
+import { useThemeSwitch, themeNames } from '../../composables/useThemeSwitch'
+import { familyInForce } from '../../theme/houseTheme'
 import Password from 'primevue/password'
 import Select from 'primevue/select'
 import Button from 'primevue/button'
@@ -68,7 +69,7 @@ const themeOptions = themeNames.map((n) => ({ label: n, value: n }))
 // Seed the selector from the ACTIVE locale (may have been server-seeded), so the shown selection
 // matches what is rendered — not from localStorage, which is empty on a freshly-seeded device.
 const selectedLocale = ref(locale.value as string)
-const selectedTheme = ref(getStoredTheme())
+const selectedTheme = ref(familyInForce())
 
 interface SelectChangeEvent {
   value: string

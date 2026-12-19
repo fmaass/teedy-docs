@@ -10,6 +10,7 @@ import {
   openFileList,
   ROUTE_ROOT,
   gotoRouteReady,
+  listSearch,
 } from './helpers'
 
 // #143 / #207 — the standing encoding guardrail.
@@ -211,7 +212,7 @@ for (const fx of CLASSES) {
     // The same query through the real search box. The list is ALREADY showing this document
     // (surface 4 above), so waiting for the search request itself is what makes this an
     // assertion about the RESULT SET rather than about the row that was on screen anyway.
-    const search = page.getByPlaceholder('Search')
+    const search = listSearch(page)
     const searched = page.waitForResponse(
       (r) =>
         r.url().includes('/api/document/list') &&

@@ -1251,6 +1251,14 @@
     "no_text_hint": "Aus dieser Datei wurde kein Text extrahiert. Prüfe, ob die Dokumentsprache zum Dateiinhalt passt, und verarbeite die Datei erneut.",
     "dark_mode": "Dunkelmodus",
     "menu": "Menü",
+    "top_bar": {
+      "search": "Dokumente suchen",
+      "account_menu": "Kontomenü: {name}",
+      "light": "Hell",
+      "dark": "Dunkel",
+      "system": "System",
+      "not_stored": "Die Darstellung konnte nicht in deinem Konto gespeichert werden. Andere Geräte zeigen möglicherweise eine andere."
+    },
     "about": {
       "title": "Über",
       "whats_new_title": "Neu in {version}",

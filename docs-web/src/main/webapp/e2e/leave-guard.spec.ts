@@ -9,6 +9,8 @@ import {
   login,
   toggleTagFilter,
   ROUTE_ROOT,
+  openHistory,
+  signOut,
 } from './helpers'
 
 // Leaving the document form with unsaved work asks first. The history handling, the editor's focus and
@@ -25,7 +27,6 @@ async function seedDocument(request: APIRequestContext, title: string, descripti
 const editUrl = (id: string) => `/#/document/edit/${id}`
 const question = (page: Page) => page.getByRole('alertdialog', { name: 'Discard unsaved changes?' })
 const titleField = (page: Page) => page.locator('#edit-title')
-const openHistory = (page: Page) => page.getByRole('button', { name: 'Activity history', exact: true }).click()
 
 async function keepEditing(page: Page): Promise<void> {
   await question(page).getByRole('button', { name: 'Keep editing' }).click()
@@ -267,15 +268,14 @@ test('signing out: staying keeps the session and the draft, leaving ends at the 
   await gotoRouteReady(page, '/#/document/add', ROUTE_ROOT.documentEdit)
   await titleField(page).fill('draft')
 
-  const logout = page.getByRole('button', { name: 'Logout' })
-  await logout.click()
+  await signOut(page)
   await expect(question(page)).toBeVisible()
   await keepEditing(page)
   await expect(titleField(page)).toHaveValue('draft')
   const whoAmI = await page.request.get('/api/user')
   expect((await whoAmI.json()).username, 'the session is alive').toBe(username)
 
-  await logout.click()
+  await signOut(page)
   await discard(page)
   await expect(page).toHaveURL(/#\/login/)
   await expect(page.locator('#login-pass')).toBeVisible()

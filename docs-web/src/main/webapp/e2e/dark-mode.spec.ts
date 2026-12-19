@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures'
-import { createDocument, deleteDocApi, gotoDocumentList, unique } from './helpers'
+import { createDocument, deleteDocApi, gotoDocumentList, unique, setDarkMode } from './helpers'
 
-// Dark-mode toggle via the REAL header control (AppHeader "Dark mode" button).
+// Dark mode through the REAL control: the header button, or the account menu of the new shell.
 // Asserts a COMPUTED style change, not just a class attribute: teedy-theme.css maps
 // `body` background from --p-surface-50 (light) to --p-surface-950 (.dark-mode), so
 // getComputedStyle(document.body).backgroundColor must actually change to a dark value
@@ -27,9 +27,7 @@ async function bodyBackground(page: import('@playwright/test').Page): Promise<st
 }
 
 test('toggling dark mode changes the computed body background, persists, and toggles back', async ({ page, cleanup }) => {
-  const toggle = page.getByRole('button', { name: 'Dark mode' })
   await gotoDocumentList(page)
-  await expect(toggle).toBeVisible()
 
   // Ensure dark mode is off for later specs even if an assertion failed while on.
   // Registered once the app document exists (localStorage is unreachable on about:blank)
@@ -46,7 +44,7 @@ test('toggling dark mode changes the computed body background, persists, and tog
   const lightLuma = perceivedLuminance(lightBg)
 
   // Toggle ON → the computed background actually changes and becomes dark.
-  await toggle.click()
+  await setDarkMode(page, true)
   await expect(page.locator('html')).toHaveClass(/dark-mode/)
   await expect.poll(async () => await bodyBackground(page)).not.toBe(lightBg)
   const darkBg = await bodyBackground(page)
@@ -61,7 +59,7 @@ test('toggling dark mode changes the computed body background, persists, and tog
   await expect.poll(async () => perceivedLuminance(await bodyBackground(page))).toBeLessThan(80)
 
   // Toggle back OFF → light restored.
-  await page.getByRole('button', { name: 'Dark mode' }).click()
+  await setDarkMode(page, false)
   await expect(page.locator('html')).not.toHaveClass(/dark-mode/)
   await expect.poll(async () => await bodyBackground(page)).toBe(lightBg)
 })

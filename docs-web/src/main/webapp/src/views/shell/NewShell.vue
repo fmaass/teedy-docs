@@ -2,10 +2,12 @@
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
 import { useNewShellMark, useShellViewport, useSkipLink } from '../../composables/useShell'
-import AppHeader from '../../components/AppHeader.vue'
 import DefaultPasswordBanner from '../../components/DefaultPasswordBanner.vue'
 import ShellDrawer from './ShellDrawer.vue'
 import ShellSidePanel from './ShellSidePanel.vue'
+import ShellTopBar from './ShellTopBar.vue'
+import { provideReadableTagText } from '../../composables/useReadableTagText'
+import { useHouseTheme } from '../../theme/houseTheme'
 
 // The frame only: what goes into the top bar, the side panel and the drawer is theirs, so each can be
 // replaced on its own.
@@ -14,12 +16,14 @@ const auth = useAuthStore()
 const { isMobile, drawerOpen } = useShellViewport()
 const { mainEl, skipToContent } = useSkipLink()
 useNewShellMark()
+useHouseTheme()
+provideReadableTagText()
 </script>
 
 <template>
   <div v-if="!auth.isAnonymous" class="app-shell" data-shell="new">
     <a href="#main-content" class="skip-link" @click.prevent="skipToContent">{{ t('ui.skip_to_content') }}</a>
-    <AppHeader :isMobile="isMobile" @toggle-drawer="drawerOpen = !drawerOpen" />
+    <ShellTopBar :isMobile="isMobile" @toggle-drawer="drawerOpen = !drawerOpen" />
 
     <div class="app-body">
       <ShellSidePanel v-if="!isMobile" />

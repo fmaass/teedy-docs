@@ -1251,6 +1251,14 @@
     "no_text_hint": "No se extrajo texto de este archivo. Compruebe que el idioma del documento coincide con el contenido del archivo e intente reprocesarlo.",
     "dark_mode": "Modo oscuro",
     "menu": "Menú",
+    "top_bar": {
+      "search": "Buscar documentos",
+      "account_menu": "Menú de la cuenta: {name}",
+      "light": "Clara",
+      "dark": "Oscura",
+      "system": "Sistema",
+      "not_stored": "No se pudo guardar la apariencia en su cuenta. Es posible que otros dispositivos muestren una distinta."
+    },
     "about": {
       "title": "Acerca de",
       "whats_new_title": "Novedades de {version}",

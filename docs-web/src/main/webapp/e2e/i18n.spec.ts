@@ -8,6 +8,7 @@ import {
   gotoRouteReady,
   unique,
 } from './helpers'
+import { SHELL } from './shell'
 
 // UI language switch (vue-i18n) via the REAL Settings → Account language control.
 // Proves the whole loop: selecting Deutsch swaps rendered strings to German, the
@@ -108,5 +109,6 @@ test('the German UI shows document dates and language names in German (TEEDY-240
   await expectRouteReady(page, viewUrl, ROUTE_ROOT.documentContent)
   await expect(page.locator('.lang-badge')).toHaveText('Englisch')
   await expect(page.locator('.doc-header-meta')).toContainText('10. September 2026')
-  await expect(page.getByRole('button', { name: 'Abmelden', exact: true })).toBeVisible()
+  const ownWords = SHELL === 'new' ? /^Kontomenü: / : /^Abmelden$/
+  await expect(page.getByRole('button', { name: ownWords })).toBeVisible()
 })

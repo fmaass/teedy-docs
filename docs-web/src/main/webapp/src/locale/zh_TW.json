@@ -1251,6 +1251,14 @@
     "no_text_hint": "沒有從此檔案擷取到文字。請確認文件語言與檔案內容相符，然後嘗試重新處理。",
     "dark_mode": "深色模式",
     "menu": "選單",
+    "top_bar": {
+      "search": "搜尋文件",
+      "account_menu": "帳號選單：{name}",
+      "light": "淺色",
+      "dark": "深色",
+      "system": "跟隨系統",
+      "not_stored": "無法將外觀儲存到您的帳號。其他裝置可能會顯示不同的外觀。"
+    },
     "about": {
       "title": "關於",
       "whats_new_title": "{version} 的新功能",

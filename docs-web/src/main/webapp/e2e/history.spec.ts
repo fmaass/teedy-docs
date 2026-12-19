@@ -8,6 +8,7 @@ import {
   ROUTE_ROOT,
   gotoDocumentList,
   gotoRouteReady,
+  openHistory,
 } from './helpers'
 
 // Global activity history (#177) — the account-wide audit feed restored from the AngularJS app.
@@ -31,9 +32,9 @@ async function gotoHistory(page: Page) {
   await expect(page.locator('.p-datatable')).toBeVisible()
 }
 
-test('the header button opens the global history view', async ({ page }) => {
+test('the shell opens the global history view', async ({ page }) => {
   await gotoDocumentList(page)
-  await page.getByRole('button', { name: 'Activity history', exact: true }).click()
+  await openHistory(page)
   await expect(page).toHaveURL(/#\/history$/)
   await expect(page.getByRole('heading', { name: 'Activity history' })).toBeVisible()
 })

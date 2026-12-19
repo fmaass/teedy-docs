@@ -1251,6 +1251,14 @@
     "no_text_hint": "Nuk u nxor asnjë tekst nga ky skedar. Kontrolloni që gjuha e dokumentit të përputhet me përmbajtjen e skedarit dhe provoni ta ripërpunoni.",
     "dark_mode": "Modaliteti i errët",
     "menu": "Menyja",
+    "top_bar": {
+      "search": "Kërko dokumente",
+      "account_menu": "Menyja e llogarisë: {name}",
+      "light": "E çelët",
+      "dark": "E errët",
+      "system": "Sistemi",
+      "not_stored": "Pamja nuk mund të ruhej në llogarinë tuaj. Pajisjet e tjera mund të shfaqin një tjetër."
+    },
     "about": {
       "title": "Rreth",
       "whats_new_title": "Çfarë ka të re në {version}",

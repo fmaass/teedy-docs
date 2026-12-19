@@ -8,6 +8,7 @@ import {
   ROUTE_ROOT,
   gotoRouteReady,
   expectShell,
+  signOut,
 } from './helpers'
 
 // The activation code is recomputed from the secret the page itself shows and verified by the REAL
@@ -81,7 +82,7 @@ test.describe('Two-factor enrollment (behavior A, self-service)', () => {
     await page.locator('[data-test="totp-activate"]').click()
     await expect(page.locator('[data-test="totp-disable"]')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Logout' }).click()
+    await signOut(page)
     await expect(page).toHaveURL(/#\/login/)
     await page.getByLabel('Username').fill(username)
     await page.locator('#login-pass').fill(password)

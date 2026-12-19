@@ -56,4 +56,8 @@ const auth = useAuthStore()
   flex-direction: column;
   gap: 0.125rem;
 }
+/* The yellow of warning messages is too light to read on their own background (2.83:1). */
+:global(.new-shell:not(.dark-mode) .default-password-banner .banner-text) {
+  color: var(--p-text-color);
+}
 </style>

@@ -39,6 +39,7 @@ import TagIconMark from './TagIconMark.vue'
 import type { AclEntry, AclTarget } from '../api/acl'
 import type { Tag } from '../api/tag'
 import { matchTagsByName } from '../utils/tagSynonyms'
+import { useReadableTagText } from '../composables/useReadableTagText'
 
 export interface TagFormParentOption {
   label: string
@@ -150,6 +151,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const readableText = useReadableTagText()
 
 // --- The manual hex code beside the picker (#303) ---
 //
@@ -485,7 +487,7 @@ function onHexBlur() {
             @update:modelValue="onHexInput($event ?? '')"
             @blur="onHexBlur"
           />
-          <span class="color-preview" :style="{ background: '#' + props.color }"><TagIconMark :icon="props.icon" />{{
+          <span class="color-preview" :style="{ background: '#' + props.color, color: readableText('#' + props.color) }"><TagIconMark :icon="props.icon" />{{
             props.name || t('ui.tag_edit.preview')
           }}</span>
         </div>

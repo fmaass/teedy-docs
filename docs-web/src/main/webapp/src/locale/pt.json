@@ -1251,6 +1251,14 @@
     "no_text_hint": "Não foi extraído texto deste ficheiro. Verifique se o idioma do documento corresponde ao conteúdo do ficheiro e tente reprocessar.",
     "dark_mode": "Modo escuro",
     "menu": "Menu",
+    "top_bar": {
+      "search": "Pesquisar documentos",
+      "account_menu": "Menu da conta: {name}",
+      "light": "Clara",
+      "dark": "Escura",
+      "system": "Sistema",
+      "not_stored": "Não foi possível guardar a aparência na sua conta. Outros dispositivos podem mostrar uma diferente."
+    },
     "about": {
       "title": "Acerca",
       "whats_new_title": "Novidades na {version}",

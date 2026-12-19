@@ -1,5 +1,14 @@
 import { test, expect, request as pwRequest } from './fixtures'
-import { unique, totpCode, ROUTE_ROOT, gotoRouteReady, expectShell, expectNoShell } from './helpers'
+import {
+  unique,
+  totpCode,
+  ROUTE_ROOT,
+  gotoRouteReady,
+  expectShell,
+  expectNoShell,
+  sessionButton,
+  signOut,
+} from './helpers'
 
 // The login-form specs must start UNauthenticated — override the project-wide
 // admin storageState with a clean one.
@@ -14,10 +23,10 @@ test.describe('authentication', () => {
 
     await expect(page).toHaveURL(/#\/document$/)
     await expectShell(page)
-    // Authenticated shell: the header Logout control only renders when a real
+    // Authenticated shell: the control that signs out only renders when a real
     // session exists, and (unlike the side-panel/Drawer brand link) it is present
     // in the header at BOTH the desktop and mobile viewports.
-    await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible()
+    await expect(sessionButton(page)).toBeVisible()
   })
 
   test('shows an error for bad credentials', async ({ page }) => {
@@ -32,7 +41,7 @@ test.describe('authentication', () => {
     await expect(page.getByRole('alert')).toBeVisible()
     await expect(page).toHaveURL(/#\/login/)
     await expectNoShell(page)
-    await expect(page.getByRole('button', { name: 'Logout' })).toHaveCount(0)
+    await expect(sessionButton(page)).toHaveCount(0)
   })
 
   test('logs out', async ({ page }) => {
@@ -43,7 +52,7 @@ test.describe('authentication', () => {
     await expect(page).toHaveURL(/#\/document$/)
     await expectShell(page)
 
-    await page.getByRole('button', { name: 'Logout' }).click()
+    await signOut(page)
 
     // Logout clears the session and the guard bounces back to the login form.
     await expect(page).toHaveURL(/#\/login/)
@@ -149,7 +158,7 @@ test.describe('TOTP login (behavior A)', () => {
     // Full green: a valid OTP lands us in the authenticated app shell.
     await expect(page).toHaveURL(/#\/document$/)
     await expectShell(page)
-    await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible()
+    await expect(sessionButton(page)).toBeVisible()
   })
 
   test('shows the invalid-code error for a wrong OTP on the challenge', async ({ page, baseURL, cleanup }) => {
@@ -175,7 +184,7 @@ test.describe('TOTP login (behavior A)', () => {
     await expect(codeField).toBeVisible()
     await expect(page).toHaveURL(/#\/login/)
     await expectNoShell(page)
-    await expect(page.getByRole('button', { name: 'Logout' })).toHaveCount(0)
+    await expect(sessionButton(page)).toHaveCount(0)
   })
 
   test('editing the username after a challenge retracts the OTP field', async ({ page, baseURL, cleanup }) => {

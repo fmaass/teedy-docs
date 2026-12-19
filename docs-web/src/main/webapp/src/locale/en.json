@@ -1251,6 +1251,14 @@
     "no_text_hint": "No text was extracted from this file. Check that the document language matches the file content and try reprocessing.",
     "dark_mode": "Dark mode",
     "menu": "Menu",
+    "top_bar": {
+      "search": "Search documents",
+      "account_menu": "Account menu: {name}",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System",
+      "not_stored": "The appearance could not be stored for your account. Other devices may show a different one."
+    },
     "about": {
       "title": "About",
       "whats_new_title": "What's new in {version}",

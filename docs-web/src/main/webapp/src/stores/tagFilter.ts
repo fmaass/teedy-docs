@@ -611,7 +611,17 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     }, 300)
   })
 
-  /** For leaving the filter while its search is being typed: the text it has not searched for yet goes. */
+  /** For a search the user confirms, which does not have to wait for a pause in the typing. */
+  function commitSearch() {
+    clearTimeout(searchTimeout)
+    debouncedText.value = searchText.value
+  }
+
+  /**
+   * For leaving the list or its filter while a search is being typed: the text it has not searched for yet
+   * goes. Otherwise the end of the pause would change the filter behind another screen, or lead back to the
+   * list while that screen is still loading.
+   */
   function dropPendingSearch() {
     clearTimeout(searchTimeout)
     searchText.value = debouncedText.value
@@ -670,6 +680,8 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     toggleTag,
     selectTag,
     showDocumentsForTag,
+    commitSearch,
+    dropPendingSearch,
     removeTag,
     clearFilters,
     navigateToDocuments,

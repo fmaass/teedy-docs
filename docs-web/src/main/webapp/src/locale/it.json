@@ -1251,6 +1251,14 @@
     "no_text_hint": "Nessun testo è stato estratto da questo file. Verifica che la lingua del documento corrisponda al contenuto del file e prova a rielaborarlo.",
     "dark_mode": "Modalità scura",
     "menu": "Menu",
+    "top_bar": {
+      "search": "Cerca documenti",
+      "account_menu": "Menu dell’account: {name}",
+      "light": "Chiaro",
+      "dark": "Scuro",
+      "system": "Sistema",
+      "not_stored": "Non è stato possibile salvare l’aspetto nel tuo account. Altri dispositivi potrebbero mostrarne uno diverso."
+    },
     "about": {
       "title": "Informazioni",
       "whats_new_title": "Novità in {version}",

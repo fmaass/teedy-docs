@@ -1,5 +1,6 @@
 import { test, expect, type ConsoleMessage } from './fixtures'
-import { openNav, ROUTE_ROOT, gotoDocumentList, gotoRouteReady } from './helpers'
+import { openNav, ROUTE_ROOT, gotoDocumentList, gotoRouteReady, sessionButton } from './helpers'
+import { SHELL } from './shell'
 
 // Runs authenticated (project-wide admin storageState). Verifies the app shell +
 // main nav render and the primary routes load without browser console errors.
@@ -24,8 +25,10 @@ test.describe('smoke navigation', () => {
 
     // The header "About" action renders on the authenticated shell at BOTH
     // viewports (the brand link is hidden inside the closed Drawer on mobile), so
-    // it's the viewport-agnostic "shell rendered" anchor for each route.
-    const shellReady = page.getByRole('button', { name: 'About', exact: true })
+    // it's the viewport-agnostic "shell rendered" anchor for each route. The new shell
+    // has About inside its account menu, so there the button of that menu is the anchor.
+    const shellReady =
+      SHELL === 'new' ? sessionButton(page) : page.getByRole('button', { name: 'About', exact: true })
 
     // Documents list
     await gotoDocumentList(page)

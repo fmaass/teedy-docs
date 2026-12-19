@@ -1,31 +1,17 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import Button from 'primevue/button'
-import { destination } from '../../constants/navigation'
 import { useResizablePanel } from '../../composables/useResizablePanel'
 import ShellBrand from './ShellBrand.vue'
 import ShellNavigation from './ShellNavigation.vue'
 
-const router = useRouter()
 const { t } = useI18n()
 const { width, startDrag, onKeydown, reset } = useResizablePanel()
-const addDestination = destination('document-add')
 </script>
 
 <template>
   <aside class="left-panel" :style="{ width: width + 'px', minWidth: width + 'px' }">
     <div class="panel-brand-row">
       <ShellBrand />
-      <Button
-        :icon="addDestination.icon"
-        size="small"
-        rounded
-        class="panel-add"
-        @click="router.push({ name: addDestination.routeName })"
-        :aria-label="t(addDestination.labelKey)"
-        v-tooltip.right="t(addDestination.labelKey)"
-      />
     </div>
 
     <ShellNavigation />
@@ -63,10 +49,6 @@ const addDestination = destination('document-add')
   justify-content: space-between;
   gap: var(--teedy-space-sm);
   padding: var(--teedy-space-md) var(--teedy-space-lg);
-}
-/* The button keeps its size; the brand is what yields when the name is long. */
-.panel-add {
-  flex-shrink: 0;
 }
 
 .panel-resizer {

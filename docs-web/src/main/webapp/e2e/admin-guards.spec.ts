@@ -1,5 +1,15 @@
 import { test, expect } from './fixtures'
-import { unique, login, confirmDanger, deleteUserApi, ROUTE_ROOT, gotoRaw, gotoRouteReady, expectShell } from './helpers'
+import {
+  unique,
+  login,
+  confirmDanger,
+  deleteUserApi,
+  ROUTE_ROOT,
+  gotoRaw,
+  gotoRouteReady,
+  expectShell,
+  sessionButton,
+} from './helpers'
 // unique, login, confirmDanger are used by both the non-admin guard test and the
 // behavior-B disabled-user tests below.
 
@@ -110,7 +120,7 @@ test('an admin can disable a user (login denied) and re-enable them (login resto
     // and the form stays on /login with no authenticated session.
     await expect(p.getByRole('alert')).toBeVisible()
     await expect(p).toHaveURL(/#\/login/)
-    await expect(p.getByRole('button', { name: 'Logout' })).toHaveCount(0)
+    await expect(sessionButton(p)).toHaveCount(0)
     // Authoritative: the session is genuinely anonymous, not established.
     const me = await ctx.request.get('/api/user')
     expect((await me.json()).anonymous).toBe(true)
