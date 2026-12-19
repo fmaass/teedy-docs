@@ -92,6 +92,8 @@ browser-harness regression (`scripts/e2e-browser-harness.sh`, via `scripts/e2e-h
 against a locally-running build. The script is one suite — the CI `e2e-harness` job runs the same
 checks but is non-gating and does not satisfy this rule; what this rule adds is a LOCAL, gating,
 evidence-recorded run.
+The wrapper starts only with the browser-harness version pinned in
+`scripts/requirements-browser-harness.txt`; on a mismatch it prints the install command.
 Record the harness scenario counts and the script's exit code in the release evidence before
 requesting the tag go.
 
