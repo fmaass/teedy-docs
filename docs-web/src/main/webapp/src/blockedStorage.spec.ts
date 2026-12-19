@@ -118,7 +118,8 @@ async function open(path: string) {
 
 describe('with every access to localStorage throwing', () => {
   it('gets past the script that runs before the app', () => {
-    const script = readFileSync('index.html', 'utf8').match(/<script>(.+?)<\/script>/)![1]
+    const page = new DOMParser().parseFromString(readFileSync('index.html', 'utf8'), 'text/html')
+    const script = page.querySelector('script:not([src])')!.textContent!
     expect(script).toContain('teedy-dark-mode')
     expect(() => new Function(script)()).not.toThrow()
 
