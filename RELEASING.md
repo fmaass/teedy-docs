@@ -126,7 +126,9 @@ before shipping.
 ## Deploy target
 
 - Publish trigger: **tags `v*` only** publish the versioned multi-arch (amd64+arm64) image to
-  `ghcr.io/fmaass/teedy-docs`; `main` publishes `latest`; `release/**` is smoke-boot only, no push.
+  `ghcr.io/fmaass/teedy-docs`; `release/**` is smoke-boot only, no push.
+  A final tag also moves `latest` to the same digest, unless a higher final version tag exists.
+  `main` publishes `edge`, never `latest`.
 - **Host, stack path, hostnames and addresses are deployment-specific and deliberately not recorded
   here** — this file is public. Operators keep them in their own private notes; for this fork's
   maintainer they live in the untracked project context file.
@@ -143,7 +145,8 @@ before shipping.
 ## Acceptance probes
 
 1. Running container digest == published manifest digest (`docker inspect` RepoDigests vs
-   `docker buildx imagetools inspect`).
+   `docker buildx imagetools inspect`). On the registry, `latest` has the same index digest as
+   `vX.Y.Z` (exception: a fix on an older line, where `latest` stays on the highest version).
 2. `docker exec teedy curl -s http://localhost:8080/api/app` → `current_version` == release version.
 3. `DB_VERSION` row == expected level and document row count intact. The database is not a container on the app host: run the client inside the app container's network namespace, sourcing the stack `.env` silently — `docker run --rm --network container:teedy -e PGPASSWORD="$DB_PASSWORD" postgres:17 psql -h <db-host> -p <db-port> -U "$DB_USER" -d teedy -tAc "select cfg_value_c from t_config where cfg_id_c='DB_VERSION'"` (run `\d t_config` first).
 4. Representative real route: `/apidoc/` 200 with correct title, plus one authenticated API read
