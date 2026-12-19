@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures'
-import { ROUTE_ROOT, gotoRouteReady, expectShell } from './helpers'
+import { ROUTE_ROOT, gotoRouteReady, expectPanelLinks, expectShell } from './helpers'
+import { SHELL } from './shell'
 
 // Guest (passwordless) login. The guest button + passwordless login path ARE real UI
 // (Login.vue -> auth.login('guest', '')), but a fresh DB defaults GUEST_LOGIN=false
@@ -71,4 +72,11 @@ test('guest login button works once an admin enables it', async ({ browser, requ
   const body = await me.json()
   expect(body.anonymous).toBeFalsy()
   expect(body.username).toBe('guest')
+
+  // A guest has an account's navigation, not an administrator's.
+  if (SHELL === 'new') {
+    await expectPanelLinks(guestPage, 'closed')
+    await gotoRouteReady(guestPage, '/#/settings', ROUTE_ROOT.settingsHub)
+    await expectPanelLinks(guestPage, 'personal')
+  }
 })

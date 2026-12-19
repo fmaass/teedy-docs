@@ -9,6 +9,7 @@ import { stepRender, transitionSeverity, routeStatusSeverity, canStartRoute, sta
 import { useRouteActions } from '../../composables/useRouteActions'
 import { tagCountKeys } from '../../api/queryKeys'
 import { apiErrorDetail } from '../../utils/apiError'
+import { useTagFilterStore } from '../../stores/tagFilter'
 import { injectDocument } from './documentKey'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
@@ -114,7 +115,7 @@ async function submit(transition: RouteStepTransition) {
       // refetching the document into the generic not-found flow.
       invalidateTagCounts()
       toast.add({ severity: 'info', summary: t('ui.workflow.access_ended'), life: 4000 })
-      router.push({ name: 'documents' })
+      router.push(useTagFilterStore().listAsLeft())
       break
     case 'step-changed':
       // The route advanced under the user: refresh so they see the real current step, and inform.

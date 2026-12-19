@@ -40,7 +40,7 @@ function goBack() {
   if (returnTo.value) {
     router.push(returnTo.value)
   } else {
-    router.push({ name: 'documents' })
+    router.push(tagFilter.listAsLeft())
   }
 }
 
@@ -143,7 +143,7 @@ const coverThumbUrl = computed(() => {
 watch(error, (err) => {
   if (err) {
     toast.add({ severity: 'error', summary: t('ui.document_not_found'), life: 3000 })
-    router.push({ name: 'documents' })
+    router.push(tagFilter.listAsLeft())
   }
 })
 
@@ -191,7 +191,7 @@ function handleDelete() {
         // A deleted document drops its tags off the tree, subtree and facet counts (TEEDY-237).
         for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
         toast.add({ severity: 'success', summary: t('ui.document_deleted'), life: 2000 })
-        router.push({ name: 'documents' })
+        router.push(tagFilter.listAsLeft())
       } catch {
         toast.add({ severity: 'error', summary: t('ui.failed_delete_document'), life: 3000 })
       }

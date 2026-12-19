@@ -7,9 +7,9 @@ import { NAV_DESTINATIONS, destination, settingsSections } from './navigation'
 // The fixed list is written out here on purpose: adding, dropping or regrouping a destination has
 // to be a deliberate edit in two places, never a side effect of touching the registry.
 // [key, group, route name, required role, icon, label key, description key]
-type Row = [string, string, string, string, string | undefined, string, string | undefined]
+type Row = [string, string, string, string, string, string, string | undefined]
 const EXPECTED: Row[] = [
-  ['documents', 'main', 'documents', 'user', undefined, 'ui.documents', undefined],
+  ['documents', 'main', 'documents', 'user', 'pi pi-file', 'ui.documents', undefined],
   ['document-add', 'main', 'document-add', 'user', 'pi pi-plus', 'ui.add_document', undefined],
   ['tags', 'main', 'tags', 'user', 'pi pi-tags', 'ui.tags_page.title', undefined],
   ['settings-hub', 'main', 'settings-hub', 'user', 'pi pi-cog', 'ui.nav.settings', undefined],
@@ -81,7 +81,7 @@ describe('navigation registry', () => {
   it('shares an icon only between the three known pairs', () => {
     const byIcon = new Map<string, string[]>()
     for (const { key, icon } of NAV_DESTINATIONS) {
-      if (icon) byIcon.set(icon, [...(byIcon.get(icon) ?? []), key])
+      byIcon.set(icon, [...(byIcon.get(icon) ?? []), key])
     }
     const shared = [...byIcon.values()].filter((keys) => keys.length > 1).map((keys) => [...keys].sort())
     expect(shared.sort()).toEqual(SHARED_ICONS)

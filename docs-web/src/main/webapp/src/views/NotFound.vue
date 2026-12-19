@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../components/EmptyState.vue'
+import { useTagFilterStore } from '../stores/tagFilter'
 
 const { t } = useI18n()
+const tf = useTagFilterStore()
 </script>
 
 <template>
@@ -10,7 +12,7 @@ const { t } = useI18n()
     <h1>{{ t('ui.not_found.title') }}</h1>
     <EmptyState icon="pi pi-compass" :message="t('ui.not_found.message')">
       <!-- A real link rather than a button, so it can be opened in a new tab like any other. -->
-      <router-link :to="{ name: 'documents' }" class="p-button p-button-outlined not-found-link">
+      <router-link :to="tf.listAsLeft()" class="p-button p-button-outlined not-found-link">
         <i class="pi pi-arrow-left" aria-hidden="true" />
         <span>{{ t('ui.back_to_documents') }}</span>
       </router-link>

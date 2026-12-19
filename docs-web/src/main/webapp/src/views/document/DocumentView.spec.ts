@@ -171,6 +171,26 @@ async function mountView() {
   return wrapper
 }
 
+describe('DocumentView — after the document was deleted', () => {
+  it.each([
+    ['new', '/document?search=invoice'],
+    ['old', '/document'],
+  ])('the %s shell leads to %s', async (shell, expected) => {
+    localStorage.setItem('teedy-shell', shell)
+    try {
+      const wrapper = await mountView()
+      const store = useTagFilterStore()
+      store.debouncedText = 'invoice'
+      await wrapper.find('.doc-header-delete').trigger('click')
+      await confirmDangerMock.lastAccept!()
+      await flushPromises()
+      expect(router.currentRoute.value.fullPath).toBe(expected)
+    } finally {
+      localStorage.removeItem('teedy-shell')
+    }
+  })
+})
+
 describe('DocumentView — clickable header tag chips (#34)', () => {
   it('clicking an unselected tag chip selects the tag and navigates to the filtered list', async () => {
     const wrapper = await mountView()

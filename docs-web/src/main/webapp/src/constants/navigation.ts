@@ -10,8 +10,8 @@ export type SettingsGroupKey = 'personal' | 'access' | 'content' | 'system'
 
 interface NavRecord {
   key: string
-  /** Full PrimeIcons class. Absent for Documents, which is reached through the instance brand. */
-  icon?: string
+  /** Full PrimeIcons class. */
+  icon: string
   labelKey: string
   /** The wording for a link that stands alone, where the bare title would not say what it does. */
   actionLabelKey?: string
@@ -33,7 +33,7 @@ export interface SettingsDestination extends NavRecord {
 export type NavDestination = MainDestination | SettingsDestination
 
 const RECORDS = [
-  { key: 'documents', group: 'main', labelKey: 'ui.documents', routeName: 'documents', requiredRole: 'user' },
+  { key: 'documents', group: 'main', icon: 'pi pi-file', labelKey: 'ui.documents', routeName: 'documents', requiredRole: 'user' },
   { key: 'document-add', group: 'main', icon: 'pi pi-plus', labelKey: 'ui.add_document', routeName: 'document-add', requiredRole: 'user' },
   { key: 'tags', group: 'main', icon: 'pi pi-tags', labelKey: 'ui.tags_page.title', actionLabelKey: 'ui.manage_tags', routeName: 'tags', requiredRole: 'user' },
   { key: 'settings-hub', group: 'main', icon: 'pi pi-cog', labelKey: 'ui.nav.settings', routeName: 'settings-hub', requiredRole: 'user' },

@@ -160,6 +160,7 @@
     "manage_tags": "Gestisci i tag",
     "more_tags": "{count} tag in più",
     "resize_panel": "Ridimensiona il pannello dei tag",
+    "resize_navigation": "Ridimensiona il pannello di navigazione",
     "skip_to_content": "Vai al contenuto",
     "back_to_tags": "Torna ai tag",
     "failed_to_load": "Impossibile caricare {item}",

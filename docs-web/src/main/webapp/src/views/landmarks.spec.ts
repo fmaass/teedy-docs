@@ -156,22 +156,39 @@ describe.each(SHELLS)('landmarks of the %s shell', (shell) => {
     expect(router.currentRoute.value.fullPath).toBe('/document?search=invoice')
   })
 
-  it.each([
-    ['/document', [en.ui.nav.primary]],
-    ['/tag', [en.ui.tags_page.title, en.ui.nav.primary]],
-    ['/settings/account', [en.ui.nav.settings, en.ui.nav.primary]],
-  ])('labels every navigation in the side panel on %s', async (path, labels) => {
-    await open(path)
+  // The new shell has one navigation that opens at the current section, the old one swaps in a second.
+  it.each(
+    shell === 'new'
+      ? [
+          ['/document', [en.ui.nav.primary]],
+          ['/tag', [en.ui.nav.primary]],
+          ['/settings/account', [en.ui.nav.primary]],
+        ]
+      : [
+          ['/document', [en.ui.nav.primary]],
+          ['/tag', [en.ui.tags_page.title, en.ui.nav.primary]],
+          ['/settings/account', [en.ui.nav.settings, en.ui.nav.primary]],
+        ],
+  )('labels every navigation in the side panel on %s', async (path, labels) => {
+    await open(path as string)
     const navs = wrapper.find('aside.left-panel').findAll('nav')
     expect(navs.map((n) => n.attributes('aria-label'))).toEqual(labels)
   })
 
-  it.each([
-    ['/settings/users', [['/settings/users', 'page'], ['/settings', 'true']]],
+  it.each<[string, string[][]]>([
+    ...(shell === 'new'
+      ? ([
+          ['/settings/users', [['/settings', 'true'], ['/settings/users', 'page']]],
+          ['/tag', [['/tag', 'page']]],
+          ['/history', [['/history', 'page']]],
+        ] as [string, string[][]][])
+      : ([
+          ['/settings/users', [['/settings/users', 'page'], ['/settings', 'true']]],
+          ['/tag', [['/tag', 'page'], ['/tag', 'page']]],
+          ['/history', []],
+        ] as [string, string[][]][])),
     ['/settings', [['/settings', 'page']]],
-    ['/tag', [['/tag', 'page'], ['/tag', 'page']]],
     ['/tag/some-tag', [['/tag', 'true']]],
-    ['/history', []],
     // Not-found screens whose address only starts like a section.
     ['/settings-unknown', []],
     ['/tagged', []],
@@ -189,12 +206,14 @@ describe.each(SHELLS)('landmarks of the %s shell', (shell) => {
     await wrapper.find(`button[aria-label="${en.ui.menu}"]`).trigger('click')
     await flushPromises()
     const navs = Array.from(document.querySelectorAll('.mobile-panel-drawer nav'))
-    expect(navs.map((n) => n.getAttribute('aria-label'))).toEqual([en.ui.nav.settings, en.ui.nav.primary])
+    expect(navs.map((n) => n.getAttribute('aria-label'))).toEqual(
+      shell === 'new' ? [en.ui.nav.primary] : [en.ui.nav.settings, en.ui.nav.primary],
+    )
     const current = Array.from(document.querySelectorAll('.mobile-panel-drawer nav a[aria-current]'))
-    expect(current.map((a) => [a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual([
-      ['#/settings/users', 'page'],
-      ['#/settings', 'true'],
-    ])
+    const marked = [['#/settings/users', 'page'], ['#/settings', 'true']]
+    expect(current.map((a) => [a.getAttribute('href'), a.getAttribute('aria-current')])).toEqual(
+      shell === 'new' ? marked.reverse() : marked,
+    )
   })
 })
 
@@ -262,7 +281,7 @@ describe.each(SHELLS)('one page heading per screen in the %s shell', (shell) => 
     await router.push(`/document/view/${DOC_ID}/content`)
     const push = vi.spyOn(router, 'push').mockResolvedValue(undefined)
     await open(`/document/view/${DOC_ID}/content`)
-    expect(push).toHaveBeenLastCalledWith({ name: 'documents' })
+    expect(push).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'documents' }))
     expect(pageHeadings()).toEqual([en.ui.document_not_found])
     push.mockRestore()
   })

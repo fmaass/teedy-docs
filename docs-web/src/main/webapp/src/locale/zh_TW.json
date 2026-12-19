@@ -160,6 +160,7 @@
     "manage_tags": "管理標籤",
     "more_tags": "還有 {count} 個標籤",
     "resize_panel": "調整標籤面板大小",
+    "resize_navigation": "調整導覽面板大小",
     "skip_to_content": "跳至內容",
     "back_to_tags": "返回標籤",
     "failed_to_load": "無法載入 {item}",

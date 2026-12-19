@@ -1,4 +1,6 @@
-import { test, expect, request as pwRequest, type Page } from './fixtures'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test, expect, request as pwRequest, type APIRequestContext, type Page } from './fixtures'
 import {
   unique,
   uniqueTag,
@@ -6,12 +8,14 @@ import {
   deleteTagApi,
   tagTreePanel,
   closeNav,
+  openNav,
   toggleTagFilter,
   expectTagNodeState,
   gotoRouteReady,
   expectRouteReady,
   ROUTE_ROOT,
 } from './helpers'
+import { SHELL } from './shell'
 
 // One browser tab, two accounts. The login screen never opens in a document an account has worked in:
 // the document is replaced first, which ends whatever the first account still had running (a request
@@ -290,4 +294,115 @@ test('reopening a filtered list after signing out and in again applies its filte
 
   await expectTagNodeState(page, aliceTag, { pressed: 'true' })
   await expect(page, 'the filter stays in the URL').toHaveURL(new RegExp(`tags=${tagId}`))
+})
+
+// What one account owns: a document with a picture, and a saved filter that finds it.
+async function seedBelongings(request: APIRequestContext, owner: string) {
+  const title = unique(`${owner} document`)
+  const fileName = `${unique(owner)}.png`
+  const filterName = unique(`${owner} filter`)
+  const doc = await request.put('/api/document', { form: { title, language: 'eng' } })
+  expect(doc.ok(), `${owner}'s document`).toBeTruthy()
+  const docId = (await doc.json()).id as string
+  const file = await request.put('/api/file', {
+    multipart: {
+      id: docId,
+      file: { name: fileName, mimeType: 'image/png', buffer: readFileSync(join(import.meta.dirname, 'fixtures', 'wide.png')) },
+    },
+  })
+  expect(file.ok(), `${owner}'s picture`).toBeTruthy()
+  const fileId = (await file.json()).id as string
+  const filter = await request.put('/api/savedfilter', { form: { name: filterName, query: `search=${owner}` } })
+  expect(filter.ok(), `${owner}'s saved filter`).toBeTruthy()
+  return { title, fileName, filterName, docId, fileId }
+}
+
+test('the next account on the same tab never sees the documents, previews or saved filters of the previous one', async ({
+  page: admin,
+  browser,
+  baseURL,
+  cleanup,
+}) => {
+  test.skip(SHELL !== 'new', 'only the new shell keeps the saved filters on screen')
+  test.slow()
+  const alice = unique('swp').replace(/[^a-z0-9]/gi, '').toLowerCase()
+  const bob = unique('swq').replace(/[^a-z0-9]/gi, '').toLowerCase()
+  await createUserApi(admin, alice)
+  cleanup.defer('delete the first account', () => deleteUserApi(admin.request, alice))
+  await createUserApi(admin, bob)
+  cleanup.defer('delete the second account', () => deleteUserApi(admin.request, bob))
+
+  const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  cleanup.defer('close the shared tab context', () => ctx.close())
+  const page = await ctx.newPage()
+
+  // --- Alice has her document with its picture on screen, and her filter in the panel ---
+  await gotoRouteReady(page, '/#/login', ROUTE_ROOT.login)
+  await signInOnCurrentForm(page, alice)
+  const hers = await seedBelongings(page.request, alice)
+  await page.reload()
+  await expectRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
+  await expect(page.getByText(hers.title).first()).toBeVisible()
+  await expect((await openNav(page)).getByRole('link', { name: hers.filterName })).toBeVisible()
+  await closeNav(page)
+  await gotoRouteReady(page, `/#/document/view/${hers.docId}/content`, ROUTE_ROOT.documentContent)
+  await expect(page.getByRole('img', { name: hers.fileName })).toBeVisible()
+
+  const bobApi = await pwRequest.newContext({ baseURL })
+  cleanup.defer('dispose Bob’s API context', () => bobApi.dispose())
+  const bobLogin = await bobApi.post('/api/user/login', { form: { username: bob, password: PASSWORD } })
+  expect(bobLogin.ok(), 'Bob’s API login').toBeTruthy()
+  const his = await seedBelongings(bobApi, bob)
+
+  // From the first line of every document that follows, anything of hers in the page is written down,
+  // attributes included. It stays written down when it is gone again a moment later.
+  const traces: string[] = []
+  await ctx.exposeFunction('__reportTrace', (what: string) => traces.push(what))
+  await ctx.addInitScript((needles) => {
+    const report = (window as unknown as { __reportTrace: (what: string) => void }).__reportTrace
+    new MutationObserver(() => {
+      const html = document.documentElement.outerHTML
+      for (const needle of needles) if (html.includes(needle)) report(needle)
+    }).observe(document, { subtree: true, childList: true, characterData: true, attributes: true })
+  }, Object.values(hers))
+  await markDocument(page)
+  await page.getByRole('button', { name: 'Logout' }).click()
+  await expectFormInFreshDocument(page)
+
+  // --- Bob's answers are held back, so whatever is on screen meanwhile is not his ---
+  const asked = { filters: 0, list: 0 }
+  const requestedOfHers: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes(hers.docId) || request.url().includes(hers.fileId)) requestedOfHers.push(request.url())
+  })
+  let release: () => void = () => {}
+  const released = new Promise<void>((resolve) => (release = resolve))
+  await page.route(/\/api\/(savedfilter|document\/list|document\/[0-9a-f-]{36}|file\/)/, async (route) => {
+    if (route.request().url().includes('/savedfilter')) asked.filters++
+    if (route.request().url().includes('/document/list')) asked.list++
+    await released
+    await route.continue().catch(() => {})
+  })
+  await signInOnCurrentForm(page, bob)
+  await expect(page.locator(ROUTE_ROOT.documentList)).toBeVisible()
+  await expect.poll(() => Math.min(asked.filters, asked.list), { message: 'both are asked for again' }).toBeGreaterThan(0)
+  const waiting = await openNav(page)
+  await expect(waiting.getByRole('link', { name: 'Documents', exact: true })).toBeVisible()
+  await expect(waiting.locator('.panel-filter')).toHaveCount(0)
+  await closeNav(page)
+
+  release()
+  await expect(page.getByText(his.title).first()).toBeVisible()
+  const panel = await openNav(page)
+  await expect(panel.locator('.panel-filter')).toHaveText([his.filterName])
+  await closeNav(page)
+  await gotoRouteReady(page, `/#/document/view/${his.docId}/content`, ROUTE_ROOT.documentContent)
+  await expect(page.getByRole('img', { name: his.fileName })).toBeVisible()
+
+  expect(traces, 'nothing of the first account was in the page at any moment').toEqual([])
+  expect(requestedOfHers, 'and nothing of hers was asked for').toEqual([])
+
+  // The watch itself works: her own session still shows what it looks for.
+  await page.evaluate((title) => document.body.append(title), hers.title)
+  await expect.poll(() => traces).toContain(hers.title)
 })

@@ -1,17 +1,24 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch, nextTick, onScopeDispose } from 'vue'
-import { useRouter, useRoute, isNavigationFailure, NavigationFailureType } from 'vue-router'
+import {
+  useRouter, useRoute, isNavigationFailure, NavigationFailureType, type LocationQuery, type RouteLocationRaw,
+} from 'vue-router'
 import { useQuery } from '@tanstack/vue-query'
 import { listTags, getTagStats, getTagFacets, getTagCoOccurrence, isMetaTag, type Tag, type CoOccurrencePair } from '../api/tag'
 import { useCoOccurrenceTree } from '../composables/useCoOccurrenceTree'
 import { queryKeys } from '../api/queryKeys'
 import { FILTER_KEYS } from '../utils/savedFilterQuery'
+import { readShell } from '../shellPreference'
 import { readDeviceSetting, writeDeviceSetting } from '../utils/deviceStorage'
 import { onSessionReset } from '../sessionReset'
 
 export const useTagFilterStore = defineStore('tagFilter', () => {
   const router = useRouter()
   const route = useRoute()
+
+  // The old shell lets the filter outlive the address: entering the list from a screen without a filter
+  // in its address does not count as a change there. Read once, like the shell itself.
+  const addressIsTheFilter = readShell() === 'new'
 
   const selectedTagIds = ref(new Set<string>())
   const excludedTagIds = ref(new Set<string>())
@@ -362,7 +369,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
    * from this one function so a filter dimension (notably `exclude`) can never
    * be dropped in one site but preserved in another.
    */
-  function buildFilterQuery(): Record<string, string> {
+  function buildFilterQuery(carried: LocationQuery = route.query): Record<string, string> {
     const query: Record<string, string> = {}
     if (selectedTagIds.value.size) query.tags = [...selectedTagIds.value].join(',')
     if (excludedTagIds.value.size) query.exclude = [...excludedTagIds.value].join(',')
@@ -376,7 +383,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     // key present in the current route query. Contract: only the scalar string
     // "me" activates; arrays/empty/unknown values are inactive and canonicalized
     // away (never re-emitted).
-    if (route.query.workflow === 'me') query.workflow = 'me'
+    if (carried.workflow === 'me') query.workflow = 'me'
     // `favorites=me` (the "Favorites" filter) is likewise component-owned by
     // DocumentList, NOT this serializer — but the canonical URL rewrite (syncUrl)
     // builds from this one function. Without preserving it here, a tag/text/mode
@@ -384,7 +391,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     // DocumentList's route watcher would then disable it. Same validated contract
     // as workflow: only the scalar string "me" survives; everything else is
     // canonicalized away.
-    if (route.query.favorites === 'me') query.favorites = 'me'
+    if (carried.favorites === 'me') query.favorites = 'me'
     // `filter=<id>` (#297) is the APPLIED saved filter's IDENTITY — owned by
     // SavedFilters.vue, and not a filter dimension: it constrains nothing. It is what
     // lets an EDITED saved filter still name the filter it was loaded from ("modified")
@@ -398,11 +405,33 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     // while at least one real dimension remains: clearing the filter takes it out of the
     // URL with it. `favorites` is deliberately not such a dimension (#209) — it cannot
     // keep a dangling id alive.
-    const filterId = route.query.filter
+    const filterId = carried.filter
     if (typeof filterId === 'string' && filterId !== '' && FILTER_KEYS.some((k) => k in query)) {
       query.filter = filterId
     }
     return query
+  }
+
+  // The query the list had when it was last on screen. The route of another screen does not carry the
+  // dimensions that live in the address alone.
+  const lastListQuery = ref<LocationQuery>({})
+  watch(
+    () => (route.name === 'documents' ? route.query : null),
+    (query) => {
+      if (query) lastListQuery.value = query
+    },
+    { immediate: true, flush: 'sync' },
+  )
+
+  /**
+   * Where a screen leads that returns to the list without having said anything about its filter. The old
+   * shell keeps the filter without showing it in the address.
+   */
+  function listAsLeft(): RouteLocationRaw {
+    if (!addressIsTheFilter) return { name: 'documents' }
+    // Until its tags have loaded, a list that was opened by address is known by that address only.
+    const query = hydrating.value ? { ...lastListQuery.value } : buildFilterQuery(lastListQuery.value)
+    return { name: 'documents', query }
   }
 
   function navigateToDocuments() {
@@ -417,7 +446,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
   // tags settle) would trigger syncUrl → router.replace with a query missing the
   // not-yet-resolved tags/exclude, dropping them from the URL before they can
   // hydrate. This closes the write-back feedback loop at its source.
-  let hydrating = false
+  const hydrating = ref(false)
 
   // True while a session reset's own state changes are being flushed (see below).
   let resettingSession = false
@@ -425,7 +454,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
   let routeAtSessionReset: unknown = null
 
   function syncUrl() {
-    if (hydrating || resettingSession) return
+    if (hydrating.value || resettingSession) return
     if (!route.path.startsWith('/document') || route.path.startsWith('/document/')) return
     router.replace({ name: 'documents', query: buildFilterQuery() })
   }
@@ -484,8 +513,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
   // only when that signature changes. The signature is committed ONLY once
   // hydration actually applied — if ids are present but the tags query has not
   // settled yet, it stays pending so the settled-signal watch retries.
-  function routeQuerySignature(): string {
-    const q = route.query
+  function routeQuerySignature(q: LocationQuery = route.query): string {
     return JSON.stringify([q.tags ?? '', q.exclude ?? '', q.mode ?? '', q.search ?? ''])
   }
 
@@ -509,7 +537,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     // (via `hydrating`) so the partial state initFromUrl writes before ids
     // resolve is never written back to the URL — otherwise unresolved
     // tags/exclude would be dropped from the query mid-hydration.
-    hydrating = true
+    hydrating.value = true
     // Commit the signature only if hydration COMPLETED. A false return means ids
     // were present but the tags query had not settled — leave the signature
     // pending AND `hydrating` true so the settled-signal retry finishes it.
@@ -519,7 +547,7 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     // that is the BL-024 no-rewrite-on-failure guarantee, not a stuck-true bug.
     if (initFromUrl()) {
       hydratedSignature = sig
-      hydrating = false
+      hydrating.value = false
     }
   }
 
@@ -527,6 +555,37 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     () => routeQuerySignature(),
     () => hydrateFromRoute(),
   )
+
+  // Whatever leads to the list, be it a link, the history of the browser or the app itself. The signature
+  // cannot tell, because a screen without a filter in its address has the same one as an unfiltered list,
+  // and so has a list that is only narrowed to an assignment. The router calls this before the list is on
+  // screen, so the list never asks for the previous filter.
+  if (addressIsTheFilter) {
+    let entry = history.state?.position
+    onScopeDispose(
+      router.afterEach((to, from, failure) => {
+        const sameEntry = history.state?.position === entry
+        if (!failure) entry = history.state?.position
+        if (to.name !== 'documents') return
+        if (failure) {
+          // A click on a link to the address that is already shown.
+          if (isNavigationFailure(failure, NavigationFailureType.duplicated)) dropPendingSearch()
+          return
+        }
+        // The list keeps its entry in the history when it writes a change of its own into its address.
+        // That says nothing new, and the user may be typing already.
+        const ownChange = from.name === 'documents' && sameEntry
+        if (!ownChange) dropPendingSearch()
+        if (!hydrating.value && routeQuerySignature() === routeQuerySignature(buildFilterQuery())) {
+          // Read again, it would be written back without the parts that only the address knows.
+          hydratedSignature = routeQuerySignature()
+        } else if (!ownChange) {
+          hydratedSignature = null
+          hydrateFromRoute()
+        }
+      }),
+    )
+  }
 
   // Drive hydration off the SETTLED signal, not `tags?.length`. `immediate: true`
   // runs it at store creation: even while the tags query is still in flight, this
@@ -552,6 +611,12 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     }, 300)
   })
 
+  /** For leaving the filter while its search is being typed: the text it has not searched for yet goes. */
+  function dropPendingSearch() {
+    clearTimeout(searchTimeout)
+    searchText.value = debouncedText.value
+  }
+
   // The filters are the signed-in account's own: its tag ids mean nothing (or something private) to
   // the next account on the same tab. The reset runs inside logout, while the document list may
   // still be the current route, so syncUrl is held off until the watchers it would trigger have
@@ -566,10 +631,11 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
       clearTimeout(searchTimeout)
       resettingSession = true
       hydratedSignature = null
-      hydrating = false
+      hydrating.value = false
       routeAtSessionReset = router.currentRoute.value
       manualExpandedKeys.value = {}
       restoreFilter = null
+      lastListQuery.value = {}
       clearFilters()
       void nextTick(() => {
         resettingSession = false
@@ -608,5 +674,6 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
     clearFilters,
     navigateToDocuments,
     buildFilterQuery,
+    listAsLeft,
   }
 })

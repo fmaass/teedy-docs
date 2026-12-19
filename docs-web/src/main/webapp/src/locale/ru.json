@@ -160,6 +160,7 @@
     "manage_tags": "Управление тегами",
     "more_tags": "Ещё {count} тегов",
     "resize_panel": "Изменить размер панели тегов",
+    "resize_navigation": "Изменить размер панели навигации",
     "skip_to_content": "Перейти к содержимому",
     "back_to_tags": "Назад к тегам",
     "failed_to_load": "Не удалось загрузить {item}",

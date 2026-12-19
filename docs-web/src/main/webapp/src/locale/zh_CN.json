@@ -160,6 +160,7 @@
     "manage_tags": "管理标签",
     "more_tags": "还有 {count} 个标签",
     "resize_panel": "调整标签面板大小",
+    "resize_navigation": "调整导航面板大小",
     "skip_to_content": "跳转到内容",
     "back_to_tags": "返回标签",
     "failed_to_load": "加载 {item} 失败",

@@ -160,6 +160,7 @@
     "manage_tags": "Gerir etiquetas",
     "more_tags": "Mais {count} etiquetas",
     "resize_panel": "Redimensionar painel de etiquetas",
+    "resize_navigation": "Redimensionar painel de navegação",
     "skip_to_content": "Saltar para o conteúdo",
     "back_to_tags": "Voltar às etiquetas",
     "failed_to_load": "Falha ao carregar {item}",

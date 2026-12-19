@@ -42,7 +42,13 @@ const OLD_SHELL_PARTS = {
 const PARTS: Record<ShellName, typeof OLD_SHELL_PARTS> = {
   old: OLD_SHELL_PARTS,
   // Still assembled from the same parts; what gets replaced is overridden here.
-  new: { ...OLD_SHELL_PARTS },
+  new: {
+    ...OLD_SHELL_PARTS,
+    // The one navigation opens the settings sections in place instead of exchanging its middle.
+    settingsNav: '.panel-settings',
+    settingsNavSection: '.panel-heading',
+    settingsNavLink: '.panel-link',
+  },
 }
 export const SHELL_PARTS = PARTS[SHELL]
 
@@ -63,6 +69,30 @@ const PUBLIC_ADDRESS = /^#\/(login|password-?reset|share|__component-gallery)([/
 /** The button that opens the navigation on a narrow screen; `name` for a run in another language. */
 export function menuButton(page: Page, name = 'Menu'): Locator {
   return page.getByRole('button', { name, exact: true })
+}
+
+const PANEL_LINKS = ['Documents', 'Manage tags', 'Trash', 'Activity history', 'Settings']
+const PERSONAL_LINKS = ['User account', 'API Keys']
+const ADMINISTRATION_LINKS = [
+  'Users', 'Groups', 'LDAP authentication', 'OIDC authentication',
+  'Custom metadata', 'Vocabularies', 'Auto-tagging rules', 'Workflows',
+  'Configuration', 'Branding', 'Inbox scanning', 'Webhooks', 'Statistics', 'Monitoring',
+]
+
+/**
+ * The destinations the new shell offers on this screen, in order and nothing else. The list is written
+ * out and not read from the app, so that a destination cannot come or go unnoticed. Saved filters are
+ * the account's own and not part of it.
+ */
+export async function expectPanelLinks(page: Page, settings: 'closed' | 'personal' | 'all'): Promise<void> {
+  const expected = [
+    ...PANEL_LINKS,
+    ...(settings === 'closed' ? [] : PERSONAL_LINKS),
+    ...(settings === 'all' ? ADMINISTRATION_LINKS : []),
+  ]
+  const nav = (await openNav(page)).getByRole('navigation', { name: 'Main navigation' })
+  await expect(nav.locator('a:not(.panel-filter a)')).toHaveText(expected)
+  await closeNav(page)
 }
 
 /** The drawer itself, whether it is open or not. */

@@ -160,6 +160,7 @@
     "manage_tags": "Zarządzaj etykietami",
     "more_tags": "{count} więcej etykiet",
     "resize_panel": "Zmień rozmiar panelu etykiet",
+    "resize_navigation": "Zmień rozmiar panelu nawigacji",
     "skip_to_content": "Przejdź do treści",
     "back_to_tags": "Powrót do etykiet",
     "failed_to_load": "Nie udało się załadować {item}",
