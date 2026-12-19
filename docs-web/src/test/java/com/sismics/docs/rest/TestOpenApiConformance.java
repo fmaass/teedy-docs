@@ -38,7 +38,8 @@ public class TestOpenApiConformance extends BaseJerseyTest {
     // them on. -Dbuild.commit=<sha> and DOCS_GLOBAL_QUOTA=<bytes> on the Maven run put them in "default".
     private List<Case> appCases() {
         return List.of(
-                new Case("GET /app", "default", WebTarget::request),
+                // Optional in the document, because older servers do not send it; this server always does
+                new Case("GET /app", "default", WebTarget::request).showing("/capabilities/0"),
                 new Case("GET /app", "with footer links", api -> {
                     postAsAdmin("/app/footer_links", new Form()
                             .param("links", "[{\"label\":\"Imprint\",\"url\":\"https://example.com/imprint\"}]"));

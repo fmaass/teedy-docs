@@ -664,8 +664,8 @@ public class FileResource extends BaseResource {
     }
 
     /**
-     * Resolve the maximum upload size in bytes. Authoritative source is the
-     * DOCS_MAX_UPLOAD_SIZE environment variable (default 500MB). The
+     * Resolve the maximum upload size in bytes, which {@code GET /app} also reports. Authoritative
+     * source is the DOCS_MAX_UPLOAD_SIZE environment variable (default 500MB). The
      * {@code docs.max_upload_size} system property overrides it when set, providing a
      * deterministic test seam for the oversize enforcement path.
      *

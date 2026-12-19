@@ -9,6 +9,7 @@ import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.util.context.ThreadLocalContext;
 import com.sismics.util.filter.TokenBasedSecurityFilter;
 import com.sismics.util.jpa.EMF;
+import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
 import jakarta.persistence.EntityManager;
@@ -73,6 +74,7 @@ public class TestAppResource extends BaseJerseyTest {
         // disabled) is legal — do not assert a sign here.
         Assertions.assertTrue(json.containsKey("trash_retention_days"));
         Assertions.assertNotNull(json.getJsonNumber("trash_retention_days"));
+        Assertions.assertTrue(json.getJsonArray("capabilities").contains(Json.createValue("typed-api")));
 
         // Rebuild Lucene index
         Response response = target().path("/app/batch/reindex").request()

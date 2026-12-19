@@ -28,6 +28,7 @@ import com.sismics.docs.core.util.StatsBucketUtil;
 import com.sismics.docs.core.util.jpa.PaginatedList;
 import com.sismics.docs.core.util.jpa.PaginatedLists;
 import com.sismics.docs.rest.constant.BaseFunction;
+import com.sismics.docs.rest.util.ServerCapabilities;
 import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.exception.ForbiddenClientException;
 import com.sismics.rest.exception.ServerException;
@@ -142,6 +143,7 @@ public class AppResource extends BaseResource {
      * @apiSuccess {String} global_storage_current Global storage currently used (in bytes)
      * @apiSuccess {String} global_storage_quota Maximum global storage (in bytes)
      * @apiSuccess {Number} trash_retention_days Trash retention window in days before automatic purge
+     * @apiSuccess {String[]} capabilities Names of the optional features this server offers
      * @apiPermission none
      * @apiVersion 1.5.0
      *
@@ -190,14 +192,14 @@ public class AppResource extends BaseResource {
                 .add("global_storage_current", userDao.getGlobalStorageCurrent())
                 .add("tag_search_mode", tagSearchMode);
 
-        // Max upload size (from env or default 500MB)
-        String maxUploadStr = System.getenv("DOCS_MAX_UPLOAD_SIZE");
-        long maxUploadSize = maxUploadStr != null ? Long.parseLong(maxUploadStr) : 524288000L;
-        response.add("max_upload_size", maxUploadSize);
+        // The limit that uploads are checked against
+        response.add("max_upload_size", FileResource.resolveMaxUploadSize());
 
         // Trash retention window in days (single source of truth: TrashPurgeService),
         // surfaced so the SPA trash countdown reflects the configured window.
         response.add("trash_retention_days", TrashPurgeService.getRetentionDays());
+
+        response.add("capabilities", Json.createArrayBuilder(ServerCapabilities.current()));
 
         if (globalQuota > 0) {
             response.add("global_storage_quota", globalQuota);

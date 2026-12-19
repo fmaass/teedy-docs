@@ -98,6 +98,19 @@ Check the running version:
 curl https://teedy.example.com/api/app
 ```
 
+## Optional features
+
+`GET /api/app` lists the optional features of the server in `capabilities`, an array of names. Check for
+a name there before you use the feature, instead of comparing version numbers. Servers older than 3.9 do
+not send the array; treat that as an empty list. Ignore names you do not know.
+
+Some features depend on the server's configuration. Their names are listed only while the feature is
+available.
+
+| Name | Meaning |
+|------|---------|
+| `typed-api` | The server's own API document, `/apidoc/openapi.json`, marks the operations whose responses it describes in full. See [Typed responses](#typed-responses). |
+
 ## Typed responses
 
 An operation in `docs-web/src/main/webapp/public/apidoc/openapi.json` is *typed* when the

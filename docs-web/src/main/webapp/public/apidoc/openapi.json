@@ -5532,6 +5532,13 @@
             "format": "int32",
             "description": "Days a document stays in the trash; zero or less means it is never purged automatically"
           },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the optional features this server offers, sorted; absent on servers older than 3.9, which a client treats as an empty list"
+          },
           "global_storage_quota": {
             "type": "integer",
             "format": "int64",
