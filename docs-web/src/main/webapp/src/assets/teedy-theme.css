@@ -1,7 +1,7 @@
 /*
  * Teedy theme — built on PrimeVue Lara tokens.
  * Colors use --p-* variables so dark mode works automatically
- * via the .dark-mode selector configured in main.ts.
+ * via the .dark-mode selector configured in theme/primary.ts.
  */
 
 /* ── Global ── */
@@ -140,7 +140,7 @@ a:hover {
 /* ── Accessibility: visible keyboard focus (WCAG 2.4.7) ──
    Fallback outline for custom native buttons/links (.back-to-docs, .back-link,
    .related-pill, .pdf-fallback-link, …) that had no focus style. PrimeVue styles
-   live in @layer primevue (see main.ts); this rule is unlayered, so it would
+   live in @layer primevue (see theme/primary.ts); this rule is unlayered, so it would
    otherwise override PrimeVue's own focus rings regardless of :where() — exclude
    any element carrying a PrimeVue `p-*` class so only custom controls are touched. */
 :where(

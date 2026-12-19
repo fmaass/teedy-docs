@@ -14,7 +14,10 @@ vi.mock('../theme/presets', () => ({
 import { useThemeSwitch } from './useThemeSwitch'
 import { derivePrimaryScale, resetBrandPrimaryForTest, setBrandPrimary, teedyPrimary } from '../theme/primary'
 
-type ThemeConfig = { preset: { semantic: { primary: Record<string, string> } }; options: { darkModeSelector: string } }
+type ThemeConfig = {
+  preset: { semantic: { primary: Record<string, string> } }
+  options: { darkModeSelector: string; cssLayer: { name: string; order: string } }
+}
 
 function appliedPreset(): ThemeConfig {
   return primeVueConfig.theme as ThemeConfig
@@ -37,6 +40,12 @@ describe('useThemeSwitch — a family switch must not discard the brand colour (
       // The regression this pins: the switch used to rebuild the preset with the hard-coded
       // stock scale, so picking any family silently reverted a branded instance to Teedy blue.
       expect(appliedPreset().preset.semantic.primary, `family ${family}`).toMatchObject(branded)
+      // Without the layer PrimeVue's rules compete with the app's unlayered CSS on specificity, so
+      // a switched theme looked different from the same theme after a reload.
+      expect(appliedPreset().options.cssLayer, `family ${family}`).toEqual({
+        name: 'primevue',
+        order: 'primevue',
+      })
     }
   })
 
