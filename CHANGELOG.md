@@ -13,9 +13,12 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
   - `ssl` with a value that is neither `true`, `false` nor empty, for example `ssl=require`, while `sslmode` is not set. The old driver did not enforce encryption in this case. Use `sslmode=require` or a stricter mode instead.
   - `sslNegotiation=direct`, if a proxy in front of the database handles the encryption and does not announce the `postgresql` protocol (ALPN).
   - `requireAuth`, if it names no method or excludes every method.
+- Jetty moves to 12.1.16, which fixes several published vulnerabilities.
 
 ### Changed
 - The container tag `latest` now always means the newest release. Until now it followed the main branch, which carries unfinished work. Builds of the main branch are published as `edge`: if you want them, change your image tag from `latest` to `edge`. For production, a pinned version tag is still recommended.
+- WebP pictures that need more than 512 MB of memory once decoded, or more than half of the memory Teedy may use, are no longer decoded. For such a picture, of about 130 megapixels or more, no new thumbnail is made and no text is recognized (processing it again also drops text recognized earlier), and exporting its document as a PDF fails; the file itself stays as it is and can be downloaded. To raise the limit, set the Java system property `com.twelvemonkeys.imageio.maxImageBytes`.
+- Lucene moves to 10.6.1. The search index is used as it is. If you go back to an older release afterwards, Teedy rebuilds the index from the database at the next start.
 
 ## [3.8.11] - 2026-12-19
 
