@@ -13,7 +13,10 @@ ENV JAVA_OPTIONS="-Dfile.encoding=UTF-8 -Xms512m -Xmx2g -XX:+UseG1GC -XX:MaxGCPa
 ENV JETTY_VERSION=12.1.11
 ENV JETTY_HOME=/opt/jetty
 
+# The pinned base image keeps the package versions it was built with, so a fix Ubuntu has already
+# published is missing until the base is rebuilt. The upgrade picks those fixes up at build time.
 RUN apt-get update && \
+    apt-get -y -q upgrade && \
     apt-get -y -q --no-install-recommends install \
     procps curl unzip wget tzdata openjdk-25-jre-headless \
     ffmpeg \

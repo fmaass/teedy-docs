@@ -233,7 +233,7 @@ CodeQL baseline finding (`.github/baselines/codeql-known.json`):
 
 **(c) Currently baselined findings and their remediation.** Every baseline entry carries a
 near-term `expires` that forces re-triage (CodeQL entries: **2027-03-17**, last re-triaged
-2026-12-17; the Trivy shadow-utils exception: **2027-03-17**):
+2026-12-17):
 
 - **SAST (CodeQL):** 23 entries in `codeql-known.json` (count confirmed against the 2026-12-17
   re-triage, one-to-one with the analysed SARIF), one per finding dispositioned
@@ -244,9 +244,9 @@ near-term `expires` that forces re-triage (CodeQL entries: **2027-03-17**, last 
   never retained). The one finding the triage dispositioned **FIXED** (implicit-cast) was
   remediated in code and is not baselined.
 - **Dependency CVEs (Trivy image):** the itext exception was retired when OpenPDF replaced
-  iText. `trivy-image-exceptions.json` holds a single entry, **CVE-2026-150246** in the base
-  image's `login`/`passwd` (shadow-utils), which Ubuntu 24.04 has not fixed. It is tracked in
-  **GitHub #302**.
+  iText, and the one for **CVE-2026-150246** in the base image's `login`/`passwd` when Ubuntu
+  published the fix and the image build started upgrading the base packages (GitHub #302).
+  `trivy-image-exceptions.json` currently has **zero** exceptions.
 - **Trivy fs:** `trivy-exceptions.json` currently has **zero** exceptions.
 
 **(d) Adding or re-anchoring a CodeQL baseline id.** The gate computes the id as

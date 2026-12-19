@@ -12,16 +12,5 @@
     ]
   },
   "recorded": "2026-07-15",
-  "exceptions": [
-    {
-      "id": "CVE-2026-150246",
-      "finding": "login, passwd (shadow-utils 1:4.13+dfsg1-4ubuntu3.2, ubuntu 24.04 base)",
-      "reason": "Ubuntu 24.04 ships no fixed shadow-utils build (Trivy status: affected, no fixed version); login and passwd are essential packages of the base image and cannot be removed",
-      "owner": "fmaass",
-      "introduced": "2026-12-17",
-      "expires": "2027-03-17",
-      "compensating_control": "The flaw needs a privileged process to pass an attacker-controlled --prefix= argument to an account-management tool. The container runs only Jetty, as the unprivileged jetty user (shell /bin/false); no root process, AccountsService or login daemon runs, so nothing privileged ever invokes useradd/usermod/groupadd (those run once, at image build). Every setuid shadow tool in the image (passwd, chfn, chsh, chage, expiry, gpasswd, newgrp) refuses --prefix: newgrp prints its usage, the others reject it as an unrecognized option, and the container offers no interactive login.",
-      "removal_issue": "#302"
-    }
-  ]
+  "exceptions": []
 }
