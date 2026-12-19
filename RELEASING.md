@@ -10,6 +10,7 @@ Read by the `/release` skill (Step 0). Facts only; procedure lives in the skill.
 | Child pom parents | `docs-core/pom.xml`, `docs-web/pom.xml`, `docs-web-common/pom.xml` — `<parent><version>` |
 | Webapp | `docs-web/src/main/webapp/package.json` (+ `package-lock.json` version fields) |
 | About dialog | `docs-web/src/main/webapp/src/components/aboutHighlights.ts` `HIGHLIGHTS_VERSION` (guard-tested against root pom) |
+| API spec | `docs-web/src/main/webapp/public/apidoc/openapi.json` `info.version` (checked against the root pom by `scripts/check-openapi-parity.mjs`) |
 | README | image-pin examples + "Latest stable version" line |
 | db.version | `config.properties` in docs-core **and** docs-web dev + prod overlays (3 files, only when a migration ships) |
 

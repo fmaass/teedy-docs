@@ -20,6 +20,9 @@
 //     (openapi-multivaluedmap-checklist.json) which lists their expected
 //     documented parameter names; the script enforces both directions.
 //
+// It also compares info.version with the project version in the root pom.xml, so a
+// release cannot publish a spec that names another version.
+//
 // Usage:
 //   node scripts/check-openapi-parity.mjs            # verify (exit 1 on drift)
 //   node scripts/check-openapi-parity.mjs --dump     # print derived surface as JSON
@@ -45,6 +48,10 @@ const resourceDirs = [
 const specPath = process.env.OPENAPI_SPEC_PATH
   ? resolve(process.env.OPENAPI_SPEC_PATH)
   : join(repoRoot, 'docs-web/src/main/webapp/public/apidoc/openapi.json');
+// The counterpart for the version comparison, also only for the negative-control test.
+const pomPath = process.env.OPENAPI_POM_PATH
+  ? resolve(process.env.OPENAPI_POM_PATH)
+  : join(repoRoot, 'pom.xml');
 const checklistPath = join(scriptDir, 'openapi-multivaluedmap-checklist.json');
 const contractPath = join(scriptDir, 'openapi-contract.json');
 
@@ -382,6 +389,52 @@ function checkContract(spec, contract) {
   return { checkedCodes, checkedRequired, endpointCount: Object.keys(endpoints).length };
 }
 
+// One piece of an XML document: a comment, a processing instruction, CDATA, a tag or text.
+const XML_PIECE =
+  /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<(\/?)([\w:.-]+)(?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*\s*(\/?)>|([^<]+)/y;
+
+/**
+ * The text of project/version in the root pom, so not the version of a parent, dependency or
+ * plugin. Null when there is none, when there are several or when the elements do not nest.
+ */
+function readPomVersion() {
+  const pom = readFileSync(pomPath, 'utf8');
+  const open = [];
+  const versions = [];
+  let roots = 0;
+  XML_PIECE.lastIndex = 0;
+  while (XML_PIECE.lastIndex < pom.length) {
+    const piece = XML_PIECE.exec(pom);
+    if (!piece) return null;
+    const [, closing, name, selfClosing, text] = piece;
+    if (name && closing) {
+      if (open.pop() !== name) return null;
+    } else if (name) {
+      if (open.length === 0) roots++;
+      open.push(name);
+      if (open.join('/') === 'project/version') versions.push('');
+      if (selfClosing) open.pop();
+    } else if (text) {
+      if (open.length === 0 && text.trim()) return null;
+      if (open.join('/') === 'project/version') versions[versions.length - 1] += text;
+    }
+  }
+  if (open.length > 0 || roots !== 1 || versions.length !== 1) return null;
+  return versions[0].trim() || null;
+}
+
+function checkVersion(spec) {
+  const pomVersion = readPomVersion();
+  const specVersion = spec.info && spec.info.version;
+  if (!pomVersion) {
+    fail(`Could not read the project <version> from ${pomPath}.`);
+  } else if (specVersion !== pomVersion) {
+    fail(
+      `info.version is ${JSON.stringify(specVersion)} in the spec but the project version in pom.xml is "${pomVersion}".`
+    );
+  }
+}
+
 function main() {
   const dump = process.argv.includes('--dump');
   const { endpoints } = loadSurface();
@@ -477,10 +530,13 @@ function main() {
   //    and required request bodies/fields, enforced bidirectionally.
   const contractStats = checkContract(spec, contract);
 
+  // 5. The spec names the version it ships with.
+  checkVersion(spec);
+
   if (errors.length > 0) {
     console.error(
       `\nOpenAPI parity FAILED: ${errors.length} problem(s). ` +
-        `The spec at docs-web/src/main/webapp/public/apidoc/openapi.json is out of sync with the REST resources.`
+        `The spec at docs-web/src/main/webapp/public/apidoc/openapi.json is out of sync with the REST resources or the project version.`
     );
     process.exit(1);
   }
