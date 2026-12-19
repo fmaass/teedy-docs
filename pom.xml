@@ -68,7 +68,7 @@
     <com.twelvemonkeys.imageio.version>3.13.1</com.twelvemonkeys.imageio.version>
     <com.levigo.jbig2.levigo-jbig2-imageio.version>2.0</com.levigo.jbig2.levigo-jbig2-imageio.version>
     <com.github.jai-imageio.jai-imageio-jpeg2000.version>1.4.0</com.github.jai-imageio.jai-imageio-jpeg2000.version>
-    <org.postgresql.postgresql.version>42.7.13</org.postgresql.postgresql.version>
+    <org.postgresql.postgresql.version>42.7.15</org.postgresql.postgresql.version>
     <com.icegreen.greenmail.version>1.6.15</com.icegreen.greenmail.version>
     <org.jsoup.jsoup.version>1.23.2</org.jsoup.jsoup.version>
     <com.googlecode.owasp-java-html-sanitizer.version>20260101.1</com.googlecode.owasp-java-html-sanitizer.version>
