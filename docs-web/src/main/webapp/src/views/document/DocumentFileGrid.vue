@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
+import type { Component, VNode } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { getFileUrl } from '../../api/file'
 import AccessCountBadge from '../../components/AccessCountBadge.vue'
+import CoverBadge from '../../components/CoverBadge.vue'
 import FileActionMenu, { type FileActionTarget } from '../../components/FileActionMenu.vue'
 import type { PreviewFile } from '../../components/FilePreviewDialog.vue'
 import { displayName } from '../../utils/fileName'
@@ -36,6 +37,8 @@ const emit = defineEmits<{
   setCover: [file: FileActionTarget]
   clearCover: [file: FileActionTarget]
   move: [file: FileActionTarget]
+  // The rename field was closed with the keyboard, saved or not.
+  renameClosed: [fileId: string]
   rotateLeft: [file: RotatableFile]
   rotateRight: [file: RotatableFile]
   rotate: [file: RotatableFile, degrees: number]
@@ -61,6 +64,15 @@ const {
   onGridDragEnd,
   onGridClickCapture,
 } = props.grid
+
+function closeRename(fileId: string, save: boolean) {
+  if (save) commitGridRename(fileId)
+  else cancelGridRename()
+  emit('renameClosed', fileId)
+}
+
+// `autofocus` alone is no help: browsers honour it once per page.
+const focusField = ({ el }: VNode) => (el as HTMLElement).focus()
 
 function isImage(mime: string) {
   return mime.startsWith('image/')
@@ -180,14 +192,16 @@ function fileIcon(mime: string) {
           >
             <i class="pi pi-bars" aria-hidden="true" />
           </span>
+          <CoverBadge v-if="coverFileId === file.id" class="file-card-cover" />
           <InputText
             v-if="gridRenamingId === file.id"
             v-model="gridRenameValue"
             class="grid-rename-input"
             size="small"
             autofocus
-            @keyup.enter="commitGridRename(file.id)"
-            @keyup.escape="cancelGridRename"
+            @vue:mounted="focusField"
+            @keyup.enter="closeRename(file.id, true)"
+            @keyup.escape="closeRename(file.id, false)"
             @blur="commitGridRename(file.id)"
           />
           <FileActionMenu
@@ -270,14 +284,16 @@ function fileIcon(mime: string) {
           >
             <i class="pi pi-bars" aria-hidden="true" />
           </span>
+          <CoverBadge v-if="coverFileId === file.id" class="file-card-cover" />
           <InputText
             v-if="gridRenamingId === file.id"
             v-model="gridRenameValue"
             class="grid-rename-input"
             size="small"
             autofocus
-            @keyup.enter="commitGridRename(file.id)"
-            @keyup.escape="cancelGridRename"
+            @vue:mounted="focusField"
+            @keyup.enter="closeRename(file.id, true)"
+            @keyup.escape="closeRename(file.id, false)"
             @blur="commitGridRename(file.id)"
           />
           <FileActionMenu
@@ -350,14 +366,16 @@ function fileIcon(mime: string) {
           >
             <i class="pi pi-bars" aria-hidden="true" />
           </span>
+          <CoverBadge v-if="coverFileId === file.id" class="file-card-cover" />
           <InputText
             v-if="gridRenamingId === file.id"
             v-model="gridRenameValue"
             class="grid-rename-input"
             size="small"
             autofocus
-            @keyup.enter="commitGridRename(file.id)"
-            @keyup.escape="cancelGridRename"
+            @vue:mounted="focusField"
+            @keyup.enter="closeRename(file.id, true)"
+            @keyup.escape="closeRename(file.id, false)"
             @blur="commitGridRename(file.id)"
           />
           <FileActionMenu
@@ -537,23 +555,9 @@ function fileIcon(mime: string) {
   border-top: 1px solid var(--p-content-border-color);
   min-height: 2.25rem;
 }
-/* The cluster WRAPS inside the card, at every viewport (#192).
-   A grid tile is `minmax(280px, 1fr)` inside a 960px-capped page, so a tile is ~336px wide
-   on a 360px phone and no wider on a large screen — while the worst-case writable PDF
-   cluster is TEN 36px controls. They cannot share one line, and because this is a flex row
-   the consequence is not an overflow some other rule would catch: the buttons SHRINK.
-   Measured against a deliberately unwrapped build at 360px: 30px per control instead of 36,
-   so every control in the grid becomes 17% smaller than the identical control in the list,
-   and the squeeze deepens with each control added until it clips outright.
-   Wrapping has to be set on `.file-action-menu` itself, not on this row: the menu is ONE
-   inline-flex child here, so a `flex-wrap` on the row alone would never break the icons.
-   The card has no fixed height, so it simply grows by a line.
-   e2e/file-list-geometry.spec.ts measures the painted control WIDTH at 360px and 393px. */
-.file-card-actions :deep(.file-action-menu) {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  row-gap: var(--teedy-file-card-actions-y);
-  min-width: 0;
+/* The mark of the cover. At the left end with the drag handle, or alone there for a reader. */
+.file-card-cover {
+  margin-right: auto;
 }
 /* Drag handle (#211). It sits at the LEFT end of the action row (`margin-right: auto`
    against the row's flex-end justification) so the action cluster keeps the right end it has
@@ -571,6 +575,10 @@ function fileIcon(mime: string) {
   min-width: 1.5rem;
   color: var(--p-text-muted-color);
   cursor: grab;
+}
+/* Next to the handle, not pushed away from it. */
+.file-card-drag-handle:has(+ .file-card-cover) {
+  margin-right: 0;
 }
 .file-card-drag-handle:active {
   cursor: grabbing;

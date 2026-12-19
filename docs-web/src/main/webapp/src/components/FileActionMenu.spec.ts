@@ -1,13 +1,16 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
+import { defineComponent, h, ref } from 'vue'
+import PrimeVue from 'primevue/config'
+import { chooseFileAction, fileActions, fileMenuButton, openFileMenu } from '../testing/fileMenu'
 import FileActionMenu from './FileActionMenu.vue'
+import { useFileMenuEntries } from './fileMenuEntries'
 
-// The per-file action menu is the reusable surface the file list (and, later,
-// #73 "Edit pages" / #117 "Upload new version") mount their per-file actions onto.
-// Its load-bearing contract: preview + copy-link + download + version history are always
-// available (read actions), while rename + delete + the cover action are gated on `writable`,
-// and an `extra` slot lets callers inject more writable-only actions. The cover action toggles
-// between "set as cover" (when this file is not the cover) and "remove as cover" (when it is).
+// The actions on one file, shared by the grid and the list: Preview and Download as buttons, the others in
+// a menu. Its load-bearing contract: preview, download, version history and copy-link are always
+// available (read actions), while the cover action, move, rename and delete are gated on `writable`, and
+// an `extra` slot lets callers add writable-only actions. The cover action toggles between "set as cover"
+// (when this file is not the cover) and "remove as cover" (when it is).
 // t() is stubbed to the key (with the interpolated name appended) so assertions target the
 // stable aria-label keys, not copy. getFileUrl/buildFileLink are dependencies, stubbed
 // deterministically.
@@ -28,13 +31,13 @@ const PREVIEW_LABEL = 'ui.file_view.open_file:report.pdf'
 
 function mountMenu(
   writable: boolean,
-  slots: Record<string, unknown> = {},
+  slots: Record<string, () => unknown> = {},
   isCover = false,
   target: { id: string; name: string | null; mimetype: string } = file,
 ) {
   return mount(FileActionMenu, {
     props: { file: target, writable, isCover, documentId: 'doc-7' },
-    global: { directives: { tooltip: {} } },
+    global: { plugins: [PrimeVue], directives: { tooltip: {} } },
     slots,
   })
 }
@@ -55,24 +58,25 @@ function stubClipboard(writeText: ((text: string) => Promise<void>) | null) {
   })
 }
 
-async function clickCopyLink(wrapper: ReturnType<typeof mountMenu>) {
-  await wrapper
-    .findAll('button')
-    .find((b) => b.attributes('aria-label') === 'ui.file_view.copy_link')!
-    .trigger('click')
-  await flushPromises()
-}
+const clickCopyLink = (wrapper: ReturnType<typeof mountMenu>) =>
+  chooseFileAction(wrapper.element, 'ui.file_view.copy_link')
 
-function labels(wrapper: ReturnType<typeof mountMenu>) {
-  return wrapper.findAll('button').map((b) => b.attributes('aria-label'))
-}
+const menuOf = async (wrapper: ReturnType<typeof mountMenu>) => fileActions(await openFileMenu(wrapper.element))
+
+const directLabels = (wrapper: ReturnType<typeof mountMenu>) =>
+  wrapper.findAll('button, a').map((control) => control.attributes('aria-label'))
+
+const MENU_LABEL = 'ui.file_view.more_actions:report.pdf'
 
 describe('FileActionMenu', () => {
-  it('writable, not the cover: exposes history, preview, copy-link, set-as-cover, move, rename and delete', () => {
-    const wrapper = mountMenu(true)
-    expect(labels(wrapper)).toEqual([
+  it('shows preview, download and the menu button, whatever the permission', () => {
+    expect(directLabels(mountMenu(true))).toEqual([PREVIEW_LABEL, 'download', MENU_LABEL])
+    expect(directLabels(mountMenu(false))).toEqual([PREVIEW_LABEL, 'download', MENU_LABEL])
+  })
+
+  it('writable, not the cover: the menu has history, copy-link, set-as-cover, move, rename and delete', async () => {
+    expect(await menuOf(mountMenu(true))).toEqual([
       'ui.versions.title',
-      PREVIEW_LABEL,
       'ui.file_view.copy_link',
       'ui.set_as_cover',
       'ui.move_file',
@@ -81,11 +85,9 @@ describe('FileActionMenu', () => {
     ])
   })
 
-  it('writable AND the current cover: offers remove-as-cover instead of set-as-cover', () => {
-    const wrapper = mountMenu(true, {}, true)
-    expect(labels(wrapper)).toEqual([
+  it('writable AND the current cover: offers remove-as-cover instead of set-as-cover', async () => {
+    expect(await menuOf(mountMenu(true, {}, true))).toEqual([
       'ui.versions.title',
-      PREVIEW_LABEL,
       'ui.file_view.copy_link',
       'ui.remove_as_cover',
       'ui.move_file',
@@ -94,52 +96,32 @@ describe('FileActionMenu', () => {
     ])
   })
 
-  it('read-only: exposes ONLY the read actions — no cover action, no rename, no delete', () => {
-    expect(labels(mountMenu(false))).toEqual([
-      'ui.versions.title',
-      PREVIEW_LABEL,
-      'ui.file_view.copy_link',
-    ])
+  it('read-only: the menu has ONLY the read actions — no cover action, no rename, no delete', async () => {
+    const read = ['ui.versions.title', 'ui.file_view.copy_link']
+    expect(await menuOf(mountMenu(false))).toEqual(read)
     // Even when this file is the cover, a read-only viewer gets no cover mutation.
-    expect(labels(mountMenu(false, {}, true))).toEqual([
-      'ui.versions.title',
-      PREVIEW_LABEL,
-      'ui.file_view.copy_link',
-    ])
+    expect(await menuOf(mountMenu(false, {}, true))).toEqual(read)
   })
 
-  it('emits versions/rename/delete with the file when the buttons are clicked', async () => {
+  it('loses the write actions when the document turns read-only while the menu is open', async () => {
     const wrapper = mountMenu(true)
-    const byLabel = (l: string) =>
-      wrapper.findAll('button').find((b) => b.attributes('aria-label') === l)!
-
-    await byLabel('ui.versions.title').trigger('click')
-    await byLabel('rename').trigger('click')
-    await byLabel('ui.remove_file').trigger('click')
-
-    expect(wrapper.emitted('versions')?.[0]).toEqual([file])
-    expect(wrapper.emitted('rename')?.[0]).toEqual([file])
-    expect(wrapper.emitted('delete')?.[0]).toEqual([file])
+    expect(await menuOf(wrapper)).toContain('rename')
+    await wrapper.setProps({ writable: false })
+    expect(await menuOf(wrapper)).toEqual(['ui.versions.title', 'ui.file_view.copy_link'])
   })
 
-  it('emits setCover when not the cover, clearCover when it is', async () => {
-    const notCover = mountMenu(true)
-    await notCover.findAll('button').find((b) => b.attributes('aria-label') === 'ui.set_as_cover')!.trigger('click')
-    expect(notCover.emitted('setCover')?.[0]).toEqual([file])
-    expect(notCover.emitted('clearCover')).toBeUndefined()
-
-    const cover = mountMenu(true, {}, true)
-    await cover.findAll('button').find((b) => b.attributes('aria-label') === 'ui.remove_as_cover')!.trigger('click')
-    expect(cover.emitted('clearCover')?.[0]).toEqual([file])
-    expect(cover.emitted('setCover')).toBeUndefined()
-  })
-
-  it('emits move with the file, and only when writable', async () => {
-    const wrapper = mountMenu(true)
-    await wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'ui.move_file')!.trigger('click')
-    expect(wrapper.emitted('move')?.[0]).toEqual([file])
-    // A read-only viewer never sees the move action.
-    expect(labels(mountMenu(false))).not.toContain('ui.move_file')
+  it.each([
+    ['ui.versions.title', 'versions', false],
+    ['ui.set_as_cover', 'setCover', false],
+    ['ui.remove_as_cover', 'clearCover', true],
+    ['ui.move_file', 'move', false],
+    ['rename', 'rename', false],
+    ['ui.remove_file', 'delete', false],
+  ])('%s emits %s with the file, and nothing else', async (action, event, isCover) => {
+    const wrapper = mountMenu(true, {}, isCover)
+    await chooseFileAction(wrapper.element, action)
+    const own = Object.entries(wrapper.emitted()).filter(([name]) => name !== 'click')
+    expect(own).toEqual([[event, [[file]]]])
   })
 
   // #178 — preview and download are READ actions: they live above the writable gate, so a
@@ -172,35 +154,23 @@ describe('FileActionMenu', () => {
   it('a null-named file falls back to the untitled label and an empty download filename', () => {
     const unnamed = { id: 'f9', name: null, mimetype: 'application/octet-stream' }
     const wrapper = mountMenu(true, {}, false, unnamed)
-    expect(labels(wrapper)).toContain('ui.file_view.open_file:ui.file_view.untitled')
+    expect(directLabels(wrapper)).toEqual([
+      'ui.file_view.open_file:ui.file_view.untitled',
+      'download',
+      'ui.file_view.more_actions:ui.file_view.untitled',
+    ])
     const anchor = wrapper.find('a')
     expect(anchor.attributes('download')).toBe('')
     expect(anchor.attributes('href')).toBe('/api/file/f9/data')
   })
 
-  // #192 — copy link. A READ action: it sits above the writable gate, between preview and
-  // download, so a read-only viewer can hand the exact file to a colleague. The recipient's
+  // #192 — copy link. A READ action: it sits above the writable gate, so a read-only viewer can
+  // hand the exact file to a colleague. The recipient's
   // authorization is unchanged (the document's own READ grant) — the link carries no token.
   describe('copy link (#192)', () => {
     beforeEach(() => {
       toastAdd.mockReset()
       stubClipboard(() => Promise.resolve())
-    })
-
-    it('sits between preview and download, in both writable and read-only mode', () => {
-      for (const writable of [true, false]) {
-        const wrapper = mountMenu(writable)
-        // The whole cluster in DOM order, anchors included — placement is the assertion.
-        const order = wrapper
-          .findAll('button, a')
-          .map((el) => el.attributes('aria-label'))
-        const preview = order.indexOf(PREVIEW_LABEL)
-        const copy = order.indexOf('ui.file_view.copy_link')
-        const download = order.indexOf('download')
-        expect(copy, `writable=${writable}: copy link is rendered`).toBeGreaterThan(-1)
-        expect(copy, `writable=${writable}: copy link follows preview`).toBeGreaterThan(preview)
-        expect(copy, `writable=${writable}: copy link precedes download`).toBeLessThan(download)
-      }
     })
 
     it('writes the buildFileLink URL for THIS document/file pair to the clipboard', async () => {
@@ -244,9 +214,58 @@ describe('FileActionMenu', () => {
   })
 
   it('renders the writable-only `extra` slot for callers to mount extra actions (#73/#117)', () => {
-    const slot = '<button class="extra-action" aria-label="extra">x</button>'
-    expect(mountMenu(true, { extra: slot }).find('.extra-action').exists()).toBe(true)
+    const extra = () => h('button', { class: 'extra-action' }, 'x')
+    expect(mountMenu(true, { extra }).find('.extra-action').exists()).toBe(true)
     // Read-only never surfaces caller-injected write actions.
-    expect(mountMenu(false, { extra: slot }).find('.extra-action').exists()).toBe(false)
+    expect(mountMenu(false, { extra }).find('.extra-action').exists()).toBe(false)
+  })
+
+  describe('entries added by the `extra` slot', () => {
+    const run = vi.fn()
+    const busy = ref(false)
+    const Extra = defineComponent({
+      setup() {
+        useFileMenuEntries(() => [{ label: 'own action', icon: 'pi pi-star', run, busy: busy.value }])
+        return () => null
+      },
+    })
+    const extra = () => h(Extra)
+    beforeEach(() => {
+      run.mockReset()
+      busy.value = false
+    })
+
+    it('come after copy-link and before the cover action, and only when writable', async () => {
+      const wrapper = mountMenu(true, { extra })
+      expect((await menuOf(wrapper)).slice(0, 4)).toEqual([
+        'ui.versions.title',
+        'ui.file_view.copy_link',
+        'own action',
+        'ui.set_as_cover',
+      ])
+      await wrapper.setProps({ writable: false })
+      expect(await menuOf(wrapper)).toEqual(['ui.versions.title', 'ui.file_view.copy_link'])
+    })
+
+    // A dialog remembers what has the focus when it opens, and returns to that.
+    it('run when the focus is back on the button', async () => {
+      const wrapper = mountMenu(true, { extra })
+      document.body.append(wrapper.element)
+      let focused: Element | null = null
+      run.mockImplementation(() => (focused = document.activeElement))
+      const menu = await openFileMenu(wrapper.element)
+      menu.querySelector<HTMLElement>('[role="menu"]')!.focus()
+      await chooseFileAction(wrapper.element, 'own action')
+      expect(focused).toBe(fileMenuButton(wrapper.element))
+    })
+
+    it('run once when chosen, and not while they are busy', async () => {
+      const wrapper = mountMenu(true, { extra })
+      await chooseFileAction(wrapper.element, 'own action')
+      expect(run).toHaveBeenCalledTimes(1)
+      busy.value = true
+      await chooseFileAction(wrapper.element, 'own action')
+      expect(run).toHaveBeenCalledTimes(1)
+    })
   })
 })

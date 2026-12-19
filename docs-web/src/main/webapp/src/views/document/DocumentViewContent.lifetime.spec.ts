@@ -61,6 +61,7 @@ vi.stubGlobal('URL', stubbedUrl)
 
 import DataTable from 'primevue/datatable'
 import Select from 'primevue/select'
+import { chooseFileAction } from '../../testing/fileMenu'
 import DocumentViewContent from './DocumentViewContent.vue'
 import FileConflictDialog from '../../components/FileConflictDialog.vue'
 
@@ -371,7 +372,7 @@ describe('file area: changes made in the list', () => {
   it('saves a new name and refreshes the document', async () => {
     const { wrapper, invalidate } = mountView(makeDoc({ files: files() }))
     await showMode(wrapper, 'list')
-    await wrapper.findAll('.file-data-table button[aria-label="rename"]')[1].trigger('click')
+    await chooseFileAction(wrapper.findAll('.file-data-table tbody tr')[1].element, 'rename')
     const input = wrapper.get('input.rename-input')
     await input.setValue('  new.txt ')
     await input.trigger('keyup.enter')
@@ -511,7 +512,7 @@ describe('file area: uploads', () => {
 
 describe('file area: renaming in the grid', () => {
   async function openEditor(wrapper: Wrapper) {
-    await wrapper.get('.file-card-actions button[aria-label="rename"]').trigger('click')
+    await chooseFileAction(wrapper.get('.file-preview-card').element, 'rename')
     const input = wrapper.get<HTMLInputElement>('input.grid-rename-input')
     input.element.focus()
     return input

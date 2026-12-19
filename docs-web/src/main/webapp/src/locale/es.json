@@ -273,6 +273,7 @@
       "toggle_label": "Modo de vista de archivos",
       "untitled": "Archivo sin título",
       "open_file": "Abrir {name}",
+      "more_actions": "Más acciones para {name}",
       "preview_unavailable": "La vista previa no está disponible para este tipo de archivo.",
       "fullscreen": "Alternar pantalla completa",
       "filter_placeholder": "Filtrar archivos…",

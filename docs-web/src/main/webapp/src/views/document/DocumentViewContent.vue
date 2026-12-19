@@ -18,6 +18,8 @@ import { useDocumentRelations } from './useDocumentRelations'
 import { useDocumentUpload } from './useDocumentUpload'
 import { useFileActions } from './useFileActions'
 import { useFileGrid } from './useFileGrid'
+import { useFileMenuFocus } from './useFileMenuFocus'
+import { provideKeyPressOwner } from '../../utils/consumeKeyPress'
 import { useFileMove } from './useFileMove'
 import { useFilePreview } from './useFilePreview'
 import { useFileRotation } from './useFileRotation'
@@ -96,10 +98,14 @@ const fileMove = useFileMove(doc)
 const { openMoveDialog } = fileMove
 
 const { previewObjectUrls, setPreviewCardRef } = useImagePreviews(doc, effectiveRotation)
+
+const rootRef = ref<HTMLElement | null>(null)
+provideKeyPressOwner()
+const { onFocusIn, focusFile } = useFileMenuFocus(doc, rootRef, [versionsDialogVisible, fileMove.moveDialogVisible])
 </script>
 
 <template>
-  <div v-if="doc" class="doc-content-view">
+  <div v-if="doc" ref="rootRef" class="doc-content-view" @focusin="onFocusIn">
     <DocumentDetails :doc="doc" />
 
     <DocumentRelations :relations="documentRelations" :writable="doc.writable" />
@@ -163,6 +169,7 @@ const { previewObjectUrls, setPreviewCardRef } = useImagePreviews(doc, effective
         @delete="confirmDelete"
         @set-cover="setCoverFor"
         @clear-cover="clearCoverFor"
+        @rename-closed="focusFile"
         @move="openMoveDialog"
         @rotate-left="rotateImageLeft"
         @rotate-right="rotateImageRight"
@@ -192,6 +199,7 @@ const { previewObjectUrls, setPreviewCardRef } = useImagePreviews(doc, effective
         @reorder="onReorderFiles"
         @set-cover="setCoverFor"
         @clear-cover="clearCoverFor"
+        @rename-closed="focusFile"
         @move="openMoveDialog"
       >
         <template #file-extra="s">

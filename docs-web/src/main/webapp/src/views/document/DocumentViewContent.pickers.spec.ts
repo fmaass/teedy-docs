@@ -44,6 +44,7 @@ vi.mock('../../composables/useConfirmDanger', () => ({
   useConfirmDanger: () => ({ confirmDanger: vi.fn() }),
 }))
 
+import { chooseFileAction } from '../../testing/fileMenu'
 import DocumentViewContent from './DocumentViewContent.vue'
 
 const file = (id: string, name: string) => ({
@@ -220,8 +221,8 @@ describe('document view: moving a file', () => {
   const picker = (wrapper: Wrapper) => dialog(wrapper).getComponent(AutoComplete)
   const confirm = (wrapper: Wrapper) => buttonNamed(wrapper, 'ui.move_confirm')
   const open = async (wrapper: Wrapper, index = 0) => {
-    await wrapper.findAll('button[aria-label="ui.move_file"]')[index].trigger('click')
-    await flushPromises()
+    const files = wrapper.findAll('.file-preview-card, .file-data-table tbody tr')
+    await chooseFileAction(files[index].element, 'ui.move_file')
     expect(dialog(wrapper).props('visible')).toBe(true)
   }
 

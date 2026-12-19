@@ -64,7 +64,8 @@ interface PageItem {
 let keySeq = 0
 const nextKey = () => `p${keySeq++}`
 
-const open = ref(false)
+// Opened from the menu on the file, which knows when the action applies.
+const open = defineModel<boolean>('open', { default: false })
 const loading = ref(false)
 const loadError = ref(false)
 const saving = ref(false)
@@ -313,18 +314,6 @@ const header = computed(() =>
 </script>
 
 <template>
-  <Button
-    icon="pi pi-file-edit"
-    text
-    rounded
-    size="small"
-    severity="secondary"
-    class="pdf-organizer-trigger"
-    @click="open = true"
-    v-tooltip="t('ui.pdf_organizer.edit_pages')"
-    :aria-label="t('ui.pdf_organizer.edit_pages')"
-  />
-
   <Dialog
     v-model:visible="open"
     modal

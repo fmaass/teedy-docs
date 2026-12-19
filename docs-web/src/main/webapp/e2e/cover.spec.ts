@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext } from './fixtures'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { unique, openFileList, deleteDocApi, ROUTE_ROOT, gotoDocumentList, gotoRouteReady } from './helpers'
+import { unique, openFileList, deleteDocApi, ROUTE_ROOT, gotoDocumentList, gotoRouteReady, chooseFileAction } from './helpers'
 
 // #174 — explicit per-document cover. Picking a non-first file as the cover overrides the default
 // first-file-by-order thumbnail the list/gallery render; clearing restores it.
@@ -71,7 +71,7 @@ test('set a non-first file as cover: the badge appears and the gallery/table ren
   const firstRow = page.locator('.file-data-table tbody tr', { hasText: 'first.png' })
   await expect(secondRow.locator('.cover-badge')).toHaveCount(0)
 
-  await secondRow.getByRole('button', { name: 'Set as cover' }).click()
+  await chooseFileAction(secondRow, 'Set as cover')
   await expect(secondRow.locator('.cover-badge')).toBeVisible()
   await expect(firstRow.locator('.cover-badge')).toHaveCount(0)
   await expect.poll(() => coverFileId(page.request, id)).toBe(ids['second.png'])
@@ -83,8 +83,7 @@ test('set a non-first file as cover: the badge appears and the gallery/table ren
 
   await gotoRouteReady(page, `/#/document/view/${id}/content`, ROUTE_ROOT.documentContent)
   await openFileList(page)
-  await page.locator('.file-data-table tbody tr', { hasText: 'second.png' })
-    .getByRole('button', { name: 'Remove as cover' }).click()
+  await chooseFileAction(page.locator('.file-data-table tbody tr', { hasText: 'second.png' }), 'Remove as cover')
   await expect.poll(() => coverFileId(page.request, id)).toBeNull()
   await expect.poll(() => servedFileId(page.request, id)).toBe(ids['first.png'])
 

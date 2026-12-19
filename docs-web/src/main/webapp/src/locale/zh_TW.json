@@ -273,6 +273,7 @@
       "toggle_label": "檔案檢視模式",
       "untitled": "未命名檔案",
       "open_file": "開啟 {name}",
+      "more_actions": "{name} 的更多動作",
       "preview_unavailable": "此檔案類型無法預覽。",
       "fullscreen": "切換全螢幕",
       "filter_placeholder": "篩選檔案…",

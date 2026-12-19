@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext, type Locator } from './fixtures'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { unique, deleteDocApi, gotoRouteReady, openFileList, ROUTE_ROOT } from './helpers'
+import { unique, deleteDocApi, gotoRouteReady, openFileList, ROUTE_ROOT, chooseFileAction } from './helpers'
 
 // #340 — scanner PDFs store their page images as JPEG 2000 and JBIG2 / CCITT G4. pdf.js decodes
 // those with decoders it loads from `wasmUrl` at render time (WebAssembly, or a JS fallback); when
@@ -79,11 +79,8 @@ test('the page organizer thumbnail paints the scanned images too', async ({ page
   cleanup.defer('purge the seeded document', () => deleteDocApi(page.request, id))
 
   await gotoRouteReady(page, `/#/document/view/${id}/content`, ROUTE_ROOT.documentContent)
-  // The launcher lives on the list row, as in pdf-organizer.spec.
   await openFileList(page)
-  const editPages = page.getByRole('button', { name: 'Edit pages' })
-  await editPages.scrollIntoViewIfNeeded()
-  await editPages.click()
+  await chooseFileAction(page.locator('.file-data-table tbody tr'), 'Edit pages')
   const dialog = page.getByRole('dialog', { name: /Edit pages/ })
   await expect(dialog.locator('.pdf-page-card')).toHaveCount(1)
   await expectDecodedSquares(dialog.locator('.pdf-page-card canvas').first())

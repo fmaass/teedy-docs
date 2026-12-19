@@ -593,6 +593,28 @@ export async function openFileList(page: Page): Promise<void> {
   await expect(page.locator('.file-data-table')).toBeVisible()
 }
 
+// Open the menu of ONE file, the row or card `file`. A locator for more than one file fails here instead of
+// opening the menu of the wrong one. The menu is rendered at the end of the page, so its button leads to it.
+export async function openFileMenu(file: Locator): Promise<Locator> {
+  const button = file.getByRole('button', { name: /^More actions for / })
+  // A scroll closes the menu. While the button is out of view or something covers it, `click` scrolls, tries
+  // again, and then clicks before the browser has reported the last scroll. So let a trial do the scrolling.
+  await button.click({ trial: true })
+  await button.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  await button.click()
+  await expect(button, 'the button reports its menu as open').toHaveAttribute('aria-expanded', 'true')
+  const menu = file.page().locator(`[id="${await button.getAttribute('aria-controls')}"]`)
+  await expect(menu).toBeVisible()
+  return menu
+}
+
+// Choose one action from the menu of ONE file, by its full label.
+export async function chooseFileAction(file: Locator, action: string): Promise<void> {
+  const menu = await openFileMenu(file)
+  await menu.getByRole('menuitem', { name: action, exact: true }).click()
+  await expect(menu, 'the menu closes after a choice').toBeHidden()
+}
+
 // Delete a document (currently on its full view) via the header Delete button +
 // the danger confirm dialog. Lands back on the documents list.
 export async function deleteCurrentDocument(page: Page): Promise<void> {

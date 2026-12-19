@@ -7,6 +7,7 @@ import AclEditor from '../../components/AclEditor.vue'
 import AdminNavPanel from '../../components/AdminNavPanel.vue'
 import BulkActionBar from '../../components/BulkActionBar.vue'
 import CameraCaptureButton from '../../components/CameraCaptureButton.vue'
+import CoverBadge from '../../components/CoverBadge.vue'
 import DefaultPasswordBanner from '../../components/DefaultPasswordBanner.vue'
 import DocumentGallery from '../../components/DocumentGallery.vue'
 import DocumentSearchBar from '../../components/DocumentSearchBar.vue'
@@ -477,26 +478,16 @@ function tagPicker(): ShownComponent {
 
 function fileActionMenu(): ShownComponent {
   const common = { file: files[0], documentId: policy.id }
-  const extra = (): VNode => h('button', { type: 'button' }, 'Extra')
+  const extra = (): VNode => h(FileExtraActions, { file: files[0], writable: true })
   return {
     name: 'FileActionMenu',
     states: [
       state(FileActionMenu, 'read-only', { ...common, writable: false }),
       state(FileActionMenu, 'editable', { ...common, writable: true }),
-      state(FileActionMenu, 'editable cover file, with an extra action', { ...common, writable: true, isCover: true }, {
+      state(FileActionMenu, 'editable cover file, with the extra actions', { ...common, writable: true, isCover: true }, {
         slots: { extra },
+        provide: [DocumentKey, ref(fixtures.documentDetail)],
       }),
-    ],
-  }
-}
-
-function fileExtraActions(): ShownComponent {
-  const extras: Extras = { provide: [DocumentKey, ref(fixtures.documentDetail)] }
-  return {
-    name: 'FileExtraActions',
-    states: [
-      state(FileExtraActions, 'PDF', { file: files[0], writable: true }, extras),
-      state(FileExtraActions, 'other file', { file: files[1], writable: true }, extras),
     ],
   }
 }
@@ -572,6 +563,7 @@ export const registry: GalleryEntry[] = [
       state(CameraCaptureButton, 'disabled', { disabled: true }),
     ],
   },
+  { name: 'CoverBadge', states: [state(CoverBadge, 'on the cover file', {})] },
   defaultPasswordBanner(),
   {
     name: 'DocumentGallery',
@@ -624,7 +616,10 @@ export const registry: GalleryEntry[] = [
   },
   fileActionMenu(),
   fileConflictDialog(),
-  fileExtraActions(),
+  {
+    name: 'FileExtraActions',
+    leftOut: 'Draws nothing of its own. Its entries are shown in the menu of FileActionMenu.',
+  },
   {
     name: 'FileListTable',
     states: [
@@ -650,7 +645,7 @@ export const registry: GalleryEntry[] = [
   },
   { name: 'FilePreviewDialog', leftOut: 'Fetches file content and hands it to one of several viewers.' },
   { name: 'FileVersionsDialog', leftOut: 'Loads the version history from the server and changes it.' },
-  { name: 'PdfPageOrganizer', leftOut: 'Needs a real PDF. Its button is shown with FileExtraActions.' },
+  { name: 'PdfPageOrganizer', leftOut: 'Needs a real PDF. Its menu entry is shown with FileActionMenu.' },
   { name: 'PdfPageThumbnail', leftOut: 'Draws a page of a PDF the organizer has already opened.' },
   { name: 'PdfViewer', leftOut: 'Needs a real PDF, the PDF.js worker and a canvas.' },
   {

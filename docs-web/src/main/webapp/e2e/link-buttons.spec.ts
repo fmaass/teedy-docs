@@ -85,7 +85,7 @@ for (const theme of ['light', 'dark'] as const) {
       await openFileList(page)
       const row = page.locator('.file-data-table')
       expect(await colourOf(row.locator('.file-action-download'))).toBe(
-        await colourOf(row.getByRole('button', { name: 'Copy link' })),
+        await colourOf(row.locator('.file-action-menu').getByRole('button', { name: 'Open note.txt', exact: true })),
       )
     })
 

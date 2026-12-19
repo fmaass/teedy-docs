@@ -273,6 +273,7 @@
       "toggle_label": "Mode d'affichage des fichiers",
       "untitled": "Fichier sans titre",
       "open_file": "Ouvrir {name}",
+      "more_actions": "Autres actions pour {name}",
       "preview_unavailable": "L'aperçu n'est pas disponible pour ce type de fichier.",
       "fullscreen": "Basculer en plein écran",
       "filter_placeholder": "Filtrer les fichiers…",

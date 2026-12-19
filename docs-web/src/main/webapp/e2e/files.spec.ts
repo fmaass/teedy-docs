@@ -12,6 +12,7 @@ import {
   gotoRouteReady,
   gotoDocumentList,
   deleteDocApi,
+  chooseFileAction,
 } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -41,8 +42,8 @@ test('upload a file to a document, see it listed, and remove it', async ({ page 
   const fileName = page.locator('.file-list-section .file-name-text', { hasText: 'sample.txt' })
   await expect(fileName).toBeVisible()
 
-  // Remove it: the row's action-menu trash button + confirm; the file leaves the list.
-  await page.locator('.file-list-section').getByRole('button', { name: 'Remove file' }).click()
+  // Remove it: the last entry of the row's menu + confirm; the file leaves the list.
+  await chooseFileAction(page.locator('.file-data-table tbody tr', { hasText: 'sample.txt' }), 'Remove file')
   await confirmDanger(page)
   await expect(page.locator('.file-list-section .file-name-text', { hasText: 'sample.txt' })).toHaveCount(0)
 

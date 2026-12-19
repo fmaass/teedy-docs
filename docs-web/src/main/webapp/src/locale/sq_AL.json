@@ -273,6 +273,7 @@
       "toggle_label": "Mënyra e shikimit të skedarëve",
       "untitled": "Skedar pa titull",
       "open_file": "Hap {name}",
+      "more_actions": "Më shumë veprime për {name}",
       "preview_unavailable": "Paraparja nuk është e disponueshme për këtë lloj skedari.",
       "fullscreen": "Ndërro në ekran të plotë",
       "filter_placeholder": "Filtro skedarët…",

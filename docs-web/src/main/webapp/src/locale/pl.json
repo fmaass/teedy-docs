@@ -273,6 +273,7 @@
       "toggle_label": "Tryb widoku plików",
       "untitled": "Plik bez nazwy",
       "open_file": "Otwórz {name}",
+      "more_actions": "Więcej akcji dla {name}",
       "preview_unavailable": "Podgląd nie jest dostępny dla tego typu pliku.",
       "fullscreen": "Przełącz tryb pełnoekranowy",
       "filter_placeholder": "Filtruj pliki…",

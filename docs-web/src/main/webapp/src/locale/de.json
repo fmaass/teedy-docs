@@ -273,6 +273,7 @@
       "toggle_label": "Dateiansicht",
       "untitled": "Unbenannte Datei",
       "open_file": "{name} öffnen",
+      "more_actions": "Weitere Aktionen für {name}",
       "preview_unavailable": "Für diesen Dateityp ist keine Vorschau verfügbar.",
       "fullscreen": "Vollbild umschalten",
       "filter_placeholder": "Dateien filtern…",
