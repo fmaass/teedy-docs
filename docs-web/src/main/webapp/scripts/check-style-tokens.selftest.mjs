@@ -303,12 +303,47 @@ const decoy = '<style>.x { color: #123456 }</style>'
 @media (prefers-reduced-motion: reduce) { .a { top: 0; } }
 @media (min-height: 500px) { .a { top: 0; } }
 @media (max-width: 640px) { .a { padding: 9px; } } /* ! spacing */
+:global(.dark-mode) .a { top: 0; } /* ! partial-global */
+::v-global(.dark-mode) .a { top: 0; } /* ! partial-global */
+.a :global(.b) { top: 0; } /* ! partial-global */
+:global(.a):hover { top: 0; } /* ! partial-global */
+:global(.a)/**/.b { top: 0; } /* ! partial-global */
+:global(.a) :deep(.b) { top: 0; } /* ! partial-global */
+:is(:global(.a), .b) .c { top: 0; } /* ! partial-global */
+:global(:global(.a) .b) { top: 0; } /* ! partial-global */
+:global .a { top: 0; } /* ! partial-global */
+:global(.a, .b) { top: 0; } /* ! partial-global */
+.a, ::v-global(.b .c, .d) { top: 0; } /* ! partial-global */
+.a, :global(.b) .c { top: 0; } /* ! partial-global */
+.a,
+/* why */ :global(.b) .c, /* ! partial-global */
+.d { top: 0; }
+@media (max-width: 1024px) { :global(.a) .b { top: 0; } } /* ! partial-global */
+.a { :global(.b) & { top: 0; } } /* ! partial-global */
+/* stylelint-disable-next-line */
+:global(.a) .b { top: 0; } /* ! partial-global */
+:global(.a .b > .c) { top: 0; }
+::v-global(.a .b) { top: 0; }
+/* why */ :global( .a ) /* why */ { top: 0; }
+.a, :global(.b .c) { top: 0; }
+@media (max-width: 1024px) { :global(.a .b) { top: 0; } }
+.dark-mode .a :deep(.b) { top: 0; }
+[title=":global(.a) b"] .c { top: 0; }
+:global(.a), :global(.b) { top: 0; }
+:global(:is(.a, .b) .c) { top: 0; }
+:global([title="a, b"]) { top: 0; }
+.a /* :global(.b) */ .c { top: 0; }
+.a::after { content: ":global(.b) c"; }
 </style>
 <style>
 .second-block { color: #010203; } /* ! color */
+:global(.dark-mode) .a { top: 0; }
+</style>
+<style scoped>
+:global(.dark-mode) .a { top: 0; } /* ! partial-global */
 </style>
 `
-const RULES = ['color', 'font-size', 'spacing', 'radius', 'breakpoint']
+const RULES = ['color', 'font-size', 'spacing', 'radius', 'breakpoint', 'partial-global']
 
 test('every rule rejects and accepts exactly the marked lines, at their original line', async () => {
   const p = await established('rules')
@@ -342,6 +377,37 @@ for (const [rule, css, violation] of [
     check(result.out.match(/\[new-violation\]/g).length === 1, `expected one finding\n${result.out}`)
   })
 }
+
+const PARTIAL = ':global(.dark-mode) .box { top: 0; }'
+
+test('a partial :global() fails in a scoped block only, and names the selector', async () => {
+  const p = await established('partial-global')
+  p.edit('src/Widget.vue', '</style>', `.dot, ${PARTIAL}\n</style>`)
+  const result = expect(await p.run(), 1, 'new-violation')
+  expectText(result, 'src/Widget.vue:7 teedy/partial-global :global(.dark-mode) .box', 'Write the ancestor as a plain selector')
+  check(result.out.match(/\[new-violation\]/g).length === 1, `expected one finding\n${result.out}`)
+  p.edit('src/Widget.vue', '<style scoped>', '<style>')
+  expect(await p.run(), 0)
+})
+
+test('no baseline excuses a partial :global()', async () => {
+  const p = bare('partial-global-listed')
+  p.edit('src/Widget.vue', '</style>', `${PARTIAL}\n</style>`)
+  expect(await p.run(['--init']), 0)
+  check(!snapshot(p).includes('partial-global'), 'the first baseline lists it')
+  p.commit('baseline')
+  p.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  expect(await p.run(), 1, 'new-violation')
+  expect(await p.run(['--prune']), 0)
+  expect(await p.run(), 1, 'new-violation')
+  // Listed by hand, and on the base revision as well, so that no growth gives it away.
+  const entry = { rule: 'teedy/partial-global', violation: ':global(.dark-mode) .box', count: 1 }
+  p.edit('style-baseline/src/Widget.vue.json', '[\n', `[\n${JSON.stringify(entry)},\n`)
+  p.commit('listed')
+  p.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  expectText(expect(await p.run(), 2, 'cannot-check'), 'teedy/partial-global cannot be listed')
+  expect(await p.run(['--prune']), 2, 'cannot-check')
+})
 
 // ── The baseline ──
 

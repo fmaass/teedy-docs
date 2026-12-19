@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures'
-import { gotoDocumentList } from './helpers'
+import { createDocument, deleteDocApi, gotoDocumentList, unique } from './helpers'
 
 // Dark-mode toggle via the REAL header control (AppHeader "Dark mode" button).
 // Asserts a COMPUTED style change, not just a class attribute: teedy-theme.css maps
@@ -64,4 +64,29 @@ test('toggling dark mode changes the computed body background, persists, and tog
   await page.getByRole('button', { name: 'Dark mode' }).click()
   await expect(page.locator('html')).not.toHaveClass(/dark-mode/)
   await expect.poll(async () => await bodyBackground(page)).toBe(lightBg)
+})
+
+test('the pinned quick filter has the page background in dark mode at phone width', async ({ page, cleanup }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  // The row is shown only above a list that has a document in it.
+  const { id } = await createDocument(page, unique('dark-quick-filter'))
+  cleanup.defer('purge the quick-filter document', () => deleteDocApi(page.request, id))
+
+  await gotoDocumentList(page)
+  const lightBg = await bodyBackground(page)
+  // Set on the device only: the header button would also save it to the admin account that
+  // every later spec shares.
+  await page.evaluate(() => localStorage.setItem('teedy-dark-mode', 'true'))
+  await page.reload()
+  await expect(page.locator('html')).toHaveClass(/dark-mode/)
+  await expect.poll(() => bodyBackground(page)).not.toBe(lightBg)
+  const darkBg = await bodyBackground(page)
+
+  const row = page.locator('.quick-filter-row')
+  await expect(row).toBeVisible()
+  // Pinned only below the breakpoint that also gives it a background.
+  await expect(row).toHaveCSS('position', 'sticky')
+  await expect(row).toHaveCSS('background-color', darkBg)
+  // A dark rule that misses the row lands on the root element instead.
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
 })

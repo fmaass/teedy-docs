@@ -74,17 +74,6 @@ function toggleLabel(...states: string[]): ContrastException {
   }
 }
 
-/** The help table's dark colours are lost: its `:global(.dark-mode) …` selector is compiled to `.dark-mode`. */
-function searchHelpCode(state: string): ContrastException {
-  return {
-    theme: 'dark',
-    states: [state],
-    selector: 'code',
-    measured: 1.09,
-    reason: 'The code samples keep their light background in the dark theme.',
-  }
-}
-
 const open = (props: ExampleProps) => {
   props.visible = true
 }
@@ -598,9 +587,6 @@ export const registry: GalleryEntry[] = [
       state(DocumentSearchBar, 'empty', { modelValue: '', hasActiveFilters: false, totalCount: 0 }),
       state(DocumentSearchBar, 'searching', { modelValue: 'insurance', hasActiveFilters: true, totalCount: 12 }),
     ],
-    contrastExceptions: [
-      searchHelpCode('empty'),
-    ],
   },
   documentSlideOver(),
   documentTable(),
@@ -673,7 +659,7 @@ export const registry: GalleryEntry[] = [
       state(RichDescriptionEditor, 'empty', { modelValue: '', ariaLabel: 'Description' }),
       state(RichDescriptionEditor, 'formatted text', {
         modelValue:
-          '<h2>Contract</h2><p>Valid until <strong>December</strong>.</p><ul><li>First</li><li>Second</li></ul><blockquote>Quoted</blockquote>',
+          '<h2>Contract</h2><p>Valid until <strong>December</strong>, see <a href="https://example.com">the terms</a>.</p><ul><li>First</li><li>Second</li></ul><blockquote>Quoted</blockquote>',
         ariaLabel: 'Description',
       }),
     ],
@@ -682,7 +668,6 @@ export const registry: GalleryEntry[] = [
   {
     name: 'SearchHelpContent',
     states: [state(SearchHelpContent, 'help text', {})],
-    contrastExceptions: [searchHelpCode('help text')],
   },
   {
     name: 'SearchSynonymHint',

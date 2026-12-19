@@ -1,4 +1,4 @@
-// The five stylelint rules behind `npm run lint:tokens`.
+// The stylelint rules behind `npm run lint:tokens`.
 //
 // A rule's message is the identity of the violation in the baseline: the enclosing at-rules
 // and selectors, then the declaration or media condition, with insignificant whitespace and
@@ -7,8 +7,10 @@ import { createRequire } from 'node:module'
 import stylelint from 'stylelint'
 import { BREAKPOINTS } from './breakpoints.mjs'
 
-// Taken from stylelint's own dependencies, so that the value parser always matches it.
-const valueParser = createRequire(import.meta.resolve('stylelint'))('postcss-value-parser')
+// Taken from stylelint's own dependencies, so that the parsers always match it.
+const requireFromStylelint = createRequire(import.meta.resolve('stylelint'))
+const valueParser = requireFromStylelint('postcss-value-parser')
+const selectorParser = requireFromStylelint('postcss-selector-parser')
 
 const words = (text) => new Set(text.trim().split(/\s+/))
 
@@ -193,14 +195,39 @@ function unknownWidths(params) {
   return unknown
 }
 
+// ── Selectors ──
+
+const isGlobal = (node) => node.type === 'pseudo' && (node.value === ':global' || node.value === '::v-global')
+
+// Yields the selectors of a list that lose a part of themselves to `:global()`. In a scoped
+// block Vue replaces the whole selector with the first selector of the argument, so
+// `:global(.dark-mode) .x` silently styles every `.dark-mode` element and never `.x`, and
+// `:global(.a, .b)` never styles `.b`.
+function partialGlobals(selectorList) {
+  const partial = []
+  selectorParser((list) => {
+    list.each((selector) => {
+      const parts = selector.nodes.filter((node) => node.type !== 'comment')
+      const whole = parts.length === 1 && isGlobal(parts[0]) && parts[0].length === 1 ? parts[0] : null
+      let found = false
+      selector.walkPseudos((node) => {
+        if (node !== whole && isGlobal(node)) found = true
+      })
+      if (found) partial.push({ text: normalise(String(selector)), index: parts[0].sourceIndex })
+    })
+  }).processSync(selectorList)
+  return partial
+}
+
 // ── Plugins ──
 
 function createRule(name, inspect) {
   const ruleName = `teedy/${name}`
   const rule = () => (root, result) => {
-    inspect(root, (node, offender) => {
-      const scope = scopeOf(node.type === 'decl' ? node.parent : node)
-      stylelint.utils.report({ ruleName, result, node, message: scope ? `${scope} | ${offender}` : offender })
+    inspect(root, (node, offender, index) => {
+      const scope = scopeOf(node.type === 'atrule' ? node : node.parent)
+      const position = index === undefined ? {} : { index, endIndex: index + 1 }
+      stylelint.utils.report({ ruleName, result, node, message: scope ? `${scope} | ${offender}` : offender, ...position })
     })
   }
   return stylelint.createPlugin(ruleName, Object.assign(rule, { ruleName, messages: {} }))
@@ -223,7 +250,7 @@ const lengthRule = (name, properties, isAllowed) =>
       properties.test(unprefixed(property)) && !value.nodes.every((node) => isAllowed(property, node)),
   )
 
-export const plugins = [
+const tokenRules = [
   declarationRule('color', hasLiteralColor),
   declarationRule('font-size', (property, value) => {
     if (property === 'font') return !isTokenFont(value)
@@ -238,4 +265,16 @@ export const plugins = [
   }),
 ]
 
-export const ruleNames = plugins.map(({ ruleName }) => ruleName)
+const partialGlobal = createRule('partial-global', (root, report) => {
+  root.walkRules(/:global|::v-global/, (rule) => {
+    // The raw text still has its comments, which the position has to count.
+    for (const { text, index } of partialGlobals(rule.raws.selector?.raw ?? rule.selector)) report(rule, text, index)
+  })
+})
+
+export const plugins = [...tokenRules, partialGlobal]
+
+/** The rules whose older violations the baseline lists. */
+export const ruleNames = tokenRules.map(({ ruleName }) => ruleName)
+/** Applies to scoped blocks only, and has no place in the baseline: such a rule never works. */
+export const partialGlobalRule = partialGlobal.ruleName

@@ -1008,7 +1008,7 @@ async function bulkDownload() {
     margin-bottom: 0;
     padding-bottom: 0.75rem;
   }
-  :global(.dark-mode) .quick-filter-row {
+  .dark-mode .quick-filter-row {
     background: var(--p-surface-950);
   }
 }

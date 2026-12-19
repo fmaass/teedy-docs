@@ -2,7 +2,7 @@ import { expect, test as base, type Locator, type Page } from '@playwright/test'
 import type { GalleryEntry } from '../../src/dev/component-gallery/types'
 import { missingId, refusedDocumentId } from '../../src/dev/component-gallery/fixtures'
 import { gotoRouteReady } from '../helpers'
-import { judgeContrast, measureContrast } from './contrast'
+import { judgeContrast, measureContrast, measureIconContrast, MINIMUM_RATIO, type TextContrast } from './contrast'
 
 // Checks of the development-only component gallery (npm run test:gallery). The examples come from the
 // gallery's own registry, so a new example is covered by the first two groups without a change here.
@@ -230,6 +230,14 @@ test('the contrast check measures known pairs', async ({ gallery }) => {
       <p style="background:#fff;color:#000">black</p>
       <div style="background:#fff"><p style="color:#000;opacity:0.5">faded</p></div>
       <div style="background:#000"><p style="background:rgb(255 255 255 / 50%);color:#000">tinted</p></div>
+      <style>#contrast-sample .generated::before { content: 'generated'; color: #444; }</style>
+      <p class="generated" style="background:#09090b;color:#fff"></p>
+      <svg width="18" height="18" style="background:#fff">
+        <g stroke="#eee"><line stroke="#2aabd2" x1="2" x2="16" y1="9" y2="9" /></g>
+        <rect fill="#000" width="4" height="4" />
+        <rect fill="none" width="4" height="4" />
+        <defs><rect id="unused" fill="#fff" width="4" height="4" /></defs>
+      </svg>
       <input style="background:#fff;color:#000" value="filled">
       <button disabled style="background:#fff;color:#eee">disabled</button>`
     document.body.append(sample)
@@ -243,7 +251,13 @@ test('the contrast check measures known pairs', async ({ gallery }) => {
     faded: expect.closeTo(3.95, 1),
     tinted: expect.closeTo(5.28, 1),
     filled: 21,
+    generated: 2.04,
   })
+  const icons = await measureIconContrast(gallery.locator('#contrast-sample'))
+  expect(icons.map(({ element, text, ratio }) => `${element} ${text} ${ratio}`)).toEqual([
+    'line stroke 2.67',
+    'rect fill 21',
+  ])
 })
 
 test('a call without a fixture is refused', async ({ request }) => {
@@ -443,4 +457,98 @@ test('the description editor takes text', async ({ gallery }) => {
   const editor = example(gallery, 'RichDescriptionEditor / empty')
   await editor.stage.locator('.ql-editor').pressSequentially('Hello')
   await expect(editor.event).toHaveText('update:modelValue(<p>Hello</p>)')
+})
+
+test.describe('the description editor in the dark theme', () => {
+  test.use({ theme: 'dark' })
+
+  // Quill's stylesheet sets its own colours state by state, so each state can lose its override alone.
+  const expectLegible = (state: string, measured: TextContrast[]) => {
+    const tooFaint = measured.filter(({ ratio }) => ratio < MINIMUM_RATIO).map((m) => `${m.ratio} ${m.element} ${m.text}`)
+    expect.soft([...new Set(tooFaint)], state).toEqual([])
+  }
+  const textsOf = (measured: TextContrast[]) => measured.map(({ text }) => text)
+
+  /** Measures the words and the icons below `root`; `words` are the texts that have to be among them. */
+  async function checkState(state: string, root: Locator, words: string[]) {
+    const texts = await measureContrast(root)
+    expect(textsOf(texts), state).toEqual(expect.arrayContaining(words))
+    expectLegible(state, [...texts, ...(await measureIconContrast(root))])
+  }
+
+  function editorOf(gallery: Page, state: string) {
+    const { stage } = example(gallery, `RichDescriptionEditor / ${state}`)
+    return {
+      toolbar: stage.locator('.ql-toolbar'),
+      label: stage.locator('.ql-picker-label'),
+      options: stage.locator('.ql-picker-options'),
+      content: stage.locator('.ql-editor'),
+      tooltip: stage.locator('.ql-tooltip'),
+    }
+  }
+
+  test.beforeEach(({ gallery }) => gallery.waitForLoadState('networkidle'))
+
+  test('its icons, format picker, text and links stand out', async ({ gallery }) => {
+    const { toolbar, content } = editorOf(gallery, 'formatted text')
+    expect(new Set(textsOf(await measureIconContrast(toolbar))), 'both kinds of paint').toEqual(
+      new Set(['stroke', 'fill']),
+    )
+    await checkState('toolbar', toolbar, ['Normal'])
+    await checkState('description', content, ['Quoted', 'the terms'])
+  })
+
+  test('its format picker stands out in every state', async ({ gallery }) => {
+    const plain = editorOf(gallery, 'empty')
+    await plain.label.hover()
+    await checkState('label, hovered', plain.label, ['Normal'])
+    await plain.label.click()
+    await expect(plain.options).toBeVisible()
+    await gallery.mouse.move(0, 0)
+    await checkState('label, open', plain.label, ['Normal'])
+
+    const { label, options, content } = editorOf(gallery, 'formatted text')
+    await content.getByText('Contract').click()
+    await expect(label).toHaveClass(/ql-active/)
+    await checkState('label of a chosen heading', label, ['Heading 2'])
+
+    // Opened with the keyboard: a click on the label moves the focus out of the text, and Quill then
+    // marks no option as the current one.
+    await label.press('Enter')
+    await expect(options).toBeVisible()
+    await expect(label).toHaveClass(/ql-active/)
+    await checkState('label of a chosen heading, open', label, ['Heading 2'])
+    await checkState('chosen option', options.locator('.ql-selected'), ['Heading 2'])
+    await checkState('options', options, ['Heading 1', 'Heading 3', 'Normal'])
+    for (const name of ['Heading 1', 'Heading 2']) {
+      const option = options.locator(`[data-value="${name.slice(-1)}"]`)
+      await option.hover()
+      await checkState(`option ${name}, hovered`, option, [name])
+    }
+  })
+
+  test('its buttons stand out when hovered, focused and pressed', async ({ gallery }) => {
+    const { toolbar, content } = editorOf(gallery, 'formatted text')
+    const strike = toolbar.locator('.ql-strike')
+    await strike.hover()
+    await checkState('button, hovered', strike, [])
+    await gallery.mouse.move(0, 0)
+    await strike.focus()
+    await checkState('button, focused', strike, [])
+    await content.getByText('December').click()
+    const bold = toolbar.locator('.ql-bold')
+    await expect(bold).toHaveClass(/ql-active/)
+    await checkState('button, pressed', bold, [])
+  })
+
+  test('its link popup stands out while showing and editing', async ({ gallery }) => {
+    const { content, tooltip } = editorOf(gallery, 'formatted text')
+    await content.getByText('the terms').click()
+    await expect(tooltip).toBeVisible()
+    await checkState('popup', tooltip, ['Visit URL:', 'https://example.com', 'Edit', 'Remove'])
+    await tooltip.locator('.ql-action').click()
+    await checkState('popup, editing', tooltip, ['Enter link:', 'https://example.com', 'Save'])
+    await tooltip.locator('input').fill('')
+    await checkState('popup, no address', tooltip.locator('input'), ['https://quilljs.com'])
+  })
 })

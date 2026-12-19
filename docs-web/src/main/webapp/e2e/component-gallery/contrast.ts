@@ -12,15 +12,28 @@ export interface TextContrast {
 }
 
 /**
- * The WCAG contrast of every visible piece of text below `root`, placeholders and field values
- * included. Text in disabled controls is left out, as WCAG does.
+ * The WCAG contrast of every visible piece of text below `root`, placeholders, field values
+ * and words a stylesheet adds included. Text in disabled controls is left out, as WCAG does.
  *
  * Colours are resolved by the browser and blended through every translucent background and opacity
  * up to the page, so `color-mix()` and faded rows give the ratio a reader sees. Text laid over an
  * element that is not its ancestor is measured against its own ancestors.
  */
-export async function measureContrast(root: Locator, selectors: string[] = []): Promise<TextContrast[]> {
-  return root.evaluate(async (rootElement, candidates) => {
+export function measureContrast(root: Locator, selectors: string[] = []): Promise<TextContrast[]> {
+  return measure(root, { selectors, of: 'text' })
+}
+
+/**
+ * The contrast of every stroke and fill drawn by the visible icons below `root`, measured the same way;
+ * `text` is the property. Separate from the text, because an icon may be decoration, which needs no
+ * contrast, so only a caller that knows what its icons mean can ask for a minimum.
+ */
+export function measureIconContrast(root: Locator): Promise<TextContrast[]> {
+  return measure(root, { selectors: [], of: 'icons' })
+}
+
+function measure(root: Locator, options: { selectors: string[]; of: 'text' | 'icons' }): Promise<TextContrast[]> {
+  return root.evaluate(async (rootElement, { selectors: candidates, of }) => {
     type Colour = [r: number, g: number, b: number, a: number]
 
     // A colour read half-way through a fade is not one the reader is left with. Endless animations
@@ -77,8 +90,8 @@ export async function measureContrast(root: Locator, selectors: string[] = []): 
     }
 
     const results: TextContrast[] = []
-    const add = (element: Element, text: string, css: string) => {
-      const box = element.getBoundingClientRect()
+    const add = (element: Element, text: string, css: string, sized = element) => {
+      const box = sized.getBoundingClientRect()
       if (box.width <= 1 || box.height <= 1 || !element.checkVisibility({ visibilityProperty: true })) return
       // Kept for screen readers, in a box of one pixel.
       if (element.closest('.p-hidden-accessible')) return
@@ -93,6 +106,17 @@ export async function measureContrast(root: Locator, selectors: string[] = []): 
     }
 
     for (const element of [rootElement, ...Array.from(rootElement.querySelectorAll('*'))]) {
+      if (of === 'icons') {
+        // Groups and definitions pass their paint on without drawing it themselves.
+        if (!(element instanceof SVGGeometryElement) || element.closest('defs, clipPath, mask')) continue
+        const { stroke, fill } = getComputedStyle(element)
+        // The size is the icon's, because the box of a horizontal line has no height.
+        const icon = element.ownerSVGElement!
+        if (stroke !== 'none') add(element, 'stroke', stroke, icon)
+        // A line has no inside to fill, whatever its computed fill says.
+        if (fill !== 'none' && !(element instanceof SVGLineElement)) add(element, 'fill', fill, icon)
+        continue
+      }
       if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
         // Its value is not drawn.
         if (['checkbox', 'radio', 'file', 'hidden'].includes(element.type)) continue
@@ -105,12 +129,17 @@ export async function measureContrast(root: Locator, selectors: string[] = []): 
         .map((node) => node.textContent)
         .join('')
       if (text.trim()) add(element, text, getComputedStyle(element).color)
+      for (const pseudo of ['::before', '::after']) {
+        const { content, color } = getComputedStyle(element, pseudo)
+        // Only a plain string: a counter or an image is computed to its notation, not to what is drawn.
+        if (/^"[^"]*"$/.test(content)) add(element, content.slice(1, -1), color)
+      }
     }
     return results
-  }, selectors)
+  }, options)
 }
 
-const MINIMUM_RATIO = 4.5
+export const MINIMUM_RATIO = 4.5
 /** Room for rounding between two runs, far below a change anyone could see. */
 const TOLERANCE = 0.05
 

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Rejects new hard-coded colours, font sizes, spacing, radii and breakpoints in the
-// stylesheets and in the style blocks of the components.
+// stylesheets and in the style blocks of the components, and selectors in scoped blocks that
+// Vue compiles to something else because a part of them is lost to `:global()`.
 //
 // The violations that predate the check are listed in style-baseline/, one file per source
 // file. The tree must match that list exactly, and the list must not contain anything the
 // base revision's list does not. The second comparison is what makes it shrink-only: without
-// it, editing the list along with the code would admit any new value.
+// it, editing the list along with the code would admit any new value. A partial `:global()` is
+// never listed.
 //
 //   check-style-tokens.mjs           compare the tree with the baseline, and that with the base
 //   check-style-tokens.mjs --prune   drop the entries whose violation is gone, add nothing
@@ -20,7 +22,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import stylelint from 'stylelint'
 import { parse } from 'vue/compiler-sfc'
-import { plugins, ruleNames } from './style-tokens/rules.mjs'
+import { partialGlobalRule, plugins, ruleNames } from './style-tokens/rules.mjs'
 
 const BASELINE = 'style-baseline'
 // Marks a baseline that exists, even after its last entry is gone. Without it, the state
@@ -54,14 +56,14 @@ function add(entries, file, rule, violation, count, line) {
 
 function styleBlocks(file) {
   const source = fs.readFileSync(file, 'utf8')
-  if (file.endsWith('.css')) return [source]
+  if (file.endsWith('.css')) return [{ code: source, scoped: false }]
   // Padding keeps each block at its original line.
   const { descriptor, errors } = parse(source, { filename: file, pad: 'line', sourceMap: false })
   if (errors.length) throw new CannotCheck(`${file}: ${errors[0].message}`)
   return descriptor.styles.map((block) => {
     if (block.src) throw new CannotCheck(`${file}: <style src> is not supported, import the stylesheet instead`)
     if (block.lang && block.lang !== 'css') throw new CannotCheck(`${file}: <style lang="${block.lang}"> is not supported`)
-    return block.content
+    return { code: block.content, scoped: Boolean(block.scoped) }
   })
 }
 
@@ -70,18 +72,22 @@ async function scan() {
     ? listFiles('src').filter((file) => /\.(?:css|vue)$/.test(file) && file !== TOKEN_DEFINITIONS)
     : []
   const found = new Map()
-  const blocks = files.flatMap((file) => styleBlocks(file).map((code) => ({ file, code })))
+  const blocks = files.flatMap((file) => styleBlocks(file).map((block) => ({ file, ...block })))
   if (!blocks.length) throw new CannotCheck('no stylesheet or style block found under src')
-  const config = { plugins, rules: Object.fromEntries(ruleNames.map((rule) => [rule, true])) }
+  const config = (rules) => ({ plugins, rules: Object.fromEntries(rules.map((rule) => [rule, true])) })
+  const unscopedConfig = config(ruleNames)
+  const scopedConfig = config([...ruleNames, partialGlobalRule])
   const reports = await Promise.all(
     // An inline disable comment would be a way around the baseline.
-    blocks.map(({ code }) => stylelint.lint({ code, config, ignoreDisables: true })),
+    blocks.map(({ code, scoped }) =>
+      stylelint.lint({ code, config: scoped ? scopedConfig : unscopedConfig, ignoreDisables: true }),
+    ),
   )
   reports.forEach(({ results }, index) => {
     const { file } = blocks[index]
     const [result] = results
     const broken = [
-      ...result.warnings.filter(({ rule }) => !ruleNames.includes(rule)),
+      ...result.warnings.filter(({ rule }) => !ruleNames.includes(rule) && rule !== partialGlobalRule),
       ...result.parseErrors,
       ...result.invalidOptionWarnings,
     ]
@@ -106,6 +112,7 @@ function readShard(entries, shard, content) {
   }
   if (!Array.isArray(list)) throw invalid('not a list')
   for (const { rule, violation, count } of list.map((entry) => entry ?? {})) {
+    if (rule === partialGlobalRule) throw invalid(`${rule} cannot be listed, correct the selector instead`)
     if (!ruleNames.includes(rule) || typeof violation !== 'string' || !Number.isInteger(count) || count < 1) {
       throw invalid('malformed entry')
     }
@@ -203,7 +210,7 @@ async function init() {
     throw new CannotCheck(`the base revision ${base.revision} already has a baseline, which may only shrink. Use npm run lint:tokens:prune`)
   }
   const { found } = await scan()
-  writeBaseline([...found.values()])
+  writeBaseline([...found.values()].filter(({ rule }) => ruleNames.includes(rule)))
   console.log(`Wrote the first baseline: ${totals(found)}.`)
   return 0
 }
@@ -227,6 +234,7 @@ async function check() {
   const { found, files } = await scan()
   const baseline = readBaseline()
   let failures = 0
+  const broken = new Set()
   const fail = (label, where, entry, detail) => {
     failures++
     console.error(`[${label}] ${where} ${entry.rule} ${entry.violation}${detail ? ` (${detail})` : ''}`)
@@ -234,11 +242,15 @@ async function check() {
   for (const [key, entry] of found) {
     const allowed = baseline.get(key)?.count ?? 0
     if (entry.count <= allowed) continue
+    broken.add(entry.rule)
     for (const line of entry.lines) {
       fail('new-violation', `${entry.file}:${line}`, entry, allowed && `${entry.count} found, ${allowed} in the baseline`)
     }
   }
-  if (failures) console.error('Use a --teedy-* or --p-* token, or a breakpoint from scripts/style-tokens/breakpoints.mjs.')
+  if (broken.delete(partialGlobalRule)) {
+    console.error('Vue replaces the whole selector with the first one inside :global(). Write the ancestor as a plain selector (.dark-mode .x), or put all of it inside :global(), and give each selector of a list its own.')
+  }
+  if (broken.size) console.error('Use a --teedy-* or --p-* token, or a breakpoint from scripts/style-tokens/breakpoints.mjs.')
   let stale = false
   for (const [key, entry] of baseline) {
     const present = found.get(key)?.count ?? 0
