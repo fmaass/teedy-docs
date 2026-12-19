@@ -161,7 +161,7 @@ watch(showEditor, (open) => {
   <div class="workflow-settings">
     <div class="section-header">
       <div>
-        <h2>{{ t('ui.workflow_admin.title') }}</h2>
+        <h1>{{ t('ui.workflow_admin.title') }}</h1>
         <p class="section-desc">{{ t('ui.workflow_admin.description') }}</p>
       </div>
       <Button :label="t('ui.workflow_admin.create')" icon="pi pi-plus" size="small" @click="openCreate" />
@@ -236,7 +236,7 @@ watch(showEditor, (open) => {
   align-items: flex-start;
   margin-bottom: 1.25rem;
 }
-.section-header h2 {
+.section-header h1 {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;

@@ -102,7 +102,7 @@ function formatTimestamp(ts: number): string {
   <div class="monitoring-settings">
     <div class="section-header">
       <div>
-        <h2>{{ t('ui.monitoring.title') }}</h2>
+        <h1>{{ t('ui.monitoring.title') }}</h1>
         <p class="section-desc">{{ t('ui.monitoring.description') }}</p>
       </div>
       <Button
@@ -208,7 +208,7 @@ function formatTimestamp(ts: number): string {
   align-items: flex-start;
   margin-bottom: 1.25rem;
 }
-.section-header h2 {
+.section-header h1 {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;

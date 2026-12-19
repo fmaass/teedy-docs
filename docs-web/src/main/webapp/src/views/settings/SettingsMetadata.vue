@@ -153,7 +153,7 @@ function confirmDelete(field: MetadataDefinition) {
   <div class="metadata-settings">
     <div class="section-header">
       <div>
-        <h2>{{ t('ui.metadata.title') }}</h2>
+        <h1>{{ t('ui.metadata.title') }}</h1>
         <p class="section-desc">{{ t('ui.metadata.description') }}</p>
       </div>
       <Button :label="t('ui.metadata.add_field')" icon="pi pi-plus" size="small" @click="showAddDialog = true" />
@@ -253,7 +253,7 @@ function confirmDelete(field: MetadataDefinition) {
   align-items: flex-start;
   margin-bottom: 1.25rem;
 }
-.section-header h2 {
+.section-header h1 {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;

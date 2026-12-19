@@ -706,6 +706,8 @@ async function bulkDownload() {
 
 <template>
   <div class="doc-list-page">
+    <!-- The screen shows no title of its own; this names it for assistive technology in every state. -->
+    <h1 class="p-hidden-accessible">{{ t('ui.documents') }}</h1>
     <!-- Address bar -->
     <div class="address-bar">
       <DocumentSearchBar

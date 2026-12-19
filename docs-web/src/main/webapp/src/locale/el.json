@@ -153,6 +153,7 @@
     "manage_tags": "Διαχείριση ετικετών",
     "more_tags": "{count} περισσότερες ετικέτες",
     "resize_panel": "Αλλαγή μεγέθους πίνακα ετικετών",
+    "skip_to_content": "Μετάβαση στο περιεχόμενο",
     "back_to_tags": "Επιστροφή στις ετικέτες",
     "failed_to_load": "Αποτυχία φόρτωσης {item}",
     "item_document": "έγγραφο",
@@ -1158,6 +1159,7 @@
       "type_content_regex": "Regex περιεχομένου"
     },
     "nav": {
+      "primary": "Κύρια πλοήγηση",
       "settings": "Ρυθμίσεις",
       "personal": "Προσωπικά",
       "administration": "Διαχείριση",

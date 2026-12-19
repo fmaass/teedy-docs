@@ -153,7 +153,7 @@ async function onRefresh() {
   <div class="stats-settings">
     <div class="section-header">
       <div>
-        <h2>{{ t('ui.stats.title') }}</h2>
+        <h1>{{ t('ui.stats.title') }}</h1>
         <p class="section-desc">{{ t('ui.stats.description') }}</p>
       </div>
       <div class="header-actions">
@@ -306,7 +306,7 @@ async function onRefresh() {
   margin-bottom: 1.5rem;
   flex-wrap: wrap;
 }
-.section-header h2 {
+.section-header h1 {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;

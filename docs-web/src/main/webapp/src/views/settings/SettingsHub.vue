@@ -4,78 +4,18 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
 import { useAppInfo } from '../../composables/useAppInfo'
 import { useBrand } from '../../composables/useThemeBranding'
+import { settingsSections } from '../../constants/navigation'
 
 // #64: the /settings landing hub — a GROUPED, ANNOTATED list (NOT a card grid, no
 // search, no widgets, no recents). The Personal section is always shown; the three
-// admin groups render only for an admin. Each entry carries its nav icon, the
-// existing title label, and a NEW one-line description — the description is what
-// makes the hub worth more than the left nav. ROUTES are unchanged: every entry is a
-// router-link to an existing leaf route.
-//
-// Icons + title/group label keys are REUSED verbatim from the authoritative nav model
-// (AppLayout.vue settingsNavItems/settingsAdminGroups). Only the descKey strings are
-// new (ui.settings.hub.desc.*). Both label and desc keys are written as literals so
-// the i18n unused-key scan resolves them.
+// admin groups render only for an admin. Each entry carries its nav icon, its title and
+// a one-line description — the description is what makes the hub worth more than the
+// left nav, which renders the same registry sections without it.
 
 const { t } = useI18n()
 const auth = useAuthStore()
 
-interface HubEntry {
-  icon: string
-  titleKey: string
-  descKey: string
-  name: string
-}
-
-interface HubSection {
-  headingKey: string
-  entries: HubEntry[]
-}
-
-const personalSection: HubSection = {
-  headingKey: 'ui.nav.personal',
-  entries: [
-    { icon: 'pi pi-user', titleKey: 'ui.account.title', descKey: 'ui.settings.hub.desc.account', name: 'settings-account' },
-    { icon: 'pi pi-key', titleKey: 'ui.apikeys.title', descKey: 'ui.settings.hub.desc.apikeys', name: 'settings-api-keys' },
-  ],
-}
-
-const adminSections: HubSection[] = [
-  {
-    headingKey: 'ui.nav.group_access',
-    entries: [
-      { icon: 'pi pi-users', titleKey: 'ui.users.title', descKey: 'ui.settings.hub.desc.users', name: 'settings-users' },
-      { icon: 'pi pi-sitemap', titleKey: 'ui.groups.title', descKey: 'ui.settings.hub.desc.groups', name: 'settings-groups' },
-      { icon: 'pi pi-server', titleKey: 'ui.ldap.title', descKey: 'ui.settings.hub.desc.ldap', name: 'settings-ldap' },
-      { icon: 'pi pi-id-card', titleKey: 'ui.oidc.title', descKey: 'ui.settings.hub.desc.oidc', name: 'settings-oidc' },
-    ],
-  },
-  {
-    headingKey: 'ui.nav.group_content',
-    entries: [
-      { icon: 'pi pi-tags', titleKey: 'ui.metadata.title', descKey: 'ui.settings.hub.desc.metadata', name: 'settings-metadata' },
-      { icon: 'pi pi-list', titleKey: 'ui.vocabulary.title', descKey: 'ui.settings.hub.desc.vocabulary', name: 'settings-vocabulary' },
-      { icon: 'pi pi-bolt', titleKey: 'ui.tag_rules.title', descKey: 'ui.settings.hub.desc.tag_rules', name: 'settings-tag-rules' },
-      { icon: 'pi pi-sitemap', titleKey: 'ui.workflow_admin.title', descKey: 'ui.settings.hub.desc.workflow', name: 'settings-workflow' },
-    ],
-  },
-  {
-    headingKey: 'ui.nav.group_system',
-    entries: [
-      { icon: 'pi pi-cog', titleKey: 'ui.config.title', descKey: 'ui.settings.hub.desc.config', name: 'settings-config' },
-      { icon: 'pi pi-palette', titleKey: 'ui.branding.title', descKey: 'ui.settings.hub.desc.branding', name: 'settings-branding' },
-      { icon: 'pi pi-inbox', titleKey: 'ui.inbox.title', descKey: 'ui.settings.hub.desc.inbox', name: 'settings-inbox' },
-      { icon: 'pi pi-link', titleKey: 'ui.webhooks.title', descKey: 'ui.settings.hub.desc.webhooks', name: 'settings-webhooks' },
-      { icon: 'pi pi-chart-bar', titleKey: 'ui.stats.title', descKey: 'ui.settings.hub.desc.stats', name: 'settings-stats' },
-      { icon: 'pi pi-chart-line', titleKey: 'ui.monitoring.title', descKey: 'ui.settings.hub.desc.monitoring', name: 'settings-monitoring' },
-    ],
-  },
-]
-
-// The Personal section is always rendered; the admin groups are gated on isAdmin.
-const sections = computed<HubSection[]>(() =>
-  auth.isAdmin ? [personalSection, ...adminSections] : [personalSection],
-)
+const sections = computed(() => settingsSections(auth.isAdmin))
 
 // #64 nice-to-have: a subtle version line at the top, from the SHARED app-info query
 // (same cached key AdminNavPanel/AboutDialog use — no new fetch).
@@ -97,15 +37,15 @@ const { brandName } = useBrand()
       <p v-if="version" class="hub-version">{{ `v${version}` }}</p>
     </header>
 
-    <section v-for="section in sections" :key="section.headingKey" class="hub-section">
-      <h2>{{ t(section.headingKey) }}</h2>
-      <nav :aria-label="t(section.headingKey)">
+    <section v-for="section in sections" :key="section.key" class="hub-section">
+      <h2>{{ t(section.labelKey) }}</h2>
+      <nav :aria-label="t(section.labelKey)">
         <ul class="hub-list">
-          <li v-for="entry in section.entries" :key="entry.name">
-            <router-link :to="{ name: entry.name }" class="hub-entry">
+          <li v-for="entry in section.destinations" :key="entry.key">
+            <router-link :to="{ name: entry.routeName }" class="hub-entry">
               <i :class="entry.icon" class="hub-entry-icon" aria-hidden="true" />
               <span class="hub-entry-text">
-                <span class="hub-entry-title">{{ t(entry.titleKey) }}</span>
+                <span class="hub-entry-title">{{ t(entry.labelKey) }}</span>
                 <span class="hub-entry-desc">{{ t(entry.descKey) }}</span>
               </span>
             </router-link>

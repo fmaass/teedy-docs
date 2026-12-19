@@ -375,15 +375,15 @@ test.describe('@visual visual regression — key screens × {desktop,mobile} × 
         await gotoRaw(page, '/#/settings/config')
         await setLocale(page, locale)
         await expectRouteReady(page, '/#/settings/config', ROUTE_ROOT.settingsConfig)
-        // The Config screen renders section headings (h2). Wait on the SMTP/email
+        // The Config screen renders its title as the h1. Wait on the SMTP/email
         // section which is present regardless of env-managed state.
         await expect(page.locator('.settings-config, form, .p-card').first()).toBeVisible()
-        await expect(page.locator('h2').first()).toBeVisible()
+        await expect(page.locator('h1').first()).toBeVisible()
         // The structurally LAST element of the form: the closing hint of the maintenance
         // ("danger zone") card, which is the last child of the last card of
         // SettingsConfig.vue. Class-based, so it is the same anchor in both locales, and
-        // it sits ~1100px below the standard fold. (The page renders exactly ONE h2 — the
-        // title at the very top — so an `h2` locator can never be a bottom anchor here.)
+        // it sits ~1100px below the standard fold. (The page renders exactly ONE h1 — the
+        // title at the very top — so an `h1` locator can never be a bottom anchor here.)
         const lastConfigElement = page.locator('.config-settings .danger-zone .clean-storage-hint')
         await expect(lastConfigElement).toBeVisible()
         await freeze(page)

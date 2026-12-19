@@ -18,7 +18,7 @@ import {
 // key would fail this test — it is not asserting against itself.
 //
 // The account page is the switch's own screen, so its labels are the most direct
-// evidence the active locale changed. We assert the h2 heading and the two unique
+// evidence the active locale changed. We assert the h1 heading and the two unique
 // section labels (the "Change password" string appears twice on this page — the section
 // title AND the default-password banner CTA — so we avoid it). We restore English at the
 // end (and in a deferred cleanup step) so the shared admin storageState does not leak
@@ -48,7 +48,7 @@ test('switching the UI language to German and back updates and persists rendered
     page.evaluate(() => localStorage.setItem('teedy-locale', 'en')),
   )
 
-  // Baseline: English renders (h2 heading + the Appearance section title).
+  // Baseline: English renders (h1 heading + the Appearance section title).
   await expect(page.getByRole('heading', { name: EN.title })).toBeVisible()
   await expect(appearanceTitle(page)).toHaveText(EN.appearance)
 

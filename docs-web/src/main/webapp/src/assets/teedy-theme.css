@@ -60,6 +60,14 @@ a:hover {
   font-size: 0.9375rem;
 }
 
+/* ── Settings page title ──
+   The title of a settings screen is its h1, at the size and spacing a browser gives an h2: that is
+   how these titles have always looked, and a bare h1 would be a third larger. */
+.settings-title {
+  margin: 0.83em 0;
+  font-size: 1.5em;
+}
+
 /* ── Login ── */
 .teedy-login {
   display: flex;

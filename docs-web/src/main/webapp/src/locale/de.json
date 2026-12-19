@@ -153,6 +153,7 @@
     "manage_tags": "Tags verwalten",
     "more_tags": "{count} weitere Tags",
     "resize_panel": "Tag-Leiste anpassen",
+    "skip_to_content": "Zum Inhalt springen",
     "back_to_tags": "Zurück zu den Tags",
     "failed_to_load": "{item} konnte nicht geladen werden",
     "item_document": "Dokument",
@@ -1158,6 +1159,7 @@
       "type_content_regex": "Inhalt-Regex"
     },
     "nav": {
+      "primary": "Hauptnavigation",
       "settings": "Einstellungen",
       "personal": "Persönlich",
       "administration": "Administration",

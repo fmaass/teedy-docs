@@ -305,7 +305,7 @@ function canDelete(data: UserListItem): boolean {
 <template>
   <div class="users-settings">
     <div class="users-header">
-      <h2>{{ t('ui.users.title') }}</h2>
+      <h1 class="settings-title">{{ t('ui.users.title') }}</h1>
       <Button :label="t('ui.users.add_user')" icon="pi pi-plus" size="small" @click="openAddDialog" />
     </div>
 
@@ -471,7 +471,7 @@ function canDelete(data: UserListItem): boolean {
   justify-content: space-between;
   margin-bottom: 1.25rem;
 }
-.users-header h2 {
+.users-header h1 {
   margin: 0;
 }
 

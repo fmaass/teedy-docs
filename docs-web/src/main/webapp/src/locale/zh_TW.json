@@ -153,6 +153,7 @@
     "manage_tags": "管理標籤",
     "more_tags": "還有 {count} 個標籤",
     "resize_panel": "調整標籤面板大小",
+    "skip_to_content": "跳至內容",
     "back_to_tags": "返回標籤",
     "failed_to_load": "無法載入 {item}",
     "item_document": "文件",
@@ -1158,6 +1159,7 @@
       "type_content_regex": "內容正規表示式"
     },
     "nav": {
+      "primary": "主導覽",
       "settings": "設定",
       "personal": "個人",
       "administration": "管理",

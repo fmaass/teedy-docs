@@ -211,6 +211,9 @@ function handleDelete() {
       <span v-if="filterLabel" class="back-filter">· {{ filterLabel }}</span>
     </div>
 
+    <!-- Stands in for the title until there is a document to take it from. -->
+    <h1 v-if="!doc" class="p-hidden-accessible">{{ error ? t('ui.document_not_found') : t('loading') }}</h1>
+
     <!-- Loading skeleton -->
     <div v-if="loading" class="doc-view-loading">
       <Skeleton width="60%" height="2rem" class="mb-2" />

@@ -86,7 +86,7 @@ function onSave() {
 
 <template>
   <div class="ldap-settings">
-    <h2>{{ t('ui.ldap.title') }}</h2>
+    <h1 class="settings-title">{{ t('ui.ldap.title') }}</h1>
     <p class="section-hint">{{ t('ui.ldap.description') }}</p>
 
     <Card class="mb-4" style="max-width: 560px"><template #content>

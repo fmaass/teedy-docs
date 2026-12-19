@@ -96,7 +96,7 @@ function formatEvent(event: string) {
   <div class="webhooks-settings">
     <div class="section-header">
       <div>
-        <h2>{{ t('ui.webhooks.title') }}</h2>
+        <h1>{{ t('ui.webhooks.title') }}</h1>
         <p class="section-desc">
           {{ t('ui.webhooks.description') }}
           {{ t('ui.webhooks.payload_hint') }} <code>{"event": "EVENT_NAME", "id": "entity_id"}</code>.
@@ -165,7 +165,7 @@ function formatEvent(event: string) {
   align-items: flex-start;
   margin-bottom: 1.25rem;
 }
-.section-header h2 {
+.section-header h1 {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;

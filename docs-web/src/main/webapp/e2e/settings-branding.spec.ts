@@ -34,7 +34,7 @@ const BRAND_COLOR = '#ff5722'
 // Targets an element the Branding screen itself renders, and only through `outline-color` — a
 // property nothing in the app sets, so a match cannot come from anywhere but the custom CSS, and
 // no layout shifts.
-const PROBE_CSS = '.branding-settings h2 { outline-color: rgb(1, 2, 3); }'
+const PROBE_CSS = '.branding-settings h1 { outline-color: rgb(1, 2, 3); }'
 const PROBE_JS = "window.__teedyBrandingProbe = 'executed';"
 
 /**
@@ -186,7 +186,7 @@ test.describe('Settings › Branding', () => {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const heading = document.querySelector('.branding-settings h2')
+          const heading = document.querySelector('.branding-settings h1')
           return heading ? getComputedStyle(heading).outlineColor : ''
         }),
       )
@@ -211,7 +211,7 @@ test.describe('Settings › Branding', () => {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const heading = document.querySelector('.branding-settings h2')
+          const heading = document.querySelector('.branding-settings h1')
           return heading ? getComputedStyle(heading).outlineColor : ''
         }),
       )

@@ -7,6 +7,7 @@ import { useTagFilterStore } from '../stores/tagFilter'
 import { useResizablePanel } from '../composables/useResizablePanel'
 import { useAppInfo } from '../composables/useAppInfo'
 import { useBrand } from '../composables/useThemeBranding'
+import { destination } from '../constants/navigation'
 import AppHeader from '../components/AppHeader.vue'
 import DefaultPasswordBanner from '../components/DefaultPasswordBanner.vue'
 import AdminNavPanel from '../components/AdminNavPanel.vue'
@@ -75,49 +76,40 @@ const isAdminContext = computed(() =>
   route.path.startsWith('/settings') || route.path.startsWith('/tag'),
 )
 
-const settingsNavItems = computed(() => [
-  { label: t('ui.account.title'), icon: 'pi pi-user', to: '/settings/account', name: 'settings-account' },
-  { label: t('ui.apikeys.title'), icon: 'pi pi-key', to: '/settings/api-keys', name: 'settings-api-keys' },
-])
+const brandDestination = destination('documents')
+const addDestination = destination('document-add')
 
-// The admin settings nav is grouped into three labelled sections (#61) instead of
-// one flat 13-item list. ROUTES ARE UNCHANGED — this is a pure presentation regroup
-// of the same nav items. Membership: Access & Users / Content Model / System.
-const settingsAdminGroups = computed(() => [
-  {
-    label: t('ui.nav.group_access'),
-    items: [
-      { label: t('ui.users.title'), icon: 'pi pi-users', to: '/settings/users', name: 'settings-users' },
-      { label: t('ui.groups.title'), icon: 'pi pi-sitemap', to: '/settings/groups', name: 'settings-groups' },
-      { label: t('ui.ldap.title'), icon: 'pi pi-server', to: '/settings/ldap', name: 'settings-ldap' },
-      { label: t('ui.oidc.title'), icon: 'pi pi-id-card', to: '/settings/oidc', name: 'settings-oidc' },
-    ],
-  },
-  {
-    label: t('ui.nav.group_content'),
-    items: [
-      { label: t('ui.metadata.title'), icon: 'pi pi-tags', to: '/settings/metadata', name: 'settings-metadata' },
-      { label: t('ui.vocabulary.title'), icon: 'pi pi-list', to: '/settings/vocabulary', name: 'settings-vocabulary' },
-      { label: t('ui.tag_rules.title'), icon: 'pi pi-bolt', to: '/settings/tag-rules', name: 'settings-tag-rules' },
-      { label: t('ui.workflow_admin.title'), icon: 'pi pi-sitemap', to: '/settings/workflow', name: 'settings-workflow' },
-    ],
-  },
-  {
-    label: t('ui.nav.group_system'),
-    items: [
-      { label: t('ui.config.title'), icon: 'pi pi-cog', to: '/settings/config', name: 'settings-config' },
-      { label: t('ui.branding.title'), icon: 'pi pi-palette', to: '/settings/branding', name: 'settings-branding' },
-      { label: t('ui.inbox.title'), icon: 'pi pi-inbox', to: '/settings/inbox', name: 'settings-inbox' },
-      { label: t('ui.webhooks.title'), icon: 'pi pi-link', to: '/settings/webhooks', name: 'settings-webhooks' },
-      { label: t('ui.stats.title'), icon: 'pi pi-chart-bar', to: '/settings/stats', name: 'settings-stats' },
-      { label: t('ui.monitoring.title'), icon: 'pi pi-chart-line', to: '/settings/monitoring', name: 'settings-monitoring' },
-    ],
-  },
-])
+// The two links pinned to the bottom of the panel and of the drawer. Tags takes its longer wording
+// here, where no heading around it says what the link opens.
+const footerNavItems = computed(() => {
+  const tags = destination('tags')
+  const settings = destination('settings-hub')
+  // "page" is the screen itself, "true" the section it belongs to: on a settings page the panel above
+  // already names the exact page.
+  const current = (own: string, inSection: boolean) =>
+    route.name === own ? 'page' : inSection ? 'true' : undefined
+  return [
+    {
+      ...tags,
+      label: t(tags.actionLabelKey ?? tags.labelKey),
+      active: route.path.startsWith('/tag'),
+      current: current('tags', route.name === 'tag-edit'),
+    },
+    {
+      ...settings,
+      label: t(settings.labelKey),
+      active: route.path.startsWith('/settings'),
+      current: current('settings-hub', String(route.name).startsWith('settings-')),
+    },
+  ] as const
+})
 
-const tagManageItems = computed(() => [
-  { label: t('ui.tags_page.title'), icon: 'pi pi-tags', to: '/tag', name: 'tags' },
-])
+// A plain `#main-content` link would be read as a route by the hash router and leave the screen, so
+// the skip link moves the focus itself and the address never changes.
+const mainEl = ref<HTMLElement | null>(null)
+function skipToContent() {
+  mainEl.value?.focus()
+}
 
 function handleDesktopTagSelect(tagId: string) {
   tf.toggleTag(tagId)
@@ -132,6 +124,7 @@ function handleMobileTagSelect(tagId: string) {
 
 <template>
   <div class="app-layout" v-if="!auth.isAnonymous">
+    <a href="#main-content" class="skip-link" @click.prevent="skipToContent">{{ t('ui.skip_to_content') }}</a>
     <AppHeader @toggle-drawer="drawerOpen = !drawerOpen" :isMobile="isMobile" />
 
     <div class="app-body">
@@ -143,7 +136,7 @@ function handleMobileTagSelect(tagId: string) {
       >
         <!-- Brand + add document -->
         <div class="panel-brand-row">
-          <router-link to="/document" class="panel-brand">
+          <router-link :to="{ name: brandDestination.routeName }" class="panel-brand">
             <img
               v-if="brandLogoUrl && !logoBroken"
               :src="brandLogoUrl"
@@ -154,12 +147,12 @@ function handleMobileTagSelect(tagId: string) {
             <span class="panel-brand-name">{{ brandName }}</span>
           </router-link>
           <Button
-            icon="pi pi-plus"
+            :icon="addDestination.icon"
             size="small"
             rounded
-            @click="router.push({ name: 'document-add' })"
-            :aria-label="t('ui.add_document')"
-            v-tooltip.right="t('ui.add_document')"
+            @click="router.push({ name: addDestination.routeName })"
+            :aria-label="t(addDestination.labelKey)"
+            v-tooltip.right="t(addDestination.labelKey)"
           />
         </div>
 
@@ -189,9 +182,6 @@ function handleMobileTagSelect(tagId: string) {
               :mode="route.path.startsWith('/tag') ? 'tag' : 'settings'"
               :is-admin="auth.isAdmin"
               :current-route-name="route.name"
-              :settings-nav-items="settingsNavItems"
-              :settings-admin-groups="settingsAdminGroups"
-              :tag-manage-items="tagManageItems"
               @back="tf.navigateToDocuments()"
             />
           </template>
@@ -200,22 +190,19 @@ function handleMobileTagSelect(tagId: string) {
         <!-- Footer nav -->
         <div class="panel-footer">
           <div v-if="appVersion && isAdminContext" class="panel-footer-version">{{ `v${appVersion}` }}</div>
-          <router-link
-            to="/tag"
-            class="footer-link"
-            :class="{ active: route.path.startsWith('/tag') }"
-          >
-            <i class="pi pi-tags" />
-            <span>{{ t('ui.manage_tags') }}</span>
-          </router-link>
-          <router-link
-            to="/settings"
-            class="footer-link"
-            :class="{ active: route.path.startsWith('/settings') }"
-          >
-            <i class="pi pi-cog" />
-            <span>{{ t('ui.nav.settings') }}</span>
-          </router-link>
+          <nav class="panel-footer-nav" :aria-label="t('ui.nav.primary')">
+            <router-link
+              v-for="item in footerNavItems"
+              :key="item.key"
+              :to="{ name: item.routeName }"
+              class="footer-link"
+              :class="{ active: item.active }"
+              :aria-current="item.current"
+            >
+              <i :class="item.icon" />
+              <span>{{ item.label }}</span>
+            </router-link>
+          </nav>
           <div v-if="footerLinks.length" class="footer-external-links">
             <a
               v-for="(link, index) in footerLinks"
@@ -253,7 +240,7 @@ function handleMobileTagSelect(tagId: string) {
         class="mobile-panel-drawer"
       >
         <template #header>
-          <router-link to="/document" class="panel-brand" @click="drawerOpen = false">
+          <router-link :to="{ name: brandDestination.routeName }" class="panel-brand" @click="drawerOpen = false">
             <img
               v-if="brandLogoUrl && !logoBroken"
               :src="brandLogoUrl"
@@ -285,20 +272,23 @@ function handleMobileTagSelect(tagId: string) {
             :mode="route.path.startsWith('/tag') ? 'tag' : 'settings'"
             :is-admin="auth.isAdmin"
             :current-route-name="route.name"
-            :settings-nav-items="settingsNavItems"
-            :settings-admin-groups="settingsAdminGroups"
-            :tag-manage-items="tagManageItems"
             @back="tf.navigateToDocuments(); drawerOpen = false"
             @navigate="drawerOpen = false"
           />
           <div class="panel-footer">
             <div v-if="appVersion && isAdminContext" class="panel-footer-version">{{ `v${appVersion}` }}</div>
-            <router-link to="/tag" class="footer-link" @click="drawerOpen = false">
-              <i class="pi pi-tags" /><span>{{ t('ui.manage_tags') }}</span>
-            </router-link>
-            <router-link to="/settings" class="footer-link" @click="drawerOpen = false">
-              <i class="pi pi-cog" /><span>{{ t('ui.nav.settings') }}</span>
-            </router-link>
+            <nav class="panel-footer-nav" :aria-label="t('ui.nav.primary')">
+              <router-link
+                v-for="item in footerNavItems"
+                :key="item.key"
+                :to="{ name: item.routeName }"
+                class="footer-link"
+                :aria-current="item.current"
+                @click="drawerOpen = false"
+              >
+                <i :class="item.icon" /><span>{{ item.label }}</span>
+              </router-link>
+            </nav>
             <div v-if="footerLinks.length" class="footer-external-links">
               <a
                 v-for="(link, index) in footerLinks"
@@ -315,10 +305,10 @@ function handleMobileTagSelect(tagId: string) {
       </Drawer>
 
       <!-- Main content -->
-      <div class="app-content">
+      <main id="main-content" ref="mainEl" class="app-content" tabindex="-1">
         <DefaultPasswordBanner />
         <router-view />
-      </div>
+      </main>
     </div>
   </div>
 
@@ -341,6 +331,31 @@ function handleMobileTagSelect(tagId: string) {
      behaviour); on desktop dvh === vh, so nothing changes. */
   height: 100vh;
   height: 100dvh;
+}
+
+/* Out of the layout until it has the focus, so the shell looks the same to everyone who never tabs
+   to it. The colours are the plain text pair, not the brand: an operator may pick any brand colour,
+   and this has to stay readable on all of them. */
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 10;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--p-content-border-color);
+  border-radius: 4px;
+  font-size: 0.875rem;
+  color: var(--p-text-color);
+  background: var(--p-content-background);
+}
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .app-body {
@@ -470,6 +485,13 @@ function handleMobileTagSelect(tagId: string) {
   flex-shrink: 0;
 }
 
+/* Repeats the footer's own column and gap: the links sit exactly where they did as its children. */
+.panel-footer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
 .panel-footer-version {
   padding: 0.125rem 0.5rem 0.375rem;
   font-size: 0.6875rem;
@@ -527,6 +549,11 @@ function handleMobileTagSelect(tagId: string) {
   flex: 1;
   min-width: 0;
   overflow-y: auto;
+}
+/* It takes the focus from the skip link, and from any click on its empty space; neither is a control
+   being selected, so there is nothing to ring. */
+.app-content:focus {
+  outline: none;
 }
 
 /* --- Mobile --- */

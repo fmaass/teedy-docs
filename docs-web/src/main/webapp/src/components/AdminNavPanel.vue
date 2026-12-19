@@ -1,27 +1,14 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { destination, settingsSections } from '../constants/navigation'
 
 const { t } = useI18n()
-
-interface NavItem {
-  label: string
-  icon: string
-  to: string
-  name: string
-}
-
-interface NavGroup {
-  label: string
-  items: NavItem[]
-}
 
 const props = defineProps<{
   mode: 'settings' | 'tag'
   isAdmin: boolean
   currentRouteName?: string | symbol | null
-  settingsNavItems: NavItem[]
-  settingsAdminGroups: NavGroup[]
-  tagManageItems: NavItem[]
 }>()
 
 const emit = defineEmits<{
@@ -29,64 +16,40 @@ const emit = defineEmits<{
   navigate: []
 }>()
 
+// One shape for both modes: a heading and its links. The tag screens have a single section.
+const sections = computed(() => {
+  if (props.mode === 'settings') return settingsSections(props.isAdmin)
+  const tags = destination('tags')
+  return [{ key: tags.key, labelKey: tags.labelKey, destinations: [tags] }]
+})
+
 function isNavActive(name: string) {
   return props.currentRouteName === name
 }
 </script>
 
 <template>
-  <div class="admin-nav">
+  <nav class="admin-nav" :aria-label="mode === 'tag' ? t('ui.tags_page.title') : t('ui.nav.settings')">
     <button class="back-to-docs" @click="emit('back')">
       <i class="pi pi-arrow-left" />
       <span>{{ t('ui.back_to_documents') }}</span>
     </button>
 
-    <template v-if="mode === 'tag'">
-      <div class="admin-nav-section">{{ t('ui.tags_page.title') }}</div>
+    <template v-for="section in sections" :key="section.key">
+      <div class="admin-nav-section">{{ t(section.labelKey) }}</div>
       <router-link
-        v-for="item in tagManageItems"
-        :key="item.name"
-        :to="item.to"
+        v-for="item in section.destinations"
+        :key="item.key"
+        :to="{ name: item.routeName }"
         class="admin-nav-link"
-        :class="{ active: isNavActive(item.name) }"
+        :class="{ active: isNavActive(item.routeName) }"
         @click="emit('navigate')"
       >
         <i :class="item.icon" />
-        <span>{{ item.label }}</span>
+        <span>{{ t(item.labelKey) }}</span>
       </router-link>
     </template>
-
-    <template v-else>
-      <div class="admin-nav-section">{{ t('ui.nav.personal') }}</div>
-      <router-link
-        v-for="item in settingsNavItems"
-        :key="item.name"
-        :to="item.to"
-        class="admin-nav-link"
-        :class="{ active: isNavActive(item.name) }"
-        @click="emit('navigate')"
-      >
-        <i :class="item.icon" />
-        <span>{{ item.label }}</span>
-      </router-link>
-      <template v-if="isAdmin">
-        <template v-for="group in settingsAdminGroups" :key="group.label">
-          <div class="admin-nav-section">{{ group.label }}</div>
-          <router-link
-            v-for="item in group.items"
-            :key="item.name"
-            :to="item.to"
-            class="admin-nav-link"
-            :class="{ active: isNavActive(item.name) }"
-            @click="emit('navigate')"
-          >
-            <i :class="item.icon" />
-            <span>{{ item.label }}</span>
-          </router-link>
-        </template>
-      </template>
-    </template>
-  </div>
+  </nav>
 </template>
 
 <style scoped>

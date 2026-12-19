@@ -114,7 +114,7 @@ function resetSecret() {
 
 <template>
   <div class="oidc-settings">
-    <h2>{{ t('ui.oidc.title') }}</h2>
+    <h1 class="settings-title">{{ t('ui.oidc.title') }}</h1>
     <p class="section-hint">{{ t('ui.oidc.description') }}</p>
 
     <Card class="mb-4" style="max-width: 620px"><template #content>

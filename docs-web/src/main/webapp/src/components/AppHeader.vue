@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/auth'
 import api from '../api/client'
+import { destination } from '../constants/navigation'
 import Button from 'primevue/button'
 import AboutDialog from './AboutDialog.vue'
 
@@ -13,6 +14,8 @@ const emit = defineEmits<{ toggleDrawer: [] }>()
 const router = useRouter()
 const { t } = useI18n()
 const auth = useAuthStore()
+
+const headerDestinations = [destination('history'), destination('document-trash')]
 
 const aboutVisible = ref(false)
 
@@ -66,22 +69,15 @@ async function handleLogout() {
            long enough that a labelled 5th control would eat into the narrow mobile bar, which the
            German-overflow gate (visual.spec.ts) asserts against. -->
       <Button
-        icon="pi pi-history"
+        v-for="item in headerDestinations"
+        :key="item.key"
+        :icon="item.icon"
         text
         rounded
         size="small"
-        @click="router.push({ name: 'history' })"
-        :aria-label="t('ui.history.title')"
-        v-tooltip.bottom="t('ui.history.title')"
-      />
-      <Button
-        icon="pi pi-trash"
-        text
-        rounded
-        size="small"
-        @click="router.push({ name: 'document-trash' })"
-        :aria-label="t('ui.trash')"
-        v-tooltip.bottom="t('ui.trash')"
+        @click="router.push({ name: item.routeName })"
+        :aria-label="t(item.labelKey)"
+        v-tooltip.bottom="t(item.labelKey)"
       />
       <Button
         icon="pi pi-moon"

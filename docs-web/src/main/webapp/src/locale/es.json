@@ -153,6 +153,7 @@
     "manage_tags": "Gestionar etiquetas",
     "more_tags": "{count} etiquetas más",
     "resize_panel": "Redimensionar el panel de etiquetas",
+    "skip_to_content": "Saltar al contenido",
     "back_to_tags": "Volver a las etiquetas",
     "failed_to_load": "No se pudo cargar {item}",
     "item_document": "documento",
@@ -1158,6 +1159,7 @@
       "type_content_regex": "Regex de contenido"
     },
     "nav": {
+      "primary": "Navegación principal",
       "settings": "Ajustes",
       "personal": "Personal",
       "administration": "Administración",

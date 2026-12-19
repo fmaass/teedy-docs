@@ -153,6 +153,7 @@
     "manage_tags": "Menaxho etiketat",
     "more_tags": "{count} etiketa të tjera",
     "resize_panel": "Ripërmaso panelin e etiketave",
+    "skip_to_content": "Kalo te përmbajtja",
     "back_to_tags": "Kthehu te etiketat",
     "failed_to_load": "Ngarkimi i {item} dështoi",
     "item_document": "dokument",
@@ -1158,6 +1159,7 @@
       "type_content_regex": "Regex i përmbajtjes"
     },
     "nav": {
+      "primary": "Navigimi kryesor",
       "settings": "Cilësimet",
       "personal": "Personale",
       "administration": "Administrimi",

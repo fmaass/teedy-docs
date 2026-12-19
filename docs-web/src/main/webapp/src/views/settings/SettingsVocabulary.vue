@@ -271,7 +271,7 @@ async function confirmDelete(entry: VocabularyEntry) {
   <div class="vocabulary-settings">
     <div class="section-header">
       <div>
-        <h2>{{ t('ui.vocabulary.title') }}</h2>
+        <h1>{{ t('ui.vocabulary.title') }}</h1>
         <p class="section-desc">{{ t('ui.vocabulary.description') }}</p>
       </div>
       <div class="header-actions">
@@ -421,7 +421,7 @@ async function confirmDelete(entry: VocabularyEntry) {
   align-items: flex-start;
   margin-bottom: 1.25rem;
 }
-.section-header h2 {
+.section-header h1 {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;

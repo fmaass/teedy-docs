@@ -153,6 +153,7 @@
     "manage_tags": "Gérer les tags",
     "more_tags": "{count} tags supplémentaires",
     "resize_panel": "Redimensionner le panneau des tags",
+    "skip_to_content": "Aller au contenu",
     "back_to_tags": "Retour aux tags",
     "failed_to_load": "Échec du chargement de {item}",
     "item_document": "document",
@@ -1158,6 +1159,7 @@
       "type_content_regex": "Regex sur le contenu"
     },
     "nav": {
+      "primary": "Navigation principale",
       "settings": "Paramètres",
       "personal": "Personnel",
       "administration": "Administration",

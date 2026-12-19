@@ -153,6 +153,7 @@
     "manage_tags": "Zarządzaj etykietami",
     "more_tags": "{count} więcej etykiet",
     "resize_panel": "Zmień rozmiar panelu etykiet",
+    "skip_to_content": "Przejdź do treści",
     "back_to_tags": "Powrót do etykiet",
     "failed_to_load": "Nie udało się załadować {item}",
     "item_document": "dokument",
@@ -1158,6 +1159,7 @@
       "type_content_regex": "Regex treści"
     },
     "nav": {
+      "primary": "Główna nawigacja",
       "settings": "Ustawienia",
       "personal": "Osobiste",
       "administration": "Administracja",
