@@ -1256,7 +1256,10 @@
         "custom_branding": "An instance can now carry its own name, logo, favicon and brand color, plus custom CSS and JavaScript, from the new Branding page in the settings.",
         "tag_wildcards": "Tag search matches by pattern: tag:invoice*, *2026, *invoice* and inv*2026 all find the tags they describe — a tag named exactly like the term still wins.",
         "webp_previews": "WebP images now get thumbnails and previews, like every other supported image format.",
-        "pdf_scroll_and_gallery_open": "The fullscreen preview scrolls continuously through a PDF instead of showing one page at a time, and clicking a thumbnail in the gallery opens its document."
+        "pdf_scroll_and_gallery_open": "The fullscreen preview scrolls continuously through a PDF instead of showing one page at a time, and clicking a thumbnail in the gallery opens its document.",
+        "tag_merge": "Duplicate tags can now be merged into one: a preview shows the document counts before you confirm, and the old names keep working as synonyms.",
+        "tag_tree_search": "The tag tree beside the document list now has a search box: type part of a name or synonym, and matching nested tags appear without expanding their parents.",
+        "delete_file_version": "An older version of a file can now be deleted from its version history, while the other versions are kept."
       }
     },
     "sso_failed": "Single sign-on failed. You can try again or sign in with a local account.",

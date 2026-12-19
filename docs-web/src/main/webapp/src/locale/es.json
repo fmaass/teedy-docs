@@ -1256,7 +1256,10 @@
         "custom_branding": "Cada instancia puede tener ahora su propio nombre, logotipo, favicon y color de marca, además de CSS y JavaScript personalizados, desde la nueva página «Personalización» de los ajustes.",
         "tag_wildcards": "La búsqueda por etiquetas admite ahora comodines: tag:invoice*, *2026, *invoice* e inv*2026 coinciden por patrón, salvo que una etiqueta se llame exactamente así, en cuyo caso prevalece esa.",
         "webp_previews": "Las imágenes WebP tienen ya miniatura y vista previa, igual que el resto de formatos de imagen.",
-        "pdf_scroll_and_gallery_open": "La vista previa a pantalla completa se desplaza de forma continua por todo el PDF en lugar de mostrar una página cada vez, y al pulsar una miniatura de la galería se abre su documento."
+        "pdf_scroll_and_gallery_open": "La vista previa a pantalla completa se desplaza de forma continua por todo el PDF en lugar de mostrar una página cada vez, y al pulsar una miniatura de la galería se abre su documento.",
+        "tag_merge": "Las etiquetas duplicadas ya se pueden fusionar en una sola: una vista previa muestra el número de documentos antes de confirmar, y los nombres antiguos siguen funcionando como sinónimos.",
+        "tag_tree_search": "El árbol de etiquetas junto a la lista de documentos tiene ahora un cuadro de búsqueda: al escribir parte de un nombre o de un sinónimo, las etiquetas anidadas que coinciden aparecen sin desplegar sus etiquetas superiores.",
+        "delete_file_version": "Ahora se puede eliminar una versión anterior de un archivo desde su historial de versiones, y las demás versiones se conservan."
       }
     },
     "sso_failed": "El inicio de sesión único falló. Puede intentarlo de nuevo o iniciar sesión con una cuenta local.",

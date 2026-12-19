@@ -8,6 +8,44 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
 
 ## [Unreleased]
 
+## [3.8.11] - 2026-12-19
+
+There is no database migration. The schema level remains 70.
+
+### Security
+- The ids of share links are returned only to users who may edit the document themselves. Everyone else gets at most the entry for the link they used to open the document. The rule covers the document's own permissions and those it inherits from tags. It also covers tag details and the document history, which says "a share link" where it would otherwise give the id. For a share entry on a tag, what matters is whether you can edit that tag.
+- Signing out or signing in to a different account in the same browser tab now clears the previous account's cached documents, tags and PDF data from memory. It also clears the tag selection and search.
+- Libraries and the Ubuntu base image are raised past the HIGH and CRITICAL findings of the dependency and image scans: FreeMarker 2.3.35, Guava 33.7.2, jsoup 1.23.2, Jackson 2.22.3, axios 1.20.0, DOMPurify 3.5.0, Vue 3.5.42, vue-i18n 11.4.19, follow-redirects 1.16.2 and source-map-js 1.2.2, plus brace-expansion 5.0.11 and js-yaml 3.15.2 in the importer. The image build now also installs the package updates Ubuntu has published since the pinned base image was built.
+
+### Added
+- Two or more tags can be merged into one from the tag management page. Choose one of the selected tags or a new tag as the target. Each document with any of the merged tags gets the target tag once. Sub-tags move under it, and auto-tagging rules point to it. The old names and synonyms become synonyms of the target, so searches for them still work. The merged tags are then deleted. A preview comes first, and nothing changes until it is confirmed. A merge cannot be undone. The preview counts only documents you can see, but documents you cannot see that carry a merged tag are re-tagged too. Permissions are combined, so people with access through any of the tags may gain the same access to the other documents under the merged tag. You need edit rights on every tag involved. The inbox tag, the tag actions of workflows and saved filters are not updated. If any of them use a merged tag, change them by hand. For API clients, `POST /tag/merge` only previews the merge unless `dryRun` is `false` (#298).
+- The tag tree beside the document list now has the same filter box as the tag management page. Type part of a name to see matching tags with their parents expanded. This works in the side menu on a phone too. The filter box appears only in the tree view, not in the facets view (#323).
+- Both tag trees show up to three synonyms after a tag's name, then a count. Both filter boxes find tags by their synonyms. The "Show synonyms" switch lets you hide them. It appears once a tag has a synonym and is remembered per browser. When you use a synonym in a `tag:` search, a line below the search field tells you which tag it searched for (#322).
+- If you create a tag with the same name as a tag you can see, a warning shows the existing tag's path. You can still create the tag. Upper and lower case are ignored. The comparison covers only tags you can see, so the warning never reveals a hidden one (#315).
+- When you create a tag on the tag management page, the parent picker filters as you type, like the one on the tag edit page (#314).
+- You can delete a single version of a file from the version history if you have edit rights on the document and the file has more than one version. Deleting the latest version makes the previous one current again. The server refuses to delete the last remaining version this way, even if someone else deletes another version at the same moment. API clients can ask for the same check with `keepLastVersion=true` on `DELETE /file/{id}` (#344).
+- An unknown address now shows a "Page not found" page with a link back to the documents instead of a blank page. Visitors who are not signed in still go to the login page.
+
+### Changed
+- A `title:` search now finds documents whose titles contain the search term, regardless of case. Previously, the whole title had to match, so `title:Hornbach` missed "Rechnung Hornbach 2024". If you use several `title:` terms, all must now match. Previously, any one was enough. `%` and `_` are taken literally. The `search[title]` API parameter follows the same rules, and blank values in it are ignored.
+- Numbers in a search are no longer matched with typo tolerance. `2024` no longer finds 2023 or 2025. A number matches exactly or, as the last search term, also matches the beginning of a longer number. This applies to digits with single `.` or `,` separators too. Words keep their typo tolerance, and `2024~` still asks for a fuzzy match. No reindex is needed.
+- The number beside a parent tag in the document list's tag tree now counts each document once across the tag and its sub-tags. It matches the list you see when you click the tag. Previously, a document tagged with both a parent and its child counted twice. The tag management page still counts only documents tagged directly, and its tooltip now says so. `GET /tag/stats` and `GET /tag/facets` gain `subtree_stats` and `subtree_facets`. The existing fields keep their meaning.
+- The importer's Docker build and packaged binary use Node.js 22. Running the importer from source still needs Node.js 20 or later.
+
+### Fixed
+- The link in the password recovery email opened a blank page. It now opens the reset form, even in emails already sent. Other old-format addresses, such as `#/document/<id>`, old links to a file and old settings pages, now lead to their current page.
+- Scanned PDFs that store their pages as JPEG 2000 or JBIG2 images showed only the page background in the viewer and the page organizer. Adobe Acrobat uses these formats when it optimises a scan. The decoders for both formats and the standard PDF fonts now ship with the app (#340).
+- After uploading files to a new document, the document list kept showing it without a thumbnail until a reload. The list now refreshes after an upload or a file deletion, and a thumbnail the server finishes later replaces its placeholder by itself, for up to three minutes of processing (#343).
+- When a document had one file with several versions, the file count in its header included every version and the Download button produced a ZIP. The count now includes only current files. If a document has one file, the Download button downloads that file. `file_count` in `GET /document/{id}` changes accordingly.
+- When the server refuses to create a user, the dialog shows the server's reason instead of only "failed to create user". The password field states the rule up front. The password must be 8 to 50 characters long and include an uppercase letter, a lowercase letter and a digit. It must not be the username (#342).
+- A document restored from the trash could come back with a link to a tag that had been deleted in the meantime, and an inbox import could link a document to an inbox tag that no longer exists. Both now leave the deleted tag out.
+- On narrow screens, the document header's buttons ran off the side, and on a phone Download could not be reached. The buttons now wrap, and on a phone Delete is reduced to its icon.
+- Dates and language names now follow the language chosen in the app instead of the browser's language or fixed English names. The labels read out for tables and page controls are translated in all twelve languages. The German logout button and workflow tab are no longer in English.
+- On a phone, a long synonym match in the tag picker made the page scroll sideways and moved the list away from its field. The list now stays under the field, and long entries wrap.
+- The arrow and position of the tag quick menu were wrong when the menu had opened above its row and then shrank while filtering.
+- The importer crashed in its setup wizard and on its first upload because it asked for a spinner that does not exist.
+- `TEEDY_ADDTAGS=false`, the default of the importer's Docker image, was read as true, so tags from `#` words in file names were added although they can grant access to the document. The setting now accepts `true` or `false` in any letter case. Any other value counts as `false`.
+
 ## [3.8.10] - 2026-09-02
 
 There is no database migration; the schema level remains 70.
@@ -705,7 +743,8 @@ Wave 1 fork remediation: launch-blocker security and integrity fixes.
 - SEC-05: database migrations fail fast (rollback + boot refusal) instead of booting on a partial schema.
 - TST-07/08: PostgreSQL Testcontainers guardrail runs the real migrations on real PostgreSQL in CI.
 
-[Unreleased]: https://github.com/fmaass/teedy-docs/compare/v3.8.10...HEAD
+[Unreleased]: https://github.com/fmaass/teedy-docs/compare/v3.8.11...HEAD
+[3.8.11]: https://github.com/fmaass/teedy-docs/compare/v3.8.10...v3.8.11
 [3.8.10]: https://github.com/fmaass/teedy-docs/compare/v3.8.9...v3.8.10
 [3.8.9]: https://github.com/fmaass/teedy-docs/compare/v3.8.8...v3.8.9
 [3.8.8]: https://github.com/fmaass/teedy-docs/compare/v3.8.7...v3.8.8

@@ -1256,7 +1256,10 @@
         "custom_branding": "Çdo instancë mund të ketë tani emrin, logon, favicon-in dhe ngjyrën e vet të markës, si dhe CSS e JavaScript të personalizuar, nga faqja e re «Markimi» te cilësimet.",
         "tag_wildcards": "Kërkimi sipas etiketave pranon tani shenja të përgjithshme: tag:invoice*, *2026, *invoice* dhe inv*2026 përputhen sipas modelit — përveç nëse një etiketë ka saktësisht atë emër, e cila atëherë ka përparësi.",
         "webp_previews": "Imazhet WebP marrin tani miniatura dhe pamje paraprake, si të gjitha formatet e tjera të imazheve.",
-        "pdf_scroll_and_gallery_open": "Pamja paraprake në ekran të plotë e rrëshqet PDF-në pa ndërprerje, në vend që të shfaqë një faqe në një kohë, dhe një klikim mbi një miniaturë në galeri hap dokumentin përkatës."
+        "pdf_scroll_and_gallery_open": "Pamja paraprake në ekran të plotë e rrëshqet PDF-në pa ndërprerje, në vend që të shfaqë një faqe në një kohë, dhe një klikim mbi një miniaturë në galeri hap dokumentin përkatës.",
+        "tag_merge": "Etiketat e dyfishta tani mund të bashkohen në një të vetme: një pamje paraprake tregon numrin e dokumenteve para konfirmimit, dhe emrat e vjetër vazhdojnë të funksionojnë si sinonime.",
+        "tag_tree_search": "Pema e etiketave pranë listës së dokumenteve ka tani një fushë kërkimi: shkruani një pjesë të emrit ose të sinonimit dhe etiketat e ndërthurura që përputhen shfaqen pa i zgjeruar ato prindërore.",
+        "delete_file_version": "Një version më i vjetër i një skedari tani mund të fshihet nga historiku i versioneve, ndërsa versionet e tjera ruhen."
       }
     },
     "sso_failed": "Identifikimi me një hyrje (SSO) dështoi. Mund të provoni përsëri ose të hyni me një llogari lokale.",

@@ -116,6 +116,25 @@ describe('AboutDialog highlights', () => {
     expect(addedText).toContain('scroll')
   })
 
+  it('carries the 3.8.11 additions as resolvable bullets', () => {
+    const added = [
+      'ui.about.highlights.tag_merge',
+      'ui.about.highlights.tag_tree_search',
+      'ui.about.highlights.delete_file_version',
+    ]
+    for (const key of added) {
+      expect(HIGHLIGHT_KEYS as readonly string[], `listed: ${key}`).toContain(key)
+      expect(resolve(en, key), `en:${key}`).toBeTruthy()
+    }
+    const [merge, treeSearch, deleteVersion] = added.map((k) => resolve(en, k).toLowerCase())
+    expect(merge).toContain('merged')
+    expect(merge).toContain('preview')
+    expect(treeSearch).toContain('tag tree')
+    expect(treeSearch).toContain('synonym')
+    expect(deleteVersion).toContain('version')
+    expect(deleteVersion).toContain('deleted')
+  })
+
   it('every highlight key resolves in both locales (no missing bullet)', () => {
     for (const key of HIGHLIGHT_KEYS) {
       expect(resolve(en, key), `en:${key}`).toBeTruthy()

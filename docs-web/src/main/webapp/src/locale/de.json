@@ -1256,7 +1256,10 @@
         "custom_branding": "Du kannst deiner Instanz jetzt einen eigenen Namen, ein Logo, ein Favicon und eine Markenfarbe geben, dazu eigenes CSS und JavaScript – alles auf der neuen Seite „Branding“ in den Einstellungen.",
         "tag_wildcards": "Die Tag-Suche versteht jetzt Platzhalter: tag:invoice*, *2026, *invoice* und inv*2026 passen auf das Muster – heißt ein Tag genau so, gewinnt weiterhin der exakte Name.",
         "webp_previews": "WebP-Bilder bekommen jetzt Miniaturansichten und eine Vorschau wie alle anderen Bildformate.",
-        "pdf_scroll_and_gallery_open": "Die Vollbildvorschau scrollt jetzt durchgehend durch ein PDF, statt eine Seite nach der anderen zu zeigen, und mit einem Klick auf ein Vorschaubild in der Galerie öffnest du das zugehörige Dokument."
+        "pdf_scroll_and_gallery_open": "Die Vollbildvorschau scrollt jetzt durchgehend durch ein PDF, statt eine Seite nach der anderen zu zeigen, und mit einem Klick auf ein Vorschaubild in der Galerie öffnest du das zugehörige Dokument.",
+        "tag_merge": "Doppelte Tags lassen sich jetzt zu einem zusammenführen: Eine Vorschau zeigt vor dem Bestätigen die Dokumentanzahl, und die alten Namen funktionieren als Synonyme weiter.",
+        "tag_tree_search": "Der Tag-Baum neben der Dokumentliste hat jetzt ein Suchfeld: Gib einen Teil eines Namens oder Synonyms ein, und passende verschachtelte Tags erscheinen, ohne dass du die übergeordneten aufklappen musst.",
+        "delete_file_version": "Eine ältere Version einer Datei lässt sich jetzt im Versionsverlauf löschen, die anderen Versionen bleiben erhalten."
       }
     },
     "sso_failed": "Die Anmeldung per Single Sign-On ist fehlgeschlagen. Versuche es erneut oder melde dich mit einem lokalen Konto an.",

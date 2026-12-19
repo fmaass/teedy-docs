@@ -1256,7 +1256,10 @@
         "custom_branding": "Chaque instance peut désormais avoir son propre nom, son logo, son favicon et sa couleur de marque, ainsi que du CSS et du JavaScript personnalisés, depuis la nouvelle page « Personnalisation » des paramètres.",
         "tag_wildcards": "La recherche par tag accepte désormais les jokers : tag:invoice*, *2026, *invoice* et inv*2026 correspondent au motif — sauf si un tag porte exactement ce nom, auquel cas c'est lui qui l'emporte.",
         "webp_previews": "Les images WebP disposent désormais d'une miniature et d'un aperçu, comme les autres formats d'image.",
-        "pdf_scroll_and_gallery_open": "L'aperçu en plein écran fait défiler le PDF en continu au lieu d'afficher une page à la fois, et un clic sur une miniature de la galerie ouvre le document correspondant."
+        "pdf_scroll_and_gallery_open": "L'aperçu en plein écran fait défiler le PDF en continu au lieu d'afficher une page à la fois, et un clic sur une miniature de la galerie ouvre le document correspondant.",
+        "tag_merge": "Les tags en double peuvent désormais être fusionnés en un seul : un aperçu affiche le nombre de documents avant la confirmation, et les anciens noms continuent de fonctionner comme synonymes.",
+        "tag_tree_search": "L'arborescence des tags à côté de la liste des documents dispose désormais d'un champ de recherche : saisissez une partie d'un nom ou d'un synonyme, et les tags imbriqués correspondants apparaissent sans déplier leurs parents.",
+        "delete_file_version": "Une ancienne version d'un fichier peut désormais être supprimée depuis son historique des versions, et les autres versions sont conservées."
       }
     },
     "sso_failed": "L'authentification unique a échoué. Vous pouvez réessayer ou vous connecter avec un compte local.",

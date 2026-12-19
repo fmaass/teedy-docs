@@ -1256,7 +1256,10 @@
         "custom_branding": "Ogni istanza può ora avere il proprio nome, logo, favicon e colore del marchio, oltre a CSS e JavaScript personalizzati, dalla nuova pagina «Personalizzazione» nelle impostazioni.",
         "tag_wildcards": "La ricerca per tag accetta ora i caratteri jolly: tag:invoice*, *2026, *invoice* e inv*2026 corrispondono allo schema, a meno che un tag abbia esattamente quel nome, nel qual caso vince quello.",
         "webp_previews": "Le immagini WebP ottengono ora miniatura e anteprima, come tutti gli altri formati immagine.",
-        "pdf_scroll_and_gallery_open": "L'anteprima a schermo intero scorre l'intero PDF in modo continuo invece di mostrare una pagina alla volta, e un clic su una miniatura della galleria apre il documento corrispondente."
+        "pdf_scroll_and_gallery_open": "L'anteprima a schermo intero scorre l'intero PDF in modo continuo invece di mostrare una pagina alla volta, e un clic su una miniatura della galleria apre il documento corrispondente.",
+        "tag_merge": "I tag duplicati si possono ora unire in uno solo: un'anteprima mostra il numero di documenti prima della conferma, e i vecchi nomi continuano a funzionare come sinonimi.",
+        "tag_tree_search": "L'albero dei tag accanto all'elenco dei documenti ha ora un campo di ricerca: digita parte di un nome o di un sinonimo e i tag annidati corrispondenti compaiono senza espandere quelli superiori.",
+        "delete_file_version": "Una versione precedente di un file si può ora eliminare dalla cronologia delle versioni, mentre le altre versioni vengono mantenute."
       }
     },
     "sso_failed": "Single sign-on non riuscito. Puoi riprovare o accedere con un account locale.",

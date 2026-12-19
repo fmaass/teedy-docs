@@ -44,7 +44,9 @@ export function headingVersion(currentVersion: string | null | undefined): strin
 // drag reordering, a missing search index rebuilds itself at startup (and no
 // longer rebuilds a healthy one), and truncated file names reveal themselves on
 // hover. Then the 3.8.1/3.8.2 additions: instance branding, tag wildcards in
-// search, WebP thumbnails and previews, and the scrolling fullscreen PDF.
+// search, WebP thumbnails and previews, and the scrolling fullscreen PDF. Then the
+// 3.8.11 additions: merging tags after a preview, finding tags (by name or synonym)
+// by typing in the document list's tag tree, and deleting an older file version.
 export const HIGHLIGHT_KEYS = [
   'ui.about.highlights.email_original_attached',
   'ui.about.highlights.preview_fullscreen',
@@ -56,4 +58,7 @@ export const HIGHLIGHT_KEYS = [
   'ui.about.highlights.tag_wildcards',
   'ui.about.highlights.webp_previews',
   'ui.about.highlights.pdf_scroll_and_gallery_open',
+  'ui.about.highlights.tag_merge',
+  'ui.about.highlights.tag_tree_search',
+  'ui.about.highlights.delete_file_version',
 ] as const
