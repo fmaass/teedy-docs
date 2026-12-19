@@ -608,8 +608,24 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Covers a manual dispatch against a ref older than the pin file: the version then comes
+      # from the revision this workflow runs from.
+      - name: Check out the workflow revision's browser-harness pin
+        if: hashFiles('scripts/requirements-browser-harness.txt') == ''
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: workflow-revision
+          sparse-checkout: scripts/requirements-browser-harness.txt
+          sparse-checkout-cone-mode: false
+
       - name: Install browser-harness
-        run: python -m pip install --upgrade "browser-harness==0.1.4"
+        run: |
+          pin_file=scripts/requirements-browser-harness.txt
+          if [ ! -f "${pin_file}" ]; then
+            pin_file="workflow-revision/${pin_file}"
+          fi
+          python -m pip install --upgrade -r "${pin_file}"
 
       - name: Download candidate OCI archive
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0

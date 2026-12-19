@@ -717,7 +717,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install browser-harness
-        run: python -m pip install --upgrade "browser-harness==0.1.4"
+        run: python -m pip install --upgrade -r scripts/requirements-browser-harness.txt
 
       - name: Download candidate OCI archive
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
