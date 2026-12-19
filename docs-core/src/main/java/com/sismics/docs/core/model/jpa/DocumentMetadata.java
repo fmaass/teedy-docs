@@ -46,6 +46,13 @@ public class DocumentMetadata implements Serializable {
     @Column(name = "DME_VALUE_C", length = 4000)
     private String value;
 
+    /**
+     * The value as a number, for INTEGER, FLOAT and DATE definitions (null when there is none).
+     * Derived from {@link #value}: every writer sets both.
+     */
+    @Column(name = "DME_NUMBER_N")
+    private Double number;
+
     public String getId() {
         return id;
     }
@@ -77,6 +84,15 @@ public class DocumentMetadata implements Serializable {
 
     public DocumentMetadata setValue(String value) {
         this.value = value;
+        return this;
+    }
+
+    public Double getNumber() {
+        return number;
+    }
+
+    public DocumentMetadata setNumber(Double number) {
+        this.number = number;
         return this;
     }
 

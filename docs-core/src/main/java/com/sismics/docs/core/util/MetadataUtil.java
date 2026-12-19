@@ -66,11 +66,11 @@ public class MetadataUtil {
                 MetadataDto definition = metadataById.get(documentMetadataDto.getMetadataId());
                 validateValue(documentMetadataDto.getType(), value,
                         definition == null ? null : definition.getVocabulary());
-                updateValue(documentMetadataDto.getId(), value);
+                updateValue(documentMetadataDto.getId(), documentMetadataDto.getType(), value);
                 newValues.remove(documentMetadataDto.getMetadataId());
             } else {
                 // Remove the value
-                updateValue(documentMetadataDto.getId(), null);
+                updateValue(documentMetadataDto.getId(), documentMetadataDto.getType(), null);
             }
         }
 
@@ -91,7 +91,7 @@ public class MetadataUtil {
 
             // Add the value
             validateValue(metadata.getType(), entry.getValue(), metadata.getVocabulary());
-            createValue(documentId, entry.getKey(), entry.getValue());
+            createValue(documentId, entry.getKey(), metadata.getType(), entry.getValue());
         }
     }
 
@@ -146,14 +146,14 @@ public class MetadataUtil {
         for (DocumentMetadataDto stored : new DocumentMetadataDao().getByDocumentId(documentId)) {
             storedMetadataIds.add(stored.getMetadataId());
             if (newValues.containsKey(stored.getMetadataId())) {
-                updateValue(stored.getId(), newValues.get(stored.getMetadataId()));
+                updateValue(stored.getId(), stored.getType(), newValues.get(stored.getMetadataId()));
             } else if (clearedMetadataIds.contains(stored.getMetadataId())) {
-                updateValue(stored.getId(), null);
+                updateValue(stored.getId(), stored.getType(), null);
             }
         }
         for (Map.Entry<String, String> entry : newValues.entrySet()) {
             if (!storedMetadataIds.contains(entry.getKey())) {
-                createValue(documentId, entry.getKey(), entry.getValue());
+                createValue(documentId, entry.getKey(), metadataById.get(entry.getKey()).getType(), entry.getValue());
             }
         }
     }
@@ -169,7 +169,7 @@ public class MetadataUtil {
     public static void clearMetadata(String documentId) {
         DocumentMetadataDao documentMetadataDao = new DocumentMetadataDao();
         for (DocumentMetadataDto documentMetadataDto : documentMetadataDao.getByDocumentId(documentId)) {
-            updateValue(documentMetadataDto.getId(), null);
+            updateValue(documentMetadataDto.getId(), documentMetadataDto.getType(), null);
         }
     }
 
@@ -226,18 +226,50 @@ public class MetadataUtil {
     }
 
     /**
+     * The number a custom metadata value is compared by. This is the only place that computes it: every
+     * write of a value stores the result beside the value, and the startup backfill uses it too.
+     *
+     * <p>A DATE is its epoch milliseconds. A double is exact up to 2^53, so every INTEGER and every
+     * calendar date in use is exact; a larger timestamp is stored as the nearest double.
+     *
+     * @param type Metadata type
+     * @param value Stored value
+     * @return The number, or null when there is none: no value, a type that is not compared as a number,
+     *         or a FLOAT that is not finite
+     * @throws NumberFormatException If the value cannot be read as its type
+     */
+    public static Double toNumber(MetadataType type, String value) {
+        if (value == null) {
+            return null;
+        }
+        switch (type) {
+            case INTEGER:
+                return (double) Integer.parseInt(value);
+            case DATE:
+                return (double) Long.parseLong(value);
+            case FLOAT:
+                double number = Double.parseDouble(value);
+                return Double.isFinite(number) ? number : null;
+            default:
+                return null;
+        }
+    }
+
+    /**
      * Create a custom metadata value on a document.
      *
      * @param documentId Document ID
      * @param metadataId Metadata ID
+     * @param type Metadata type
      * @param value Value
      */
-    private static void createValue(String documentId, String metadataId, String value) {
+    private static void createValue(String documentId, String metadataId, MetadataType type, String value) {
         DocumentMetadataDao documentMetadataDao = new DocumentMetadataDao();
         DocumentMetadata documentMetadata = new DocumentMetadata();
         documentMetadata.setDocumentId(documentId);
         documentMetadata.setMetadataId(metadataId);
         documentMetadata.setValue(value);
+        documentMetadata.setNumber(toNumber(type, value));
         documentMetadataDao.create(documentMetadata);
     }
 
@@ -245,13 +277,15 @@ public class MetadataUtil {
      * Update a custom metadata value.
      *
      * @param documentMetadataId Document metadata ID
+     * @param type Metadata type
      * @param value Value
      */
-    private static void updateValue(String documentMetadataId, String value) {
+    private static void updateValue(String documentMetadataId, MetadataType type, String value) {
         DocumentMetadataDao documentMetadataDao = new DocumentMetadataDao();
         DocumentMetadata documentMetadata = new DocumentMetadata();
         documentMetadata.setId(documentMetadataId);
         documentMetadata.setValue(value);
+        documentMetadata.setNumber(toNumber(type, value));
         documentMetadataDao.update(documentMetadata);
     }
 

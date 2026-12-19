@@ -1,6 +1,11 @@
 package com.sismics.util.jpa;
 
 import com.sismics.docs.core.util.ConfigUtil;
+import com.sismics.docs.core.util.MetadataNumberBackfillUtil;
+import com.sismics.util.context.ThreadLocalContext;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Persistence;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -33,7 +38,7 @@ import java.util.Locale;
  *       whose ACL_SOURCEID_C references a route-model id) plus retained USER-type ACLs.</li>
  * </ul>
  * It then runs the REAL upgrade path ({@link DbOpenHelper#open()} reading DB_VERSION=36)
- * and asserts that after the run: db.version==66, the retired rows are gone (the workflow/
+ * and asserts that after the run: db.version=={@link #TARGET_VERSION}, the retired rows are gone (the workflow/
  * vocabulary tables are dropped by 037/038 and reinstated empty by 042, seeded with the
  * default review model + full vocabulary), and every retained row + FK relationship survives intact.
  *
@@ -46,8 +51,9 @@ public class TestPopulatedMigration {
      * + group-membership dedup & active-unique index 063 + raw .eml attachment toggle 064
      * + comment edit-date column 065 + T_ACCESS_EVENT access-event table 066
      * + saved-filter publication column 067 + tag-name whitespace repair 068
-     * + tag icon column &amp; T_TAG_ICON 069 + T_TAG_SYNONYM tag-synonym table 070). */
-    private static final int TARGET_VERSION = 70;
+     * + tag icon column &amp; T_TAG_ICON 069 + T_TAG_SYNONYM tag-synonym table 070
+     * + comparable number column on T_DOCUMENT_METADATA 071). */
+    private static final int TARGET_VERSION = 71;
 
     /** Version the fixture is seeded at (before the retirements). */
     private static final int SEED_VERSION = 36;
@@ -956,6 +962,15 @@ public class TestPopulatedMigration {
         Assertions.assertEquals(0, count(connection, "T_TAG_SYNONYM", "TSY_IDTAG_C = 'tag-1'"),
                 "070 must leave an existing tag without synonyms");
 
+        // 5a''''''. Migration 071 added the comparable NUMBER of a metadata value and the two indexes the
+        //           metadata search reads by. runMetadataNumberScenario covers the populated table.
+        Assertions.assertTrue(columnExists(connection, "T_DOCUMENT_METADATA", "DME_NUMBER_N"),
+                "071 must add the DME_NUMBER_N column to T_DOCUMENT_METADATA");
+        Assertions.assertTrue(indexExists(connection, "IDX_DME_IDMETADATA_NUMBER", "T_DOCUMENT_METADATA"),
+                "071 must create the (definition, number) index");
+        Assertions.assertTrue(indexExists(connection, "IDX_DME_IDDOCUMENT", "T_DOCUMENT_METADATA"),
+                "071 must create the document index");
+
         // 5b. The workflow/vocabulary tables were dropped by 037/038 (wiping the old rows) and then
         //     REINSTATED empty by 042. The data-loss guardrail is that the OLD seed rows did not
         //     survive the drop: the tables exist again but the retired rows are gone.
@@ -1844,6 +1859,172 @@ public class TestPopulatedMigration {
             Assertions.assertEquals(expected, rs.getTimestamp(1),
                     "063 must leave the pre-existing delete date of " + membershipId + " untouched");
         }
+    }
+
+    // --- 071 comparable metadata numbers: populated upgrade, startup backfill, later writes ----------
+
+    @Test
+    public void migration071KeepsValuesAndBackfillNumbersThemH2() throws Exception {
+        String url = "jdbc:h2:mem:metadatanumber071;DB_CLOSE_DELAY=-1";
+        try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
+            connection.setAutoCommit(false);
+            runMetadataNumberScenario(connection, url, "sa", "");
+        }
+    }
+
+    @Test
+    public void migration071KeepsValuesAndBackfillNumbersThemPostgres() throws Exception {
+        Assumptions.assumeTrue(DockerClientFactory.instance().isDockerAvailable(),
+                "Docker not available; skipping the PostgreSQL flavour of the 071 scenario");
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17")) {
+            postgres.start();
+            try (Connection connection = DriverManager.getConnection(
+                    postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
+                connection.setAutoCommit(false);
+                runMetadataNumberScenario(connection, postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+            }
+        }
+    }
+
+    /**
+     * Upgrade a populated metadata table, run the real startup backfill over it, then write to it again.
+     *
+     * <p>The two 4,000-character values (random ASCII, and random 3-byte characters, so neither compresses
+     * to fit) are in none of the new indexes. They are here to fail the day somebody indexes the value
+     * itself: a B-tree entry that large is refused by PostgreSQL, at the upgrade or at a later save.
+     */
+    private static void runMetadataNumberScenario(Connection connection, String url, String user, String password) throws Exception {
+        java.util.Random random = new java.util.Random(71);
+        String ascii = randomText(random, '!', '~');
+        String multiByte = randomText(random, '\u4e00', '\u9fff');
+
+        buildSchemaToVersion(connection, 70);
+        try (Statement s = connection.createStatement()) {
+            for (String type : List.of("INTEGER", "FLOAT", "DATE", "STRING")) {
+                s.executeUpdate("insert into T_METADATA (MET_ID_C, MET_NAME_C, MET_TYPE_C) values ('" + type + "', '" + type + "', '" + type + "')");
+            }
+            for (String id : List.of("doc-live", "doc-trashed")) {
+                s.executeUpdate("insert into T_DOCUMENT (DOC_ID_C, DOC_IDUSER_C, DOC_TITLE_C, DOC_CREATEDATE_D, DOC_UPDATEDATE_D, DOC_LANGUAGE_C)"
+                        + " values ('" + id + "', 'admin', 'Populated', NOW(), NOW(), 'eng')");
+            }
+            s.executeUpdate("update T_DOCUMENT set DOC_DELETEDATE_D = NOW() where DOC_ID_C = 'doc-trashed'");
+        }
+        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+        values.put("INTEGER", "-42");
+        values.put("FLOAT", "1.5e3");
+        values.put("DATE", "1782864000000");
+        values.put("STRING", ascii);
+        for (java.util.Map.Entry<String, String> entry : values.entrySet()) {
+            insertMetadataValue(connection, "live-" + entry.getKey(), "doc-live", entry.getKey(), entry.getValue());
+        }
+        insertMetadataValue(connection, "multibyte", "doc-trashed", "STRING", multiByte);
+        insertMetadataValue(connection, "trashed-INTEGER", "doc-trashed", "INTEGER", "7");
+        insertMetadataValue(connection, "unreadable", "doc-trashed", "DATE", "yesterday");
+        insertMetadataValue(connection, "nan", "doc-trashed", "FLOAT", "NaN");
+        insertMetadataValue(connection, "empty", "doc-trashed", "FLOAT", null);
+        connection.commit();
+
+        upgradeTo71(connection);
+        Assertions.assertEquals(9, count(connection, "T_DOCUMENT_METADATA", "DME_NUMBER_N is null"),
+                "the upgrade itself fills nothing and loses no row");
+        Assertions.assertEquals(ascii, metadataColumn(connection, "live-STRING", "DME_VALUE_C"));
+        Assertions.assertEquals(multiByte, metadataColumn(connection, "multibyte", "DME_VALUE_C"));
+        connection.commit();
+
+        Assertions.assertEquals(4, runBackfill(connection, url, user, password), "the first run fills the four readable values");
+        Assertions.assertEquals(-42d, metadataColumn(connection, "live-INTEGER", "DME_NUMBER_N"));
+        Assertions.assertEquals(1500d, metadataColumn(connection, "live-FLOAT", "DME_NUMBER_N"));
+        Assertions.assertEquals(1782864000000d, metadataColumn(connection, "live-DATE", "DME_NUMBER_N"));
+        Assertions.assertEquals(7d, metadataColumn(connection, "trashed-INTEGER", "DME_NUMBER_N"));
+        Assertions.assertEquals(5, count(connection, "T_DOCUMENT_METADATA", "DME_NUMBER_N is null"));
+        connection.commit();
+        Assertions.assertEquals(0, runBackfill(connection, url, user, password), "the second run writes nothing");
+
+        // Written again after the upgrade: the large values must still be accepted with the indexes in place.
+        String otherMultiByte = randomText(random, '\u4e00', '\u9fff');
+        try (java.sql.PreparedStatement ps = connection.prepareStatement(
+                "update T_DOCUMENT_METADATA set DME_VALUE_C = ? where DME_ID_C in ('live-STRING', 'multibyte')")) {
+            ps.setString(1, otherMultiByte);
+            Assertions.assertEquals(2, ps.executeUpdate());
+        }
+        connection.commit();
+        Assertions.assertEquals(otherMultiByte, metadataColumn(connection, "live-STRING", "DME_VALUE_C"));
+
+        // A run that died after the DDL leaves DB_VERSION at 70. The retry must pass and keep the numbers.
+        try (Statement s = connection.createStatement()) {
+            s.executeUpdate("update T_CONFIG set CFG_VALUE_C = '70' where CFG_ID_C = 'DB_VERSION'");
+        }
+        connection.commit();
+        upgradeTo71(connection);
+        Assertions.assertEquals(4, count(connection, "T_DOCUMENT_METADATA", "DME_NUMBER_N is not null"));
+    }
+
+    private static void upgradeTo71(Connection connection) throws Exception {
+        DbOpenHelper helper = new DbOpenHelper(connection) {
+            @Override
+            public void onCreate() {
+                throw new IllegalStateException("onCreate must not run; DB_VERSION=70 is present");
+            }
+
+            @Override
+            public void onUpgrade(int oldVersion, int newVersion) throws Exception {
+                executeAllScript(71);
+            }
+        };
+        helper.open();
+        Assertions.assertTrue(helper.getExceptions().isEmpty(), "071 must run cleanly");
+        Assertions.assertEquals(71, dbVersion(connection));
+    }
+
+    /** The real startup backfill, through an entity manager on the migrated database. */
+    private static int runBackfill(Connection connection, String url, String user, String password) throws Exception {
+        java.util.Map<String, Object> properties = java.util.Map.of(
+                "hibernate.connection.driver_class", isPostgres(connection) ? "org.postgresql.Driver" : "org.h2.Driver",
+                "hibernate.dialect", "org.hibernate.dialect." + (isPostgres(connection) ? "PostgreSQLDialect" : "H2Dialect"),
+                "hibernate.connection.url", url,
+                "hibernate.connection.username", user,
+                "hibernate.connection.password", password,
+                "hibernate.connection.pool_size", "2");
+        connection.commit();
+        try (EntityManagerFactory emf = Persistence.createEntityManagerFactory("transactions-optional", properties);
+             EntityManager em = emf.createEntityManager()) {
+            ThreadLocalContext.get().setEntityManager(em);
+            em.getTransaction().begin();
+            int filled = MetadataNumberBackfillUtil.backfillNumbers();
+            em.getTransaction().commit();
+            return filled;
+        } finally {
+            ThreadLocalContext.cleanup();
+        }
+    }
+
+    private static void insertMetadataValue(Connection connection, String id, String documentId, String definitionId, String value)
+            throws Exception {
+        try (java.sql.PreparedStatement ps = connection.prepareStatement(
+                "insert into T_DOCUMENT_METADATA (DME_ID_C, DME_IDDOCUMENT_C, DME_IDMETADATA_C, DME_VALUE_C) values (?, ?, ?, ?)")) {
+            ps.setString(1, id);
+            ps.setString(2, documentId);
+            ps.setString(3, definitionId);
+            ps.setString(4, value);
+            ps.executeUpdate();
+        }
+    }
+
+    private static Object metadataColumn(Connection connection, String id, String column) throws Exception {
+        try (Statement s = connection.createStatement(); ResultSet rs = s.executeQuery(
+                "select " + column + " from T_DOCUMENT_METADATA where DME_ID_C = '" + id + "'")) {
+            Assertions.assertTrue(rs.next(), "metadata value must have survived: " + id);
+            return rs.getObject(1);
+        }
+    }
+
+    /** 4,000 characters, the column's maximum, drawn uniformly from a range. */
+    private static String randomText(java.util.Random random, char first, char last) {
+        StringBuilder sb = new StringBuilder(4000);
+        for (int i = 0; i < 4000; i++) {
+            sb.append((char) (first + random.nextInt(last - first + 1)));
+        }
+        return sb.toString();
     }
 
     /** Read the single statement line of a shipped migration script that starts with the given prefix. */

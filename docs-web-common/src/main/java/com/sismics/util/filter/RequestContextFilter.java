@@ -3,7 +3,6 @@ package com.sismics.util.filter;
 import com.sismics.docs.core.model.context.AppContext;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.docs.core.util.TransactionBoundary;
-import com.sismics.docs.core.util.TransactionUtil;
 import com.sismics.util.EnvironmentUtil;
 import com.sismics.util.context.ThreadLocalContext;
 import com.sismics.util.jpa.EMF;
@@ -71,7 +70,7 @@ public class RequestContextFilter implements Filter {
         // it is required because TransactionUtil.handle now propagates a failed unit of work (so
         // background file processing can no longer report false success).
         try {
-            TransactionUtil.handle(AppContext::getInstance);
+            AppContext.warmUp();
         } catch (Exception e) {
             log.error("Error initializing the application context during filter init", e);
         }
