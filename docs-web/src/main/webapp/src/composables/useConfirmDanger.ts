@@ -22,6 +22,13 @@ export interface ConfirmDangerOptions {
   icon?: string
   /** Optional handler for the reject/cancel path. */
   reject?: () => void
+  /** Called when the dialog is dismissed by Escape or its close button, which call neither of the above. */
+  onHide?: () => void
+  /** Button texts, where a plain yes/no would not say what happens. */
+  acceptLabel?: string
+  rejectLabel?: string
+  /** The button a bare Enter presses. PrimeVue picks the accept button by itself. */
+  defaultFocus?: 'accept' | 'reject'
 }
 
 /**
@@ -46,6 +53,10 @@ export function useConfirmDanger(): { confirmDanger: (opts: ConfirmDangerOptions
       rejectProps: { severity: 'secondary', outlined: true },
       accept: opts.accept,
       ...(opts.reject ? { reject: opts.reject } : {}),
+      ...(opts.onHide ? { onHide: opts.onHide } : {}),
+      ...(opts.acceptLabel ? { acceptLabel: opts.acceptLabel } : {}),
+      ...(opts.rejectLabel ? { rejectLabel: opts.rejectLabel } : {}),
+      ...(opts.defaultFocus ? { defaultFocus: opts.defaultFocus } : {}),
     })
   }
 

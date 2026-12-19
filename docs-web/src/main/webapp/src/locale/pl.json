@@ -144,6 +144,13 @@
   "disabled": "Wyłączony",
   "create": "Utwórz",
   "ui": {
+    "leave_guard": {
+      "title": "Odrzucić niezapisane zmiany?",
+      "message": "Zmiany lub pliki oczekujące na przesłanie nie zostały zapisane. Jeśli przejdziesz dalej, zostaną utracone.",
+      "message_running": "Zapisywanie jeszcze trwa. Jeśli przejdziesz dalej, pliki, które nie zostały jeszcze wysłane, nie zostaną przesłane, a niezapisane zmiany zostaną utracone. To, co już wysłano, może mimo to zostać zapisane.",
+      "discard": "Odrzuć i przejdź dalej",
+      "keep": "Kontynuuj edycję"
+    },
     "choose": "Wybierz",
     "documents": "Dokumenty",
     "no_documents_match": "Żaden dokument nie pasuje do filtrów",

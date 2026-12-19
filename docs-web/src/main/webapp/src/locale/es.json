@@ -144,6 +144,13 @@
   "disabled": "Desactivado",
   "create": "Crear",
   "ui": {
+    "leave_guard": {
+      "title": "¿Descartar los cambios sin guardar?",
+      "message": "Hay cambios o archivos pendientes de subir que no se han guardado. Si continúa, se perderán.",
+      "message_running": "Todavía se está guardando. Si continúa, los archivos que aún no se han enviado no se subirán y los cambios sin guardar se perderán. Lo que ya se ha enviado puede guardarse igualmente.",
+      "discard": "Descartar y continuar",
+      "keep": "Seguir editando"
+    },
     "choose": "Elegir",
     "documents": "Documentos",
     "no_documents_match": "Ningún documento coincide con sus filtros",

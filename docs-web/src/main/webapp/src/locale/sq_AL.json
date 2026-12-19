@@ -144,6 +144,13 @@
   "disabled": "Çaktivizuar",
   "create": "Krijo",
   "ui": {
+    "leave_guard": {
+      "title": "Të hidhen poshtë ndryshimet e paruajtura?",
+      "message": "Ka ndryshime ose skedarë në pritje për ngarkim që nuk janë ruajtur. Nëse vazhdoni, ato do të humbasin.",
+      "message_running": "Ruajtja është ende në vazhdim. Nëse vazhdoni, skedarët që nuk janë dërguar ende nuk do të ngarkohen dhe ndryshimet e paruajtura do të humbasin. Ajo që është dërguar tashmë mund të ruhet gjithsesi.",
+      "discard": "Hidhi poshtë dhe vazhdo",
+      "keep": "Vazhdo redaktimin"
+    },
     "choose": "Zgjidh",
     "documents": "Dokumentet",
     "no_documents_match": "Asnjë dokument nuk përputhet me filtrat tuaj",

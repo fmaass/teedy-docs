@@ -144,6 +144,13 @@
   "disabled": "未激活",
   "create": "创建",
   "ui": {
+    "leave_guard": {
+      "title": "放弃未保存的更改？",
+      "message": "您所做的更改或等待上传的文件尚未保存。如果继续，它们将会丢失。",
+      "message_running": "正在保存。如果继续，尚未发送的文件将不会上传，未保存的更改将会丢失。已发送的内容仍可能被保存。",
+      "discard": "放弃并继续",
+      "keep": "继续编辑"
+    },
     "choose": "选择",
     "documents": "文档",
     "no_documents_match": "没有符合筛选条件的文档",

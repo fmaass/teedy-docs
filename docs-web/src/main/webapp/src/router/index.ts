@@ -1,4 +1,10 @@
-import { createRouter, createWebHashHistory, type RouteLocationRaw } from 'vue-router'
+import {
+  createRouter,
+  createWebHashHistory,
+  isNavigationFailure,
+  NavigationFailureType,
+  type RouteLocationRaw,
+} from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { isLeavingDocument, replaceDocument } from '../documentReplacement'
 
@@ -31,8 +37,29 @@ export function resolveNavGuard(
 // Document ids are java.util.UUID strings (DocumentDao.create).
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 
+// How far the latest browser navigation moved through the history; undoing one takes as many steps back.
+let lastStep = 1
+
+// An address typed or pasted into the tab, or assigned to `location.hash`, opens a new history entry
+// that vue-router numbers like the one it was opened from. Going back between the two then looks like no
+// move at all, and a page that refuses to be left would be "restored" one entry too far back, outside
+// the app. Counting such an entry as the next one keeps the numbers true. This listener is registered
+// before the router's own, which relies on them.
+function createNumberedHistory() {
+  const history = createWebHashHistory()
+  history.listen((to, _from, { delta }) => {
+    lastStep = delta || 1
+    if (delta !== 0) return
+    history.state.position = Number(history.state.position) + 1
+    history.replace(to)
+  })
+  return history
+}
+
+const history = createNumberedHistory()
+
 const router = createRouter({
-  history: createWebHashHistory(),
+  history,
   routes: [
     {
       path: '/login',
@@ -371,6 +398,14 @@ router.beforeEach(async (to) => {
   if (!CREDENTIAL_ROUTES.includes(to.name) && !auth.isAnonymous && !auth.serverUnavailable) {
     auth.hostsAccount = true
   }
+})
+
+// vue-router puts the address back when a navigation is refused, but not when the address was a redirect:
+// the page would stay on screen under the address it did not go to. Such an entry stays in the history,
+// where it can be reached again from further away.
+router.afterEach((to, from, failure) => {
+  const refused = isNavigationFailure(failure, NavigationFailureType.aborted)
+  if (refused && to.redirectedFrom && history.location !== from.fullPath) history.go(-lastStep, false)
 })
 
 export default router

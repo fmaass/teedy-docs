@@ -22,7 +22,7 @@ const push = vi.fn()
 const replace = vi.fn()
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push, replace }),
+  useRouter: () => ({ push, replace, afterEach: () => () => {} }),
   useRoute: () => mockRoute,
 }))
 

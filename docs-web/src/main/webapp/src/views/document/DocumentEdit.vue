@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useQueryClient } from '@tanstack/vue-query'
@@ -19,7 +19,7 @@ import InputText from 'primevue/inputtext'
 import AutoComplete from 'primevue/autocomplete'
 import Select from 'primevue/select'
 import DatePicker from 'primevue/datepicker'
-import InputNumber from 'primevue/inputnumber'
+import InputNumber, { type InputNumberInputEvent } from 'primevue/inputnumber'
 import ToggleSwitch from 'primevue/toggleswitch'
 import FileUpload, { type FileUploadSelectEvent, type FileUploadRemoveEvent } from 'primevue/fileupload'
 import Button from 'primevue/button'
@@ -33,6 +33,9 @@ import RichDescriptionEditor from '../../components/RichDescriptionEditor.vue'
 import FilePreviewDialog, { type PreviewFile } from '../../components/FilePreviewDialog.vue'
 import { useToast } from 'primevue/usetoast'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
+import { useLeaveGuard } from '../../composables/useLeaveGuard'
+import { isLeavingDocument } from '../../documentReplacement'
+import { isSessionExpired } from '../../leaveQuestions'
 
 const props = defineProps<{ id?: string }>()
 const router = useRouter()
@@ -56,10 +59,11 @@ function defaultForm() {
     coverage: '',
     rights: '',
     language: 'eng',
-    create_date: new Date(),
+    create_date: new Date() as Date | null,
     tags: [] as string[],
   }
 }
+type DocumentForm = ReturnType<typeof defaultForm>
 
 const form = ref(defaultForm())
 
@@ -120,12 +124,11 @@ function openPreview(file: AttachedFile) {
 }
 // CREATE-mode retry guard: once createDocument() succeeds we remember the new id, so
 // a subsequent Save (after a file-upload failure) updates that document instead of
-// creating a second one. uploadedCount tracks how many of the CURRENT pendingFiles
-// queue already uploaded, so a retry resumes at the first file that failed rather
-// than re-uploading the ones that already landed. Both reset once a save fully
-// succeeds (navigation away) or the file queue is replaced.
+// creating a second one. uploadedFiles remembers which files of the queue already landed,
+// so a retry sends only the others, whatever was added or removed in between.
 const createdId = ref<string | null>(null)
-const uploadedCount = ref(0)
+const uploadedFiles = ref(new Set<File>())
+const filesLeft = computed(() => pendingFiles.value.filter((file) => !uploadedFiles.value.has(file)))
 // Per-file upload progress (0..100), keyed by array index into pendingFiles,
 // populated only while an upload is in flight so the ProgressBar shows real bytes.
 const uploadProgress = ref<Record<number, number>>({})
@@ -140,11 +143,20 @@ const metadataValues = ref<Record<string, MetadataValue>>({})
 // document or toggled by the user. Unset booleans stay out of this set so they are
 // omitted from the save rather than coerced to an explicit "false".
 const metadataSetIds = ref<Set<string>>(new Set())
-// Snapshot at load: did this document have ANY set custom-metadata value? Captured
-// once at hydration (edit mode) and NOT mutated by later user edits, so a save that
+// Does the STORED document have ANY set custom-metadata value? Captured at hydration and
+// after each save, and NOT mutated by user edits, so a save that
 // emits zero metadata params can tell a genuine clear-the-last-value ("send
 // metadata_reset=true") apart from a document that simply never had metadata.
 const metadataHadValuesAtLoad = ref(false)
+// A number field hands its value over only when it loses the focus, and browser back can come first.
+const typedNumbers = ref<Record<string, MetadataValue>>({})
+
+function onNumberInput(id: string, event: InputNumberInputEvent) {
+  typedNumbers.value[id] = event.value ?? null
+}
+function onNumberCommitted(id: string) {
+  delete typedNumbers.value[id]
+}
 
 // Vocabulary option cache keyed by vocabulary name. Each entry is the list of
 // selectable values for that vocabulary, loaded on demand and shared by the Dublin
@@ -183,6 +195,77 @@ function loadMetadataVocabularies() {
 }
 
 const fileUploadRef = ref()
+const descriptionEditor = ref<InstanceType<typeof RichDescriptionEditor> | null>(null)
+const importingEml = ref(false)
+
+// --- Unsaved changes ---
+
+// Only what the field shows counts. A date picked again loses its time of day, and a number loses the
+// decimals its field does not have, neither of which the user can see or undo.
+function shown(value: unknown): unknown {
+  if (value instanceof Date) return [value.getFullYear(), value.getMonth() + 1, value.getDate()].join('-')
+  if (typeof value === 'number') return Number(value.toFixed(6))
+  return value ?? ''
+}
+
+function comparableFields(fields: Partial<DocumentForm>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(fields).map(([field, value]) => [field, Array.isArray(value) ? [...value].sort() : shown(value)]),
+  )
+}
+
+function comparableMetadata() {
+  const values = { ...metadataValues.value, ...typedNumbers.value }
+  return buildMetadataParams(metadataDefinitions.value, values, metadataSetIds.value).map(({ id }) => [
+    id,
+    shown(values[id]),
+  ])
+}
+
+function editableValues() {
+  return { ...comparableFields(form.value), metadata: comparableMetadata() }
+}
+
+// The load, a save and an import each assume that the form is theirs, so only one of them runs.
+const loaded = ref(false)
+const busy = computed(() => !loaded.value || loading.value || importingEml.value)
+
+// Leaving does not recall a request that is on its way, and the navigation may still fail. A run
+// therefore keeps two things apart when it is answered: what it did is recorded for as long as the form
+// still shows the same document, but it goes on (to the next file, to another page) only while nobody
+// has decided to leave.
+let departures = 0
+function startRun() {
+  const form = initGen
+  const departure = departures
+  return {
+    ownsForm: () => form === initGen,
+    mayGoOn: () => departure === departures,
+  }
+}
+
+// Once the form is clean, an open question is answered and that navigation goes ahead. If it is still
+// open, the user is choosing where to go. Either way this page must not choose another destination.
+async function goUnlessLeaving(run: ReturnType<typeof startRun>, navigate: () => unknown) {
+  await nextTick()
+  if (run.mayGoOn() && !leaveGuard.isAsking()) void navigate()
+}
+
+const leaveGuard = useLeaveGuard({
+  values: editableValues,
+  pending: () => filesLeft.value.length > 0,
+  running: () => loading.value || importingEml.value,
+  isSame: (field, current, saved) =>
+    field === 'description' && current === descriptionEditor.value?.asRewritten(String(saved)),
+  onLeave: () => departures++,
+})
+
+// What is loaded becomes the saved state, but never replaces what the user entered meanwhile.
+function fillForm(loaded: Partial<DocumentForm>) {
+  const untouched = Object.entries(loaded).filter(([field]) => !leaveGuard.isChanged(field))
+  form.value = { ...form.value, ...Object.fromEntries(untouched) }
+  leaveGuard.setSaved(comparableFields(loaded))
+}
 
 const languages = computed(() => languageOptions())
 
@@ -200,23 +283,27 @@ let initGen = 0
 // the previous target's state in place.
 async function initFromRoute() {
   const gen = ++initGen
+  // Read now: a tag clicked while this loads changes the filter before its navigation is agreed to.
+  const filterTags = [...tagFilter.selectedTagIds]
   if (isEdit.value && props.id) {
     try {
       const { data } = await getDocument(props.id, true)
       if (gen !== initGen) return
-      form.value.title = data.title || ''
-      form.value.description = data.description || ''
-      form.value.subject = data.subject || ''
-      form.value.identifier = data.identifier || ''
-      form.value.publisher = data.publisher || ''
-      form.value.format = data.format || ''
-      form.value.source = data.source || ''
-      form.value.type = data.type || ''
-      form.value.coverage = data.coverage || ''
-      form.value.rights = data.rights || ''
-      form.value.language = data.language || 'eng'
-      form.value.create_date = data.create_date ? new Date(data.create_date) : new Date()
-      form.value.tags = data.tags?.map((t) => t.id) || []
+      fillForm({
+        title: data.title || '',
+        description: data.description || '',
+        subject: data.subject || '',
+        identifier: data.identifier || '',
+        publisher: data.publisher || '',
+        format: data.format || '',
+        source: data.source || '',
+        type: data.type || '',
+        coverage: data.coverage || '',
+        rights: data.rights || '',
+        language: data.language || 'eng',
+        create_date: data.create_date ? new Date(data.create_date) : new Date(),
+        tags: data.tags?.map((t) => t.id) || [],
+      })
       // OUTGOING relations only: POST /document/:id reconciles `relations` as this
       // document's outgoing set, so re-sending an incoming (source=false) relation
       // would mint a spurious reverse relation on every save.
@@ -234,16 +321,22 @@ async function initFromRoute() {
       existingFiles.value = data.files || []
     } catch {
       // A stale run's failure must not toast or navigate away from the NEW target.
-      if (gen !== initGen) return
+      // Nor may it step the history while the browser is on its way to the login page: without a
+      // session this page is refused its own data, and going back would cancel that load.
+      if (gen !== initGen || isLeavingDocument() || isSessionExpired()) return
       toast.add({ severity: 'error', summary: t('ui.failed_save_document'), life: 3000 })
-      router.back()
+      // Without a document there is nothing to keep an edit for, and staying on a form of defaults
+      // would let a save write them over the real one.
+      resetForRouteChange()
+      await goUnlessLeaving(startRun(), () => router.back())
+      return
     }
   } else {
     try {
       const appConfig = await queryClient.fetchQuery({ queryKey: queryKeys.app(), queryFn: () => getAppInfo() })
       if (gen !== initGen) return
       if (appConfig.default_language) {
-        form.value.language = appConfig.default_language
+        fillForm({ language: appConfig.default_language })
       }
     } catch { /* fall back to 'eng' */ }
     if (gen !== initGen) return
@@ -258,12 +351,13 @@ async function initFromRoute() {
     } catch { /* no custom fields available */ }
     if (gen !== initGen) return
 
-    form.value.tags = [...tagFilter.selectedTagIds]
+    fillForm({ tags: filterTags })
   }
+  loaded.value = true
 }
 
 // Drop everything tied to the PREVIOUS route target. Critically this clears the
-// create-retry state (createdId / uploadedCount): a half-created document from an
+// create-retry state (createdId / uploadedFiles): a half-created document from an
 // earlier document-add visit must never be silently updated when this reused
 // instance serves a fresh create (or inherited into an edit). The pending file
 // queue and loaded document state belong to the old target too.
@@ -271,12 +365,17 @@ function resetForRouteChange() {
   // Invalidate any in-flight initFromRoute immediately — even before the next init
   // run bumps the generation again.
   initGen++
+  departures++
+  loaded.value = false
+  loading.value = false
+  uploadingFiles.value = false
+  importingEml.value = false
+  tagPanelVisible.value = false
   form.value = defaultForm()
   createdId.value = null
-  uploadedCount.value = 0
+  uploadedFiles.value = new Set()
   pendingFiles.value = []
   uploadProgress.value = {}
-  uploadingFiles.value = false
   fileUploadRef.value?.clear()
   existingFiles.value = []
   loadedRelations.value = []
@@ -284,9 +383,21 @@ function resetForRouteChange() {
   metadataValues.value = {}
   metadataSetIds.value = new Set()
   metadataHadValuesAtLoad.value = false
+  typedNumbers.value = {}
+  formKey.value++
+  leaveGuard.setSaved(editableValues())
 }
 
+// For the parts that would carry something over to the next document: the editor ignores a new text while
+// it has the focus, which closing the leave question gives back to it, and the tag panel may still be
+// creating a tag for the previous document.
+const formKey = ref(0)
+
 onMounted(initFromRoute)
+onBeforeUnmount(() => {
+  initGen++
+  departures++
+})
 
 // Same component instance, different target (add -> edit, edit -> add, or another
 // document id): reset, then re-initialize for the new target.
@@ -319,6 +430,7 @@ function hydrateMetadataValues(list: Array<{ id: string; type: string; value?: u
   metadataValues.value = values
   metadataSetIds.value = setIds
   metadataHadValuesAtLoad.value = setIds.size > 0
+  leaveGuard.setSaved({ metadata: comparableMetadata() })
 }
 
 // A user toggling a boolean makes it explicitly set (so false is submitted, not omitted).
@@ -328,18 +440,14 @@ function onBooleanToggle(id: string) {
 
 function onFileSelect(event: FileUploadSelectEvent) {
   pendingFiles.value = [...event.files]
-  // The queue changed — any prior partial-upload progress no longer maps to it.
-  uploadedCount.value = 0
 }
 
 function onFileRemove(event: FileUploadRemoveEvent) {
   pendingFiles.value = pendingFiles.value.filter((f) => f !== event.file)
-  uploadedCount.value = 0
 }
 
 function onFileClear() {
   pendingFiles.value = []
-  uploadedCount.value = 0
 }
 
 // Camera capture: photos from CameraCaptureButton are appended to the same
@@ -347,7 +455,6 @@ function onFileClear() {
 function onCameraCapture(captured: File[]) {
   if (captured.length) {
     pendingFiles.value = [...pendingFiles.value, ...captured]
-    uploadedCount.value = 0
   }
 }
 
@@ -389,7 +496,7 @@ function buildDocParams() {
   // The backend preserves tags on an omitted `tags` param, so clearing the last
   // tag on an edit is otherwise a silent no-op. Send the clear-all sentinel on a
   // genuine clear (mirrors the metadata_reset path below and bulkOps — BL-025).
-  if (shouldResetTags(isEdit.value, form.value.tags.length)) {
+  if (shouldResetTags(isEdit.value || !!createdId.value, form.value.tags.length)) {
     params.append('tags_reset', 'true')
   }
   for (const r of loadedRelations.value) params.append('relations', r.id)
@@ -418,11 +525,14 @@ function buildDocParams() {
 }
 
 async function handleSubmit() {
+  // Enter in a field submits as well, and a second run would create the document twice.
+  if (busy.value) return
   if (!form.value.title.trim()) {
     toast.add({ severity: 'warn', summary: t('ui.title_required'), life: 2000 })
     return
   }
 
+  const run = startRun()
   loading.value = true
   // True once the document itself is persisted this attempt (created or updated), so
   // a later file-upload failure reports "saved, files failed" rather than "not saved"
@@ -430,6 +540,7 @@ async function handleSubmit() {
   let documentPersisted = false
   try {
     const params = buildDocParams()
+    const submitted = editableValues()
     let resultId: string
 
     if (isEdit.value && props.id) {
@@ -443,40 +554,54 @@ async function handleSubmit() {
     } else {
       const { data: result } = await createDocument(params)
       resultId = result.id
-      createdId.value = resultId
+      if (run.ownsForm()) createdId.value = resultId
     }
     documentPersisted = true
+    if (run.ownsForm()) {
+      leaveGuard.setSaved(submitted)
+      metadataHadValuesAtLoad.value = params.has('metadata_id')
+    }
     // The document's tags are stored now, whatever the file uploads below do: every cached tag
     // count (tree, subtree, facets) is stale from this point (TEEDY-237).
     for (const key of tagCountKeys) queryClient.invalidateQueries({ queryKey: key })
 
-    if (pendingFiles.value.length) {
+    if (run.mayGoOn() && filesLeft.value.length) {
       uploadingFiles.value = true
       uploadProgress.value = {}
       const files = pendingFiles.value
-      // Resume at the first file that has not yet uploaded — files that succeeded on
-      // a previous attempt are not sent again.
-      for (let i = uploadedCount.value; i < files.length; i++) {
+      for (let i = 0; i < files.length; i++) {
+        // Files that succeeded on a previous attempt are not sent again, and one that was taken out of
+        // the queue meanwhile is not sent at all.
+        if (!filesLeft.value.includes(files[i])) continue
         uploadProgress.value[i] = 0
         await uploadFile(resultId, files[i], (pct) => {
-          uploadProgress.value[i] = pct
+          if (run.ownsForm()) uploadProgress.value[i] = pct
         })
-        uploadProgress.value[i] = 100
-        uploadedCount.value = i + 1
+        if (run.ownsForm()) {
+          uploadProgress.value[i] = 100
+          uploadedFiles.value.add(files[i])
+        }
+        if (!run.mayGoOn()) break
       }
-      uploadingFiles.value = false
     }
-    pendingFiles.value = []
-    uploadProgress.value = {}
-    uploadedCount.value = 0
-    createdId.value = null
-    fileUploadRef.value?.clear()
 
     await queryClient.invalidateQueries({ queryKey: ['documents'] })
     await queryClient.invalidateQueries({ queryKey: ['document', resultId] })
+    if (!run.mayGoOn()) return
+    // A file queued while the others were on their way is still to be sent.
+    if (!filesLeft.value.length) {
+      pendingFiles.value = []
+      uploadProgress.value = {}
+      uploadedFiles.value = new Set()
+      fileUploadRef.value?.clear()
+    }
+    loading.value = false
+    uploadingFiles.value = false
     toast.add({ severity: 'success', summary: isEdit.value ? t('ui.document_updated') : t('ui.document_created'), life: 2000 })
-    router.push({ name: 'document-view', params: { id: resultId } })
+    // createdId stays: with newer edits the user may still decide to remain here.
+    await goUnlessLeaving(run, () => router.push({ name: 'document-view', params: { id: resultId } }))
   } catch {
+    if (!run.mayGoOn()) return
     // Distinguish the two failure modes: the document was saved but a file upload
     // failed (retry uploads only the remaining files — no duplicate document), versus
     // the save itself failed (nothing persisted). Stay on the form either way.
@@ -486,8 +611,10 @@ async function handleSubmit() {
       life: 4000,
     })
   } finally {
-    loading.value = false
-    uploadingFiles.value = false
+    if (run.ownsForm()) {
+      loading.value = false
+      uploadingFiles.value = false
+    }
   }
 }
 
@@ -517,7 +644,6 @@ function onTagCreated(tag: Tag) {
 // the created document. Kept separate from the normal file queue, whose files attach
 // to the document built from the form fields above.
 const emlInputRef = ref<HTMLInputElement | null>(null)
-const importingEml = ref(false)
 
 function triggerEmlPicker() {
   emlInputRef.value?.click()
@@ -528,18 +654,34 @@ async function onEmlSelected(event: Event) {
   const file = input.files?.[0]
   // Reset the input so re-picking the same file fires change again.
   input.value = ''
-  if (!file) return
+  if (!file || busy.value) return
 
+  // The import ends on another document, so it is a way to leave this one, and asking afterwards would
+  // come too late: that document would already exist.
+  const target = initGen
+  if (!(await leaveGuard.confirmLeave()) || target !== initGen) return
+
+  const run = startRun()
+  const draft = JSON.stringify(editableValues())
+  const queue = pendingFiles.value
   importingEml.value = true
   try {
     const { data } = await importEml(file)
     await queryClient.invalidateQueries({ queryKey: ['documents'] })
+    if (!run.mayGoOn()) return
     toast.add({ severity: 'success', summary: t('ui.eml_imported'), life: 2000 })
-    router.push({ name: 'document-view', params: { id: data.id } })
+    // The draft was given up before the import; only what was entered since then is asked about.
+    if (JSON.stringify(editableValues()) === draft && pendingFiles.value === queue) {
+      fileUploadRef.value?.clear()
+      leaveGuard.setSaved(editableValues())
+    }
+    importingEml.value = false
+    await goUnlessLeaving(run, () => router.push({ name: 'document-view', params: { id: data.id } }))
   } catch {
+    if (!run.mayGoOn()) return
     toast.add({ severity: 'error', summary: t('ui.eml_import_failed'), life: 4000 })
   } finally {
-    importingEml.value = false
+    if (run.ownsForm()) importingEml.value = false
   }
 }
 </script>
@@ -550,7 +692,7 @@ async function onEmlSelected(event: Event) {
       <h1>{{ isEdit ? t('ui.edit_document') : t('ui.new_document') }}</h1>
       <div class="doc-edit-actions">
         <Button :label="t('cancel')" severity="secondary" text @click="router.back()" />
-        <Button :label="t('save')" icon="pi pi-check" :loading="loading" @click="handleSubmit" />
+        <Button :label="t('save')" icon="pi pi-check" :loading="loading" :disabled="busy" @click="handleSubmit" />
       </div>
     </header>
 
@@ -574,7 +716,7 @@ async function onEmlSelected(event: Event) {
 
       <div class="form-field">
         <label for="edit-desc">{{ t('ui.description') }} <span class="label-hint">({{ t('ui.description_hint') }})</span></label>
-        <RichDescriptionEditor id="edit-desc" v-model="form.description" :aria-label="t('ui.description')" />
+        <RichDescriptionEditor :key="formKey" ref="descriptionEditor" id="edit-desc" v-model="form.description" :aria-label="t('ui.description')" />
       </div>
 
       <div class="form-row">
@@ -712,6 +854,8 @@ async function onEmlSelected(event: Event) {
             v-else-if="def.type === 'INTEGER'"
             :inputId="`meta-${def.id}`"
             v-model="(metadataValues[def.id] as number)"
+            @input="onNumberInput(def.id, $event)"
+            @update:modelValue="onNumberCommitted(def.id)"
             :useGrouping="false"
             class="w-full"
           />
@@ -719,6 +863,8 @@ async function onEmlSelected(event: Event) {
             v-else-if="def.type === 'FLOAT'"
             :inputId="`meta-${def.id}`"
             v-model="(metadataValues[def.id] as number)"
+            @input="onNumberInput(def.id, $event)"
+            @update:modelValue="onNumberCommitted(def.id)"
             :useGrouping="false"
             :minFractionDigits="1"
             :maxFractionDigits="6"
@@ -808,6 +954,7 @@ async function onEmlSelected(event: Event) {
           outlined
           size="small"
           :loading="importingEml"
+          :disabled="busy"
           @click="triggerEmlPicker"
         />
         <span class="eml-hint">{{ t('ui.import_eml_hint') }}</span>
@@ -831,6 +978,7 @@ async function onEmlSelected(event: Event) {
     <!-- #288: the create-tag side panel. Renders nothing at all while closed, so this view's
          default state — the one the rich-description visual baseline captures — is unchanged. -->
     <TagCreatePanel
+      :key="formKey"
       v-model:visible="tagPanelVisible"
       :initial-name="tagPanelName"
       :document-title="form.title"

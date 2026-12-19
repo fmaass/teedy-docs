@@ -144,6 +144,13 @@
   "disabled": "未激活",
   "create": "建立",
   "ui": {
+    "leave_guard": {
+      "title": "捨棄未儲存的變更？",
+      "message": "您所做的變更或等待上傳的檔案尚未儲存。如果繼續，它們將會遺失。",
+      "message_running": "正在儲存。如果繼續，尚未傳送的檔案將不會上傳，未儲存的變更將會遺失。已傳送的內容仍可能被儲存。",
+      "discard": "捨棄並繼續",
+      "keep": "繼續編輯"
+    },
     "choose": "選擇",
     "documents": "文件",
     "no_documents_match": "沒有符合篩選條件的文件",

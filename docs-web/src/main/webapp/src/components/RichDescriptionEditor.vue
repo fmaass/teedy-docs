@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import Editor from 'primevue/editor'
+import type Quill from 'quill'
+import Editor, { type EditorLoadEvent } from 'primevue/editor'
 import 'quill/dist/quill.snow.css'
 
 // The rich description editor: a PrimeVue Editor (Quill 2) restricted to the exact format
@@ -38,6 +39,31 @@ const value = computed({
   get: () => props.modelValue,
   set: (v: string) => emit('update:modelValue', v ?? ''),
 })
+
+let quill: Quill | null = null
+function onLoad(event: EditorLoadEvent) {
+  quill = event.instance as Quill
+}
+
+let lastRewrite = { html: '', rewritten: '' }
+
+/**
+ * The text as this editor hands it back once the user has typed in it. Quill writes its own HTML
+ * (hard spaces, link attributes, a paragraph for nothing at all), so an edit that was undone still
+ * differs from the stored text, and only Quill itself can tell that it says the same.
+ */
+function asRewritten(html: string): string {
+  if (!quill) return html
+  if (lastRewrite.html !== html || !lastRewrite.rewritten) {
+    const Scratch = quill.constructor as typeof Quill
+    const scratch = new Scratch(document.createElement('div'), { formats: ALLOWED_FORMATS })
+    scratch.setContents(scratch.clipboard.convert({ html }))
+    lastRewrite = { html, rewritten: scratch.getSemanticHTML() }
+  }
+  return lastRewrite.rewritten
+}
+
+defineExpose({ asRewritten })
 </script>
 
 <template>
@@ -48,6 +74,7 @@ const value = computed({
     :aria-label="ariaLabel"
     editorStyle="min-height: 8rem"
     class="rich-description-editor"
+    @load="onLoad"
   >
     <template #toolbar>
       <span class="ql-formats">

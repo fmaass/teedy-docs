@@ -144,6 +144,13 @@
   "disabled": "Désactivé",
   "create": "Créer",
   "ui": {
+    "leave_guard": {
+      "title": "Abandonner les modifications non enregistrées ?",
+      "message": "Des modifications ou des fichiers en attente de téléversement n'ont pas été enregistrés. Si vous continuez, ils seront perdus.",
+      "message_running": "L'enregistrement est en cours. Si vous continuez, les fichiers qui n'ont pas encore été envoyés ne seront pas téléversés et les modifications non enregistrées seront perdues. Ce qui a déjà été envoyé peut tout de même être enregistré.",
+      "discard": "Abandonner et continuer",
+      "keep": "Poursuivre la modification"
+    },
     "choose": "Choisir",
     "documents": "Documents",
     "no_documents_match": "Aucun document ne correspond à vos filtres",

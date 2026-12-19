@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/auth'
 import api from '../api/client'
 import { leaveDocumentFor } from '../documentReplacement'
+import { confirmSignOut } from '../leaveQuestions'
 import Button from 'primevue/button'
 import AboutDialog from './AboutDialog.vue'
 
@@ -36,6 +37,7 @@ async function toggleDarkMode() {
 }
 
 async function handleLogout() {
+  if (!(await confirmSignOut())) return
   let logoutUrl: string | null = null
   try {
     logoutUrl = await auth.logout()
