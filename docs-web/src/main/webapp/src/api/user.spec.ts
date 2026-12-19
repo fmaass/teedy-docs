@@ -11,7 +11,7 @@ const mock = vi.hoisted(() => ({
 
 vi.mock('./client', () => ({ default: mock }))
 
-import { listSessions, deleteOtherSessions, login, updateUser, type UserSession } from './user'
+import { listSessions, deleteOtherSessions, login, logout, updateUser, type UserSession } from './user'
 
 describe('login', () => {
   beforeEach(() => mock.post.mockClear())
@@ -41,6 +41,16 @@ describe('login', () => {
   it('omits the code param when the code is an empty string', async () => {
     await login('alice', 'secret', false, '')
     expect(postedParams().has('code')).toBe(false)
+  })
+})
+
+describe('logout', () => {
+  beforeEach(() => mock.post.mockClear())
+
+  it('gives up after ten seconds, so a server that never answers cannot hold the user on the old screen', async () => {
+    await logout()
+    expect(mock.post.mock.calls[0][0]).toBe('/user/logout')
+    expect(mock.post.mock.calls[0][2]).toEqual({ timeout: 10_000 })
   })
 })
 

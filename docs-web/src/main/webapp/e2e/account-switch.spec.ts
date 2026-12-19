@@ -13,10 +13,11 @@ import {
   ROUTE_ROOT,
 } from './helpers'
 
-// One browser tab, two accounts. Logout is an SPA route change, not a reload, so whatever the app
-// cached for the first account is still in memory when the second signs in on the same tab. The
-// tag list is cached for a minute: a second account signing in inside that window must still get
-// its own list from the server, and must never be shown the first account's private tag names.
+// One browser tab, two accounts. The login screen never opens in a document an account has worked in:
+// the document is replaced first, which ends whatever the first account still had running (a request
+// whose answer would navigate or show a message) and drops what the app cached for it. The second
+// account must get its own data from the server, and must never be shown the first one's private tag
+// names, be taken to its documents or be told about its work.
 
 const PASSWORD = 'Password1e2e'
 
@@ -27,13 +28,98 @@ async function createUserApi(admin: Page, username: string): Promise<void> {
   expect(res.ok(), `seeding user ${username} must succeed (HTTP ${res.status()})`).toBeTruthy()
 }
 
-// Sign in through the form already on screen — no page.goto, so the tab is never reloaded.
+// Sign in through the form already on screen — no page.goto, so nothing but the app itself decides
+// whether the document is replaced.
 async function signInOnCurrentForm(page: Page, username: string): Promise<void> {
   await expect(page).toHaveURL(/#\/login/)
   await page.getByLabel('Username').fill(username)
   await page.locator('#login-pass').fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/#\/document$/)
+}
+
+type MarkedWindow = Window & { __firstAccountsDocument?: boolean; __toasts?: string[] }
+
+// A marker on the window lives exactly as long as its document.
+async function markDocument(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    ;(window as MarkedWindow).__firstAccountsDocument = true
+  })
+}
+
+// Call before any credentials are entered: the form on screen has to belong to a new document.
+async function expectFormInFreshDocument(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/#\/login/)
+  await expect(page.locator('#login-user')).toBeVisible()
+  const marked = await page.evaluate(() => (window as MarkedWindow).__firstAccountsDocument ?? false)
+  expect(marked, 'the first account’s document is gone before anyone can sign in').toBe(false)
+}
+
+// Alice starts duplicating a document she has open, and the answer is held back. The copy really is
+// made by the server; only the delivery of the answer waits for `release`.
+async function startHeldDuplicate(page: Page): Promise<{ copyId: string; release: () => Promise<void> }> {
+  const docRes = await page.request.put('/api/document', {
+    form: { title: unique('E2E late copy'), language: 'eng' },
+  })
+  expect(docRes.ok(), 'Alice creates her document').toBeTruthy()
+  const sourceId = (await docRes.json()).id as string
+  await gotoRouteReady(page, `/#/document/view/${sourceId}/content`, ROUTE_ROOT.documentContent)
+
+  let open: () => void = () => {}
+  const held = new Promise<void>((resolve) => (open = resolve))
+  let delivered: () => void = () => {}
+  const delivery = new Promise<void>((resolve) => (delivered = resolve))
+  let answered: (id: string) => void = () => {}
+  const answer = new Promise<string>((resolve) => (answered = resolve))
+  await page.route('**/api/document/*/duplicate', async (route) => {
+    const response = await route.fetch()
+    answered((await response.json()).id as string)
+    await held
+    // The browser drops the request together with the document that sent it.
+    await route.fulfill({ response }).catch(() => {})
+    delivered()
+  })
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  const copyId = await answer
+  expect(copyId, 'the server made the copy').toBeTruthy()
+  return {
+    copyId,
+    release: () => {
+      open()
+      return delivery
+    },
+  }
+}
+
+// Bob signs in on the form on screen and the held answer is let go in his session.
+async function signInAndExpectNoTraceOf(
+  page: Page,
+  username: string,
+  duplicate: { copyId: string; release: () => Promise<void> },
+): Promise<void> {
+  // Every address the tab goes to from here on, and every message it shows: a message or a detour
+  // that is gone again by the time of an assertion still counts.
+  const visited: string[] = []
+  page.on('framenavigated', (frame) => visited.push(frame.url()))
+  await page.evaluate(() => {
+    const toasts: string[] = []
+    ;(window as MarkedWindow).__toasts = toasts
+    new MutationObserver(() => {
+      for (const el of Array.from(document.querySelectorAll('.p-toast-message'))) toasts.push(el.textContent ?? '')
+    }).observe(document.body, { subtree: true, childList: true })
+  })
+  await signInOnCurrentForm(page, username)
+  await expect(page.locator(ROUTE_ROOT.documentList)).toBeVisible()
+
+  await duplicate.release()
+  // A round trip through the app after the release, so a late handler has had its turn.
+  const me = await page.evaluate(async () => (await (await fetch('api/user')).json()).username as string)
+  expect(me, 'the session is the second account’s').toBe(username)
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))))
+
+  await expectRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
+  expect(visited.filter((url) => url.includes(duplicate.copyId)), 'never taken to the copy').toEqual([])
+  expect(await page.evaluate(() => (window as MarkedWindow).__toasts), 'no message of the first account').toEqual([])
 }
 
 test('the next account signed in on the same tab never sees the previous account’s private tags', async ({
@@ -81,15 +167,11 @@ test('the next account signed in on the same tab never sees the previous account
   const bobTagId = (await bobTagRes.json()).id as string
   cleanup.defer('delete Bob’s tag', () => deleteTagApi(admin.request, bobTagId))
 
-  // From here on the tab must not be reloaded: a marker on the window survives only a same-document
-  // account change.
-  await page.evaluate(() => {
-    ;(window as unknown as { __sameDocument: boolean }).__sameDocument = true
-  })
+  await markDocument(page)
 
   // --- Alice logs out through the header; Bob signs in on the same tab well inside the cache window ---
   await page.getByRole('button', { name: 'Logout' }).click()
-  await expect(page).toHaveURL(/#\/login/)
+  await expectFormInFreshDocument(page)
   // Alice's layout is gone with her session; from now on her tag name must never be painted.
   await expect(page.locator('body')).not.toContainText(aliceTag)
   await page.evaluate((name) => {
@@ -113,18 +195,49 @@ test('the next account signed in on the same tab never sees the previous account
   await expect(tree.getByRole('button', { name: bobTag }), 'Bob sees his own tag list').toBeVisible()
   await closeNav(page)
 
-  const state = await page.evaluate(() => {
-    const w = window as unknown as { __sameDocument?: boolean; __leaked?: boolean }
-    return { sameDocument: w.__sameDocument ?? false, leaked: w.__leaked ?? null }
-  })
-  expect(state.sameDocument, 'the account change happened without a reload').toBe(true)
-  expect(state.leaked, 'Alice’s tag name was never painted during Bob’s session').toBe(false)
+  const leaked = await page.evaluate(() => (window as unknown as { __leaked?: boolean }).__leaked ?? null)
+  expect(leaked, 'Alice’s tag name was never painted during Bob’s session').toBe(false)
   await expect
     .poll(() => tagListAnswers.some((names) => names.includes(bobTag) && !names.includes(aliceTag)), {
       message: 'Bob’s own tag list was answered by the server (GET, 2xx, his tag, not hers)',
     })
     .toBe(true)
 })
+
+for (const ending of ['signs out', 'has her session expire'] as const) {
+  test(`a duplicate still running when its owner ${ending} never reaches the next account`, async ({
+    page: admin,
+    browser,
+    cleanup,
+  }) => {
+    const alice = unique('swl').replace(/[^a-z0-9]/gi, '').toLowerCase()
+    const bob = unique('swm').replace(/[^a-z0-9]/gi, '').toLowerCase()
+    await createUserApi(admin, alice)
+    cleanup.defer('delete the first account', () => deleteUserApi(admin.request, alice))
+    await createUserApi(admin, bob)
+    cleanup.defer('delete the second account', () => deleteUserApi(admin.request, bob))
+
+    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+    cleanup.defer('close the shared tab context', () => ctx.close())
+    const page = await ctx.newPage()
+    await gotoRouteReady(page, '/#/login', ROUTE_ROOT.login)
+    await signInOnCurrentForm(page, alice)
+    const duplicate = await startHeldDuplicate(page)
+    await markDocument(page)
+
+    if (ending === 'signs out') {
+      await page.getByRole('button', { name: 'Logout' }).click()
+    } else {
+      await ctx.clearCookies()
+      await page.evaluate(() => {
+        window.location.hash = '#/login'
+      })
+    }
+
+    await expectFormInFreshDocument(page)
+    await signInAndExpectNoTraceOf(page, bob, duplicate)
+  })
+}
 
 test('reopening a filtered list after signing out and in again applies its filter', async ({
   page: admin,

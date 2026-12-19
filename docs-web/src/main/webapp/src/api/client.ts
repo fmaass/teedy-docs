@@ -1,5 +1,7 @@
 import axios from 'axios'
 import type { InternalAxiosRequestConfig } from 'axios'
+import { isDestinationDecided } from '../documentReplacement'
+import { isLoginAddress } from '../loginAddress'
 
 const api = axios.create({
   baseURL: 'api',
@@ -60,7 +62,10 @@ api.interceptors.response.use(
     // 401 = not authenticated -> bounce to login. 403 = authenticated but not
     // authorised -> the caller renders "access denied" and stays on the page
     // (redirecting on 403 turned a permission error into a login bounce).
-    if (status === 401) {
+    // The address is left alone where it already is the login screen or a sign-out is about to load
+    // it: the bounce would strip the `local` query, and an instance with single sign-on would then
+    // sign the user straight back in.
+    if (status === 401 && !isDestinationDecided() && !isLoginAddress()) {
       window.location.hash = '#/login'
     }
     return Promise.reject(error)

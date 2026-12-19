@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/auth'
 import api from '../api/client'
 import { destination } from '../constants/navigation'
+import { leaveDocumentFor } from '../documentReplacement'
 import Button from 'primevue/button'
 import AboutDialog from './AboutDialog.vue'
 
@@ -38,11 +39,17 @@ async function toggleDarkMode() {
 }
 
 async function handleLogout() {
-  const logoutUrl = await auth.logout()
+  let logoutUrl: string | null = null
+  try {
+    logoutUrl = await auth.logout()
+  } catch (e) {
+    // The store has dropped the session on this side either way, so this still ends at the login form.
+    console.warn('The sign-out request failed', e)
+  }
   if (logoutUrl) {
     // RP-initiated logout: hand off to the IdP end_session_endpoint so the SSO
     // session is terminated too (it redirects back to us afterwards).
-    window.location.href = logoutUrl
+    leaveDocumentFor(logoutUrl)
     return
   }
   // Land on the local login form, not straight back into an SSO auto-redirect loop.
