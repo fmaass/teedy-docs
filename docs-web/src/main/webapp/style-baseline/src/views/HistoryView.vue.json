@@ -1,0 +1,5 @@
+[
+{"rule":"teedy/font-size","violation":".history-title | font-size: 1.25rem","count":1},
+{"rule":"teedy/spacing","violation":".history-title | margin: 0 0 1rem","count":1},
+{"rule":"teedy/spacing","violation":".history-view | padding: 1rem","count":1}
+]

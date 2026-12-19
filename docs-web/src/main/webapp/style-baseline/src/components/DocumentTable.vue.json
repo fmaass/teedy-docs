@@ -1,0 +1,6 @@
+[
+{"rule":"teedy/font-size","violation":".doc-lang, .doc-meta | font-size: 0.8125rem","count":1},
+{"rule":"teedy/font-size","violation":".doc-thumb | font-size: 0.875rem","count":1},
+{"rule":"teedy/radius","violation":".doc-thumb | border-radius: 4px","count":1},
+{"rule":"teedy/spacing","violation":".doc-tags | gap: 0.2rem","count":1}
+]

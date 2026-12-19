@@ -1,0 +1,19 @@
+[
+{"rule":"teedy/font-size","violation":".hub-entry-desc | font-size: 0.8125rem","count":1},
+{"rule":"teedy/font-size","violation":".hub-entry-icon | font-size: 1rem","count":1},
+{"rule":"teedy/font-size","violation":".hub-entry-title | font-size: 0.9375rem","count":1},
+{"rule":"teedy/font-size","violation":".hub-head h1 | font-size: 1.5rem","count":1},
+{"rule":"teedy/font-size","violation":".hub-intro | font-size: 0.875rem","count":1},
+{"rule":"teedy/font-size","violation":".hub-section h2 | font-size: 0.6875rem","count":1},
+{"rule":"teedy/font-size","violation":".hub-version | font-size: 0.75rem","count":1},
+{"rule":"teedy/radius","violation":".hub-entry | border-radius: 6px","count":1},
+{"rule":"teedy/spacing","violation":".hub-entry | gap: 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".hub-entry | padding: 0.625rem 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".hub-entry-icon | margin-top: 0.125rem","count":1},
+{"rule":"teedy/spacing","violation":".hub-entry-text | gap: 0.125rem","count":1},
+{"rule":"teedy/spacing","violation":".hub-intro | margin: 0.375rem 0 0","count":1},
+{"rule":"teedy/spacing","violation":".hub-list | gap: 0.25rem","count":1},
+{"rule":"teedy/spacing","violation":".hub-section h2 | margin: 0 0 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".hub-version | margin: 0.25rem 0 0","count":1},
+{"rule":"teedy/spacing","violation":".settings-hub | gap: 1.75rem","count":1}
+]

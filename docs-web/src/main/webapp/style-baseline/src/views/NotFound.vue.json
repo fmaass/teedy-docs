@@ -1,0 +1,5 @@
+[
+{"rule":"teedy/font-size","violation":".not-found-page h1 | font-size: 1.5rem","count":1},
+{"rule":"teedy/spacing","violation":".not-found-link | gap: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".not-found-page | padding: 2rem 1rem","count":1}
+]

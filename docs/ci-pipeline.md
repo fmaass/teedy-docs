@@ -44,7 +44,8 @@ trivy-fs ───────────(source-level, no candidate)───�
 - **`build`** needs `[test, test-postgres, test-web-postgres, docs-importer]` and uploads the
   production WAR (`docs-web.war` artifact). `build` also runs the frontend gates: version
   consistency (tags only), OpenAPI `/apidoc` parity, `npm ci`, i18n key parity
-  (`npm run i18n:check`), lint (i18n no-raw-text), and Vitest unit tests.
+  (`npm run i18n:check`), lint (i18n no-raw-text), the style token lint
+  (`npm run lint:tokens`), and Vitest unit tests.
 - **`candidate-image`** needs `[build]`, downloads the WAR, builds a single `linux/amd64` image as
   an OCI archive (`type=oci`, `push: false`, `provenance: false`), records its digest, and uploads
   `candidate-image-oci` (tar + digest).

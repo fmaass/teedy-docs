@@ -25,8 +25,8 @@ Required jobs, each present and successful for the exact release SHA:
 `publish`. The `build` job runs, in order: the checker self-tests
 (`run-checker-self-tests.sh`), version consistency (`check-version-consistency.sh`),
 **OpenAPI spec parity** (`check-openapi-parity.mjs`), i18n key parity (`npm run i18n:check`),
-frontend lint, the e2e typecheck (`npm run typecheck:e2e`), frontend unit tests, then the
-`-Pprod` Maven build; `e2e`/`e2e-visual` run
+frontend lint, the style token lint (`npm run lint:tokens`, after its self-test), the e2e typecheck
+(`npm run typecheck:e2e`), frontend unit tests, then the `-Pprod` Maven build; `e2e`/`e2e-visual` run
 Playwright against the single candidate image; `smoke` boots that image; `codeql`/`trivy-fs`/
 `trivy-image`/`sbom` are the security gates. The `publish` job (tag/main only) needs
 `smoke` + every security gate and promotes the exact signed+verified candidate digest to the release
@@ -71,6 +71,12 @@ the version-consistency gate; without it that one gate is skipped and the other 
 `v*` tag is pushed — so the pre-push hook, not CI, is the only place the full set runs together.
 Enable the hook once per clone — `scripts/dev_setup.sh` does it, or
 `git config core.hooksPath .githooks`. Deliberate override: `SKIP_RELEASE_MIRRORS=1`.
+
+The hook then runs the **style token lint** as a separate step, under the same override. It needs
+the frontend dependencies, so run `npm ci` in `docs-web/src/main/webapp` first. The lint rejects
+new hard-coded colours, font sizes, spacing, radii and breakpoints. The ones that predate it are
+listed in `docs-web/src/main/webapp/style-baseline/`, and that list may only shrink: after removing
+one from the code, run `npm run lint:tokens:prune` and commit the result.
 
 Before tagging, run the issue-close-comment gate: every issue closed by this release must already
 carry its close comment. It takes its candidates from GitHub rather than from commit trailers — every

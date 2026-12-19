@@ -1,0 +1,4 @@
+[
+{"rule":"teedy/font-size","violation":".doc-count | font-size: 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".search-row | gap: 0.5rem","count":1}
+]

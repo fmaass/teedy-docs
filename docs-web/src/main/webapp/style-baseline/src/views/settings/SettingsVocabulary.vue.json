@@ -1,0 +1,16 @@
+[
+{"rule":"teedy/font-size","violation":".edit-input | font-size: 0.875rem","count":1},
+{"rule":"teedy/font-size","violation":".entry-value | font-size: 0.875rem","count":1},
+{"rule":"teedy/font-size","violation":".field-error | font-size: 0.75rem","count":1},
+{"rule":"teedy/font-size","violation":".field-hint | font-size: 0.75rem","count":1},
+{"rule":"teedy/font-size","violation":".form-field label | font-size: 0.8125rem","count":1},
+{"rule":"teedy/font-size","violation":".section-desc | font-size: 0.8125rem","count":1},
+{"rule":"teedy/font-size","violation":".section-header h1 | font-size: 1.125rem","count":1},
+{"rule":"teedy/spacing","violation":".form-field | gap: 0.375rem","count":1},
+{"rule":"teedy/spacing","violation":".form-fields | gap: 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".header-actions | gap: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".row-actions | gap: 0.125rem","count":1},
+{"rule":"teedy/spacing","violation":".section-desc | margin: 0.25rem 0 0","count":1},
+{"rule":"teedy/spacing","violation":".section-header | margin-bottom: 1.25rem","count":1},
+{"rule":"teedy/spacing","violation":".vocabulary-picker | margin-bottom: 1.25rem","count":1}
+]

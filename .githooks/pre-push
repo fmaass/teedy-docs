@@ -8,6 +8,9 @@
 # hook the first sign of a broken mirror is a failed build -- and if the push was a tag, a
 # failed release build on a public tag.
 #
+# The style token lint runs as a separate step: unlike the mirror gates it needs the frontend
+# dependencies, and the mirror gates also run in CI before those are installed.
+#
 # When a tag ref is being pushed, the tag name is passed through so the version-consistency
 # gate runs too.
 #
@@ -16,7 +19,7 @@
 set -uo pipefail
 
 if [ -n "${SKIP_RELEASE_MIRRORS:-}" ]; then
-  printf 'pre-push: release mirror gates skipped (SKIP_RELEASE_MIRRORS set)\n'
+  printf 'pre-push: release mirror gates and style token lint skipped (SKIP_RELEASE_MIRRORS set)\n'
   exit 0
 fi
 
@@ -53,6 +56,21 @@ pre-push BLOCKED: a release mirror gate failed (see above).
 These gates run in the CI build job, so this push would fail the build. On a tag push that
 means a failed release build on an already-public tag. Fix the drift and push again, or
 override with SKIP_RELEASE_MIRRORS=1 if you know why this is acceptable.
+MSG
+  exit 1
+fi
+
+printf 'pre-push: running style token lint...\n'
+
+cd "$REPO_ROOT/docs-web/src/main/webapp" || exit 1
+if ! npm run --silent lint:tokens:selftest || ! npm run --silent lint:tokens; then
+  cat >&2 <<'MSG'
+
+pre-push BLOCKED: the style token lint failed (see above).
+
+It runs in the CI build job as well, so this push would fail the build. If a module was not
+found, run `npm ci` in docs-web/src/main/webapp first. Override with SKIP_RELEASE_MIRRORS=1
+if you know why this is acceptable.
 MSG
   exit 1
 fi

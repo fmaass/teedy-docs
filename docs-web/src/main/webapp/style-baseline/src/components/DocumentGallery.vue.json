@@ -1,0 +1,16 @@
+[
+{"rule":"teedy/color","violation":".doc-card:hover | box-shadow: 0 1px 6px rgba(0, 0, 0, 0.08)","count":1},
+{"rule":"teedy/font-size","violation":".card-date | font-size: 0.8125rem","count":1},
+{"rule":"teedy/font-size","violation":".card-thumb | font-size: 2.5rem","count":1},
+{"rule":"teedy/font-size","violation":".wf-awaiting i | font-size: 0.625rem","count":1},
+{"rule":"teedy/font-size","violation":".wf-awaiting | font-size: 0.6875rem","count":1},
+{"rule":"teedy/radius","violation":".doc-card | border-radius: var(--p-content-border-radius, 6px)","count":1},
+{"rule":"teedy/radius","violation":".wf-awaiting | border-radius: 999px","count":1},
+{"rule":"teedy/spacing","violation":".card-body | gap: 0.35rem","count":1},
+{"rule":"teedy/spacing","violation":".card-body | padding: 0.6rem 0.7rem","count":1},
+{"rule":"teedy/spacing","violation":".card-tags | gap: 0.2rem","count":1},
+{"rule":"teedy/spacing","violation":".card-tags | padding: 0 0.7rem 0.6rem","count":1},
+{"rule":"teedy/spacing","violation":".doc-gallery | gap: 1rem","count":1},
+{"rule":"teedy/spacing","violation":".wf-awaiting | gap: 0.25rem","count":1},
+{"rule":"teedy/spacing","violation":".wf-awaiting | padding: 0.05rem 0.4rem","count":1}
+]

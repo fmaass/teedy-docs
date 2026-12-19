@@ -1,0 +1,9 @@
+[
+{"rule":"teedy/font-size","violation":".bulk-count | font-size: 0.875rem","count":1},
+{"rule":"teedy/font-size","violation":".bulk-progress-label | font-size: 0.8125rem","count":1},
+{"rule":"teedy/spacing","violation":".bulk-actions | gap: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".bulk-bar | gap: 1rem","count":1},
+{"rule":"teedy/spacing","violation":".bulk-bar | padding: 0.5rem 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".bulk-popover | gap: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".bulk-progress | gap: 0.5rem","count":1}
+]

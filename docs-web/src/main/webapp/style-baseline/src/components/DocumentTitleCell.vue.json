@@ -1,0 +1,8 @@
+[
+{"rule":"teedy/font-size","violation":".wf-awaiting i | font-size: 0.625rem","count":1},
+{"rule":"teedy/font-size","violation":".wf-awaiting | font-size: 0.6875rem","count":1},
+{"rule":"teedy/radius","violation":".wf-awaiting | border-radius: 999px","count":1},
+{"rule":"teedy/spacing","violation":".wf-awaiting | gap: 0.25rem","count":1},
+{"rule":"teedy/spacing","violation":".wf-awaiting | margin-left: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".wf-awaiting | padding: 0.05rem 0.4rem","count":1}
+]

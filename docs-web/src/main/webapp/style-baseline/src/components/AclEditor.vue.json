@@ -1,0 +1,14 @@
+[
+{"rule":"teedy/font-size","violation":".acl-empty | font-size: 0.8125rem","count":1},
+{"rule":"teedy/font-size","violation":".acl-immutable | font-size: 0.875rem","count":1},
+{"rule":"teedy/font-size","violation":".acl-target | font-size: 0.875rem","count":1},
+{"rule":"teedy/spacing","violation":".acl-add | gap: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".acl-add | margin-top: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".acl-empty | padding: 0.375rem 0","count":1},
+{"rule":"teedy/spacing","violation":".acl-immutable | padding: 0 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".acl-list | margin: 0 0 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".acl-option | gap: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".acl-row | gap: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".acl-row | padding: 0.375rem 0","count":1},
+{"rule":"teedy/spacing","violation":".acl-target | gap: 0.5rem","count":1}
+]

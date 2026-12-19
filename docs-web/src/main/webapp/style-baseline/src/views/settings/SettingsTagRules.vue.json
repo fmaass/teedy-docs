@@ -1,0 +1,5 @@
+[
+{"rule":"teedy/font-size","violation":".form-field > label | font-size: 0.8125rem","count":1},
+{"rule":"teedy/spacing","violation":".form-field > label | margin-bottom: 0.375rem","count":1},
+{"rule":"teedy/spacing","violation":".form-field | margin-bottom: 1rem","count":1}
+]

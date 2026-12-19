@@ -341,10 +341,10 @@ function handleMobileTagSelect(tagId: string) {
   top: 0.5rem;
   left: 0.5rem;
   z-index: 10;
-  padding: 0.5rem 0.75rem;
+  padding: var(--teedy-space-sm) var(--teedy-space-md);
   border: 1px solid var(--p-content-border-color);
-  border-radius: 4px;
-  font-size: 0.875rem;
+  border-radius: var(--teedy-radius-sm);
+  font-size: var(--teedy-font-size-md);
   color: var(--p-text-color);
   background: var(--p-content-background);
 }

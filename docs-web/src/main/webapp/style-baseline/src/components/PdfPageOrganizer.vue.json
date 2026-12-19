@@ -1,0 +1,9 @@
+[
+{"rule":"teedy/font-size","violation":".pdf-organizer-hint | font-size: 0.8125rem","count":1},
+{"rule":"teedy/font-size","violation":".pdf-organizer-loading | font-size: 0.875rem","count":1},
+{"rule":"teedy/spacing","violation":".pdf-organizer-error | margin-bottom: 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".pdf-organizer-grid | gap: 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".pdf-organizer-hint | margin: 0 0 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".pdf-organizer-loading | gap: 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".pdf-organizer-loading | padding: 2rem","count":1}
+]

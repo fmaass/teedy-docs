@@ -1,0 +1,6 @@
+[
+{"rule":"teedy/spacing","violation":".activity-filters | gap: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".activity-filters | margin-bottom: 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".activity-load-more | margin-top: 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".activity-toolbar | margin-bottom: 0.75rem","count":1}
+]

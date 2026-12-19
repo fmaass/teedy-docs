@@ -1,0 +1,12 @@
+[
+{"rule":"teedy/font-size","violation":".doc-meta | font-size: 0.8125rem","count":1},
+{"rule":"teedy/font-size","violation":".page-header h1 | font-size: 1.5rem","count":1},
+{"rule":"teedy/font-size","violation":".page-subtitle | font-size: 0.8125rem","count":1},
+{"rule":"teedy/spacing","violation":".action-buttons | gap: 0.25rem","count":1},
+{"rule":"teedy/spacing","violation":".loading-area | padding: 1rem 0","count":1},
+{"rule":"teedy/spacing","violation":".page-header | gap: 1rem","count":1},
+{"rule":"teedy/spacing","violation":".page-header | margin-bottom: 1.25rem","count":1},
+{"rule":"teedy/spacing","violation":".page-subtitle | margin: 0.2rem 0 0","count":1},
+{"rule":"teedy/spacing","violation":".trash-page | padding: 1.5rem","count":1},
+{"rule":"teedy/spacing","violation":"@media (max-width: 768px) | .trash-page | padding: 1rem","count":1}
+]

@@ -296,6 +296,21 @@ jobs:
       - name: Check the e2e teardown lint guardrail still fires
         run: cd docs-web/src/main/webapp && npm run lint:teardown-rule
 
+      - name: Check the style token lint still fires
+        run: cd docs-web/src/main/webapp && npm run lint:tokens:selftest
+
+      # The baseline of known violations may only shrink, so it is compared with the one of an
+      # earlier revision, which the shallow checkout above does not contain. The script fetches
+      # it and prints its SHA; if it cannot, the assignment fails and so does the step.
+      - name: Lint style tokens against the baseline
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          cd docs-web/src/main/webapp
+          STYLE_BASELINE_BASE="$(bash scripts/style-tokens/ci-base-revision.sh)"
+          export STYLE_BASELINE_BASE
+          npm run lint:tokens
+
       # The app's tsconfig.json includes src/** only, so `vue-tsc` in `npm run build` has
       # never seen the e2e tree and type errors there shipped unnoticed (#212). ESLint's
       # type-unaware pass does not substitute. The e2e tree gets its OWN project rather

@@ -1,0 +1,3 @@
+[
+{"rule":"teedy/color","violation":".favorite-star.is-on | color: var(--teedy-warning-text, #d4a017)","count":1}
+]

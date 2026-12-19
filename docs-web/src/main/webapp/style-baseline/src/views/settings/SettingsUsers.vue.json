@@ -1,0 +1,20 @@
+[
+{"rule":"teedy/font-size","violation":".badge-disabled | font-size: 0.625rem","count":1},
+{"rule":"teedy/font-size","violation":".badge-totp | font-size: 0.625rem","count":1},
+{"rule":"teedy/font-size","violation":".field-hint | font-size: 0.75rem","count":1},
+{"rule":"teedy/font-size","violation":".form-field label | font-size: 0.8125rem","count":1},
+{"rule":"teedy/font-size","violation":".users-hint | font-size: 0.8125rem","count":1},
+{"rule":"teedy/radius","violation":".badge-disabled | border-radius: 999px","count":1},
+{"rule":"teedy/radius","violation":".badge-totp | border-radius: 999px","count":1},
+{"rule":"teedy/spacing","violation":".badge-disabled | padding: 0.1rem 0.375rem","count":1},
+{"rule":"teedy/spacing","violation":".badge-totp | padding: 0.1rem 0.375rem","count":1},
+{"rule":"teedy/spacing","violation":".delete-warning | margin-bottom: 1rem","count":1},
+{"rule":"teedy/spacing","violation":".dialog-form | padding-top: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".form-field label | margin-bottom: 0.375rem","count":1},
+{"rule":"teedy/spacing","violation":".form-field | margin-bottom: 1rem","count":1},
+{"rule":"teedy/spacing","violation":".user-actions | gap: 0.125rem","count":1},
+{"rule":"teedy/spacing","violation":".user-name | gap: 0.375rem","count":1},
+{"rule":"teedy/spacing","violation":".users-header | margin-bottom: 1.25rem","count":1},
+{"rule":"teedy/spacing","violation":".users-hint | gap: 0.4rem","count":1},
+{"rule":"teedy/spacing","violation":".users-hint | margin: 0 0 1rem","count":1}
+]

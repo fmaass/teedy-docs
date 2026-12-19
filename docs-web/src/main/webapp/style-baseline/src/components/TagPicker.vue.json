@@ -1,0 +1,12 @@
+[
+{"rule":"teedy/font-size","violation":".tp-create-row .pi-plus | font-size: 0.75rem","count":1},
+{"rule":"teedy/font-size","violation":".tp-create-row | font-size: 0.875rem","count":1},
+{"rule":"teedy/font-size","violation":".tp-filter-clear | font-size: 0.75rem","count":1},
+{"rule":"teedy/radius","violation":".tp-filter-clear:focus-visible | border-radius: 2px","count":1},
+{"rule":"teedy/spacing","violation":".tag-multiselect :deep(.p-multiselect-label) | gap: 0.25rem","count":1},
+{"rule":"teedy/spacing","violation":".tp-create-row | gap: 0.5rem","count":1},
+{"rule":"teedy/spacing","violation":".tp-create-row | padding: 0.5rem 0.75rem","count":1},
+{"rule":"teedy/spacing","violation":".tp-filter-clear | gap: 0.25rem","count":1},
+{"rule":"teedy/spacing","violation":".tp-filter-clear | margin-inline-start: 0.25rem","count":1},
+{"rule":"teedy/spacing","violation":".tp-filter-clear | padding: 0.125rem 0.25rem","count":1}
+]
