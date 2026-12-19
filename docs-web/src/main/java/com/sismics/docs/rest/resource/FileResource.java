@@ -870,19 +870,23 @@ public class FileResource extends BaseResource {
      * @apiName DeleteFile
      * @apiGroup File
      * @apiParam {String} id File ID
+     * @apiParam {Boolean} [keepLastVersion=false] If true, refuse to delete the last remaining version of the file
      * @apiSuccess {String} status Status OK
      * @apiError (client) ForbiddenError Access denied
      * @apiError (client) NotFound File or document not found
+     * @apiError (client) LastVersion The file is the last remaining version and keepLastVersion is true
      * @apiPermission user
      * @apiVersion 1.5.0
      *
      * @param id File ID
+     * @param keepLastVersion If true, refuse to delete the last remaining version of the file
      * @return Response
      */
     @DELETE
     @Path("{id: [a-z0-9\\-]+}")
     public Response delete(
-            @PathParam("id") String id) {
+            @PathParam("id") String id,
+            @QueryParam("keepLastVersion") boolean keepLastVersion) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -906,7 +910,12 @@ public class FileResource extends BaseResource {
         // current version never leaves the chain with zero (or two) latest rows — the file stays visible
         // with its history.
         FileDao fileDao = new FileDao();
-        fileDao.delete(file.getId(), principal.getId());
+        if (!keepLastVersion) {
+            fileDao.delete(file.getId(), principal.getId());
+        } else if (!FileUtil.deleteUnlessLastVersion(file.getId(), principal.getId())) {
+            // The error response rolls the transaction back, and the quota reclaim above with it.
+            throw new ClientException("LastVersion", "The last remaining version of a file cannot be deleted from its version history");
+        }
 
         // Raise a new file deleted event (index + storage cleanup only; quota already reclaimed above)
         FileDeletedAsyncEvent fileDeletedAsyncEvent = new FileDeletedAsyncEvent();

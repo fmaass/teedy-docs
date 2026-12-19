@@ -796,6 +796,18 @@ public class FileUtil {
     }
 
     /**
+     * Delete one version of a file unless it is the last live one. The caller reclaims the quota first
+     * ({@link #reclaimSingleFileOnDelete}, canonical lock order) and must roll back on a refusal.
+     *
+     * @param fileId File ID
+     * @param userId User ID
+     * @return false when the version was the last live one and nothing was deleted
+     */
+    public static boolean deleteUnlessLastVersion(String fileId, String userId) {
+        return new FileDao().deleteUnlessLastVersion(fileId, userId);
+    }
+
+    /**
      * Subtract {@code bytes} (zero-clamped) from a user's {@code storageCurrent} on its freshly-locked
      * row. The GLOBAL sentinel lock MUST already be held by the caller (canonical lock order). A no-op
      * if the row is absent (the ghost-holder path).

@@ -228,7 +228,8 @@
       "delete_confirm_title": "Fshi versionin",
       "delete_confirm": "Të fshihet {version} e këtij skedari? Versionet e tjera ruhen.",
       "deleted": "Versioni u fshi",
-      "delete_failed": "Fshirja e versionit dështoi"
+      "delete_failed": "Fshirja e versionit dështoi",
+      "delete_last_refused": "Ky është i vetmi version i mbetur; të tjerët janë fshirë ndërkohë. Për ta hequr, fshini vetë skedarin."
     },
     "conflict": {
       "title": "Skedari ekziston tashmë",

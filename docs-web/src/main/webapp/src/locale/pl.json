@@ -228,7 +228,8 @@
       "delete_confirm_title": "Usuń wersję",
       "delete_confirm": "Usunąć {version} tego pliku? Pozostałe wersje zostaną zachowane.",
       "deleted": "Wersja usunięta",
-      "delete_failed": "Nie udało się usunąć wersji"
+      "delete_failed": "Nie udało się usunąć wersji",
+      "delete_last_refused": "To jedyna pozostała wersja; pozostałe zostały w międzyczasie usunięte. Aby ją usunąć, usuń sam plik."
     },
     "conflict": {
       "title": "Plik już istnieje",

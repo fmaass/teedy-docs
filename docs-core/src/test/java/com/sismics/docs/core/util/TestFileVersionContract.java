@@ -311,6 +311,82 @@ public class TestFileVersionContract extends BaseTest {
         Assertions.assertEquals(v0, latest.get(0).getId(), "promotion must fall back to v0 after v1 is deleted");
     }
 
+    // --- deletion from the version history never removes the last live version ------------------------
+
+    @Test
+    public void deleteUnlessLastVersionRefusesOnlyTheLastLiveVersion() throws Exception {
+        String userId = createUser();
+        String docId = createDocument(userId);
+        String single = createFileTx(userId, docId, null);
+        Assertions.assertFalse(inTx(() -> new FileDao().deleteUnlessLastVersion(single, userId)),
+                "a file without a version chain is its own last version");
+        Assertions.assertNotNull(activeFile(single), "a refused deletion must leave the row live");
+
+        String v0 = createFileTx(userId, docId, null);
+        String v1 = createFileTx(userId, docId, v0);
+        String v2 = createFileTx(userId, docId, v1);
+        Assertions.assertTrue(inTx(() -> new FileDao().deleteUnlessLastVersion(v0, userId)));
+        Assertions.assertTrue(inTx(() -> new FileDao().deleteUnlessLastVersion(v2, userId)));
+        Assertions.assertTrue(activeFile(v1).isLatestVersion(), "deleting the latest version must promote the prior one");
+        Assertions.assertFalse(inTx(() -> new FileDao().deleteUnlessLastVersion(v1, userId)));
+        Assertions.assertTrue(activeFile(v1).isLatestVersion(), "the refused version must stay live and latest");
+    }
+
+    @Test
+    public void concurrentVersionDeletesKeepOneWhenTheOlderGoesFirst() throws Exception {
+        assertConcurrentVersionDeletesKeepOne(true);
+    }
+
+    @Test
+    public void concurrentVersionDeletesKeepOneWhenTheLatestGoesFirst() throws Exception {
+        assertConcurrentVersionDeletesKeepOne(false);
+    }
+
+    /**
+     * Two transactions each delete a different version of a two-version chain. The first deletes and HOLDS its
+     * transaction open; the second starts while that deletion is still invisible to it, so a count that does
+     * not wait on the chain still sees two live versions and lets both deletions through.
+     */
+    private void assertConcurrentVersionDeletesKeepOne(boolean olderFirst) throws Exception {
+        String userId = createUser();
+        String docId = createDocument(userId);
+        String v0 = createFileTx(userId, docId, null);
+        String v1 = createFileTx(userId, docId, v0);
+        String first = olderFirst ? v0 : v1;
+        String second = olderFirst ? v1 : v0;
+
+        CountDownLatch firstHoldsLock = new CountDownLatch(1);
+        CountDownLatch firstMayCommit = new CountDownLatch(1);
+        AtomicReference<Throwable> firstError = new AtomicReference<>();
+        AtomicReference<Throwable> secondError = new AtomicReference<>();
+        AtomicReference<Boolean> firstDeleted = new AtomicReference<>();
+        AtomicReference<Boolean> secondDeleted = new AtomicReference<>();
+
+        Thread a = new Thread(() -> runInHeldTx(firstError, em -> {
+            firstDeleted.set(new FileDao().deleteUnlessLastVersion(first, userId));
+            em.flush();
+            firstHoldsLock.countDown();
+            await(firstMayCommit);
+        }));
+        Thread b = new Thread(() -> runInHeldTx(secondError, em ->
+                secondDeleted.set(new FileDao().deleteUnlessLastVersion(second, userId))));
+
+        a.start();
+        await(firstHoldsLock);
+        b.start();
+        awaitBlockedSession();
+        firstMayCommit.countDown();
+        joinAll(a, b);
+
+        Assertions.assertNull(firstError.get(), "the first deletion failed: " + firstError.get());
+        Assertions.assertNull(secondError.get(), "the second deletion failed: " + secondError.get());
+        Assertions.assertEquals(Boolean.TRUE, firstDeleted.get());
+        Assertions.assertEquals(Boolean.FALSE, secondDeleted.get(), "the second deletion must be refused");
+        List<File> latest = inTx(() -> new FileDao().getByDocumentId(userId, docId));
+        Assertions.assertEquals(1, latest.size(), "one live version must remain");
+        Assertions.assertEquals(second, latest.get(0).getId());
+    }
+
     // --- concurrency: two creates against the same base, exactly one wins -----------------------------
 
     @Test

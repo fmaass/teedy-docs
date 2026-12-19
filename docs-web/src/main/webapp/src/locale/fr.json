@@ -228,7 +228,8 @@
       "delete_confirm_title": "Supprimer la version",
       "delete_confirm": "Supprimer la {version} de ce fichier ? Les autres versions sont conservées.",
       "deleted": "Version supprimée",
-      "delete_failed": "Échec de la suppression de la version"
+      "delete_failed": "Échec de la suppression de la version",
+      "delete_last_refused": "C’est la seule version restante ; les autres ont été supprimées entre-temps. Pour la retirer, supprimez le fichier lui-même."
     },
     "conflict": {
       "title": "Le fichier existe déjà",

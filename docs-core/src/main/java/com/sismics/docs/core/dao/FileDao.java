@@ -185,6 +185,43 @@ public class FileDao {
     }
 
     /**
+     * Deletes one version like {@link #delete(String, String)}, unless it is the last live version of its
+     * chain. The live rows of the chain are locked before the remaining ones are counted: two transactions
+     * deleting different versions would otherwise each count the version the other is about to remove.
+     *
+     * <p>The count is a separate statement after the lock, so it sees what a transaction this one waited for
+     * has committed. Callers that also touch the quota take the GLOBAL quota lock first (canonical order).</p>
+     *
+     * @param id File ID
+     * @param userId User ID
+     * @return false when the version was the last live one and nothing was deleted
+     */
+    public boolean deleteUnlessLastVersion(String id, String userId) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        String versionId = em.createQuery("select f.versionId from File f where f.id = :id", String.class)
+                .setParameter("id", id)
+                .getSingleResult();
+        if (versionId == null) {
+            // Never replaced: the file has no other version.
+            return false;
+        }
+        em.createQuery("select f from File f where f.versionId = :versionId and f.deleteDate is null order by f.id", File.class)
+                .setParameter("versionId", versionId)
+                .setLockMode(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+                .getResultList();
+        long others = em.createQuery("select count(f) from File f where f.versionId = :versionId" +
+                        " and f.id <> :id and f.deleteDate is null", Long.class)
+                .setParameter("versionId", versionId)
+                .setParameter("id", id)
+                .getSingleResult();
+        if (others == 0) {
+            return false;
+        }
+        delete(id, userId);
+        return true;
+    }
+
+    /**
      * Soft-deletes an active file row (stamp its delete date) and records the delete audit log. The raw
      * primitive behind {@link #delete(String, String)}; kept private so file deletion always goes through
      * the version-aware path.

@@ -228,7 +228,8 @@
       "delete_confirm_title": "Eliminar versão",
       "delete_confirm": "Eliminar a {version} deste ficheiro? As outras versões são mantidas.",
       "deleted": "Versão eliminada",
-      "delete_failed": "Falha ao eliminar a versão"
+      "delete_failed": "Falha ao eliminar a versão",
+      "delete_last_refused": "Esta é a única versão restante; as outras foram entretanto eliminadas. Para a remover, elimine o próprio ficheiro."
     },
     "conflict": {
       "title": "O ficheiro já existe",

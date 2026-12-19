@@ -228,7 +228,8 @@
       "delete_confirm_title": "删除版本",
       "delete_confirm": "删除此文件的 {version}？其他版本将保留。",
       "deleted": "版本已删除",
-      "delete_failed": "删除版本失败"
+      "delete_failed": "删除版本失败",
+      "delete_last_refused": "这是仅剩的版本，其他版本已在此期间被删除。如需移除，请删除文件本身。"
     },
     "conflict": {
       "title": "文件已存在",

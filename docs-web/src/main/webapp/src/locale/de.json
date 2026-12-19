@@ -228,7 +228,8 @@
       "delete_confirm_title": "Version löschen",
       "delete_confirm": "{version} dieser Datei löschen? Die anderen Versionen bleiben erhalten.",
       "deleted": "Version gelöscht",
-      "delete_failed": "Version konnte nicht gelöscht werden"
+      "delete_failed": "Version konnte nicht gelöscht werden",
+      "delete_last_refused": "Dies ist die einzige verbliebene Version; die anderen wurden inzwischen gelöscht. Um sie zu entfernen, lösche die Datei selbst."
     },
     "conflict": {
       "title": "Datei existiert bereits",

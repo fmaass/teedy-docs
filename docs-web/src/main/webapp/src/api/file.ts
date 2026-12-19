@@ -201,6 +201,15 @@ export function deleteFile(fileId: string) {
   return api.delete(`/file/${fileId}`)
 }
 
+/**
+ * Delete one version from the version history. Unlike `deleteFile`, the server refuses (`LastVersion`)
+ * when no other version would remain, which the caller's own list cannot rule out: another editor may have
+ * deleted a version since it was read.
+ */
+export function deleteFileVersion(fileId: string) {
+  return api.delete(`/file/${fileId}`, { params: { keepLastVersion: true } })
+}
+
 export function renameFile(fileId: string, name: string) {
   const params = new URLSearchParams()
   params.set('name', name)

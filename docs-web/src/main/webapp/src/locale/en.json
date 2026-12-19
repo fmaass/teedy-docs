@@ -228,7 +228,8 @@
       "delete_confirm_title": "Delete version",
       "delete_confirm": "Delete {version} of this file? The other versions are kept.",
       "deleted": "Version deleted",
-      "delete_failed": "Failed to delete version"
+      "delete_failed": "Failed to delete version",
+      "delete_last_refused": "This is the only version left; the others have been deleted in the meantime. To remove it, delete the file itself."
     },
     "conflict": {
       "title": "File already exists",

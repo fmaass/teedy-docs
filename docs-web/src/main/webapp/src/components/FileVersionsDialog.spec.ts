@@ -19,7 +19,7 @@ const deleteFileMock = vi.fn()
 const uploadFileMock = vi.fn()
 vi.mock('../api/file', () => ({
   getFileVersions: (...args: unknown[]) => getFileVersionsMock(...args),
-  deleteFile: (...args: unknown[]) => deleteFileMock(...args),
+  deleteFileVersion: (...args: unknown[]) => deleteFileMock(...args),
   getFileUrl: (id: string) => `/api/file/${id}/data`,
   // uploadFile is pulled in transitively by the version-upload composable; only the
   // upload/delete overlap cases drive it.
@@ -350,5 +350,45 @@ describe('FileVersionsDialog — delete a version (#344)', () => {
     )
     expect(getFileVersionsMock).toHaveBeenCalledTimes(1)
     expect(w.findAll('tbody tr')).toHaveLength(2)
+  })
+
+  it('explains a last-version refusal and reloads the list through the version that is still live', async () => {
+    deleteFileMock.mockRejectedValue({ response: { status: 400, data: { type: 'LastVersion', message: 'server wording' } } })
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const w = mountRows({ fileId: 'file-1', writable: true })
+    await flushPromises()
+    // Another editor has deleted file-1 since the list was read, so only file-0 can be read.
+    getFileVersionsMock.mockImplementation((id: string) =>
+      id === 'file-0' ? Promise.resolve([VERSIONS[0]]) : Promise.reject(new Error('404')),
+    )
+    await deleteButtons(w)[1].trigger('click')
+    await confirmDangerMock.mock.calls[0][0].accept()
+    await flushPromises()
+
+    expect(deleteFileMock).toHaveBeenCalledWith('file-0')
+    expect(toastAddMock).toHaveBeenCalledTimes(1)
+    expect(toastAddMock).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'error', summary: 'ui.versions.delete_failed', detail: 'ui.versions.delete_last_refused' }),
+    )
+    expect(getFileVersionsMock).toHaveBeenLastCalledWith('file-0')
+    expect(w.findAll('tbody tr')).toHaveLength(1)
+    expect(deleteButtons(w)).toHaveLength(0)
+    // The document behind the dialog may still serve the version the other editor deleted.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['document', 'doc-1'] })
+  })
+
+  it('does not reload into a closed dialog when a last-version refusal arrives', async () => {
+    let refuse!: (e: unknown) => void
+    deleteFileMock.mockReturnValue(new Promise((_, reject) => { refuse = reject }))
+    const w = mountRows({ fileId: 'file-1', writable: true })
+    await flushPromises()
+    await deleteButtons(w)[1].trigger('click')
+    const pending = confirmDangerMock.mock.calls[0][0].accept()
+    await w.setProps({ visible: false })
+    refuse({ response: { status: 400, data: { type: 'LastVersion' } } })
+    await pending
+    await flushPromises()
+
+    expect(getFileVersionsMock).toHaveBeenCalledTimes(1)
   })
 })

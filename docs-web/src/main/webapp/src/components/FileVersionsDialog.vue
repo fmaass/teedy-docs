@@ -10,14 +10,14 @@ import Button from 'primevue/button'
 import Skeleton from 'primevue/skeleton'
 import EmptyState from './EmptyState.vue'
 import ErrorState from './ErrorState.vue'
-import { getFileVersions, getFileUrl, deleteFile, type FileVersion } from '../api/file'
+import { getFileVersions, getFileUrl, deleteFileVersion, type FileVersion } from '../api/file'
 import { queryKeys } from '../api/queryKeys'
 import { formatDate } from '../utils/formatters'
 import { createGeneration } from '../utils/staleGuard'
 import { useVersionUpload } from '../composables/useVersionUpload'
 import { useConfirmDanger } from '../composables/useConfirmDanger'
 import { injectDocument } from '../views/document/documentKey'
-import { apiErrorMessage } from '../utils/apiError'
+import { apiErrorMessage, apiErrorType } from '../utils/apiError'
 
 const props = defineProps<{
   fileId: string | null
@@ -126,25 +126,32 @@ async function deleteVersion(version: FileVersion) {
   // same file can arrive through any of them (the file list names the chain by its head).
   const originIds = new Set(versions.value.map((v) => v.id))
   const originDocId = doc.value?.id
-  deletingId.value = version.id
-  try {
-    await deleteFile(version.id)
+  async function refresh(liveId?: string) {
     if (originDocId) {
       // The document's file list may now serve a different version id, and the list row's
       // thumbnail follows the served version (#343).
       void queryClient.invalidateQueries({ queryKey: queryKeys.document(originDocId) })
       void queryClient.invalidateQueries({ queryKey: queryKeys.documents() })
     }
-    toast.add({ severity: 'success', summary: t('ui.versions.deleted'), life: 2000 })
     const sameChain = chainId.value !== null && originIds.has(chainId.value)
-    if (survivor && visible.value && sameChain) await load(survivor.id)
+    if (liveId && visible.value && sameChain) await load(liveId)
+  }
+  deletingId.value = version.id
+  try {
+    await deleteFileVersion(version.id)
+    toast.add({ severity: 'success', summary: t('ui.versions.deleted'), life: 2000 })
+    await refresh(survivor?.id)
   } catch (e) {
+    // Another editor deleted the other versions since this list was read: the version that
+    // was refused is the only one still live, so the list is reloaded through it.
+    const lastVersion = apiErrorType(e) === 'LastVersion'
     toast.add({
       severity: 'error',
       summary: t('ui.versions.delete_failed'),
-      detail: apiErrorMessage(e),
-      life: 4000,
+      detail: lastVersion ? t('ui.versions.delete_last_refused') : apiErrorMessage(e),
+      life: lastVersion ? 6000 : 4000,
     })
+    if (lastVersion) await refresh(version.id)
   } finally {
     deletingId.value = null
   }

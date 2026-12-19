@@ -2094,6 +2094,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "keepLastVersion",
+            "in": "query",
+            "required": false,
+            "description": "If true, the deletion is refused with the LastVersion error when the file is its last remaining version. By default the file is deleted regardless.",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {

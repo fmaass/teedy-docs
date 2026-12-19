@@ -11,7 +11,22 @@ const mock = vi.hoisted(() => ({
 
 vi.mock('./client', () => ({ default: mock }))
 
-import { getFileVersions, getFileList, getFileUrl, setRotation, uploadFile, toPercent, buildFileLink, type FileVersion } from './file'
+import { deleteFile, deleteFileVersion, getFileVersions, getFileList, getFileUrl, setRotation, uploadFile, toPercent, buildFileLink, type FileVersion } from './file'
+
+describe('deleting a file and deleting one version', () => {
+  beforeEach(() => {
+    mock.delete.mockClear()
+  })
+
+  it('asks the server to keep the last version only when deleting from the version history', async () => {
+    await deleteFile('f1')
+    await deleteFileVersion('f1')
+    expect(mock.delete.mock.calls).toEqual([
+      ['/file/f1'],
+      ['/file/f1', { params: { keepLastVersion: true } }],
+    ])
+  })
+})
 
 describe('getFileVersions', () => {
   beforeEach(() => {
