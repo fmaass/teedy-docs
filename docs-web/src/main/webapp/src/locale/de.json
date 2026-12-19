@@ -579,7 +579,10 @@
         "disable_failed": "Die Zwei-Faktor-Authentifizierung konnte nicht deaktiviert werden"
       },
       "tag_icons": "Tag-Symbole anzeigen",
-      "tag_icons_hint": "Gilt nur für dieses Gerät."
+      "tag_icons_hint": "Gilt nur für dieses Gerät.",
+      "new_shell": "Neue Oberfläche (Vorschau)",
+      "new_shell_hint": "Gilt nur für diesen Browser. Die Seite wird neu geladen, nicht Gespeichertes geht verloren.",
+      "new_shell_failed": "Die Auswahl konnte in diesem Browser nicht gespeichert werden. Es hat sich nichts geändert."
     },
     "default_password_banner": {
       "title": "Standard-Administratorpasswort in Verwendung",

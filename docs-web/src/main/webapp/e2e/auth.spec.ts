@@ -1,5 +1,5 @@
 import { test, expect, request as pwRequest } from './fixtures'
-import { unique, totpCode, ROUTE_ROOT, gotoRouteReady } from './helpers'
+import { unique, totpCode, ROUTE_ROOT, gotoRouteReady, expectShell, expectNoShell } from './helpers'
 
 // The login-form specs must start UNauthenticated — override the project-wide
 // admin storageState with a clean one.
@@ -13,6 +13,7 @@ test.describe('authentication', () => {
     await page.getByRole('button', { name: 'Sign in' }).click()
 
     await expect(page).toHaveURL(/#\/document$/)
+    await expectShell(page)
     // Authenticated shell: the header Logout control only renders when a real
     // session exists, and (unlike the side-panel/Drawer brand link) it is present
     // in the header at BOTH the desktop and mobile viewports.
@@ -30,6 +31,7 @@ test.describe('authentication', () => {
     // itself rather than a specific string.
     await expect(page.getByRole('alert')).toBeVisible()
     await expect(page).toHaveURL(/#\/login/)
+    await expectNoShell(page)
     await expect(page.getByRole('button', { name: 'Logout' })).toHaveCount(0)
   })
 
@@ -39,11 +41,13 @@ test.describe('authentication', () => {
     await page.locator('#login-pass').fill('admin')
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(/#\/document$/)
+    await expectShell(page)
 
     await page.getByRole('button', { name: 'Logout' }).click()
 
     // Logout clears the session and the guard bounces back to the login form.
     await expect(page).toHaveURL(/#\/login/)
+    await expectNoShell(page)
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()
   })
 })
@@ -135,6 +139,7 @@ test.describe('TOTP login (behavior A)', () => {
     // and stays on the login form (password was accepted, only the code remains).
     await expect(page.locator('#login-code')).toBeVisible()
     await expect(page).toHaveURL(/#\/login/)
+    await expectNoShell(page)
 
     // Compute the CURRENT valid code and resubmit. The server verifies it, so a
     // wrong algorithm here would fail the login (this is not a self-check).
@@ -143,6 +148,7 @@ test.describe('TOTP login (behavior A)', () => {
 
     // Full green: a valid OTP lands us in the authenticated app shell.
     await expect(page).toHaveURL(/#\/document$/)
+    await expectShell(page)
     await expect(page.getByRole('button', { name: 'Logout' })).toBeVisible()
   })
 
@@ -168,6 +174,7 @@ test.describe('TOTP login (behavior A)', () => {
     await expect(page.getByRole('alert')).toContainText('Invalid validation code')
     await expect(codeField).toBeVisible()
     await expect(page).toHaveURL(/#\/login/)
+    await expectNoShell(page)
     await expect(page.getByRole('button', { name: 'Logout' })).toHaveCount(0)
   })
 

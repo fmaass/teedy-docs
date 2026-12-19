@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
@@ -7,7 +7,7 @@ import ToastService from 'primevue/toastservice'
 import ConfirmationService from 'primevue/confirmationservice'
 import en from '../locale/en.json'
 
-// Mounts the REAL shell on the REAL route table, so the landmarks and headings are counted on the
+// Mounts each REAL shell on the REAL route table, so the landmarks and headings are counted on the
 // screens as they are assembled in the app. Only the HTTP client is replaced: a request answers
 // from `responses`, or stays pending, which is each screen's loading state.
 const responses = vi.hoisted(() => new Map<string, unknown>())
@@ -96,6 +96,7 @@ function useViewport(mobile: boolean) {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   responses.clear()
   globalThis.ResizeObserver ??= class {
     observe() {}
@@ -109,7 +110,19 @@ beforeEach(() => {
   auth.initialized = true
 })
 
-describe('shell landmarks', () => {
+const SHELLS = ['old', 'new'] as const
+
+/** Selects the shell and makes sure afterwards that it is the one the case looked at. */
+function useShell(shell: (typeof SHELLS)[number]) {
+  beforeEach(() => localStorage.setItem('teedy-shell', shell))
+  afterEach(() => {
+    expect(wrapper.findAll('[data-shell]').map((root) => root.attributes('data-shell'))).toEqual([shell])
+  })
+}
+
+describe.each(SHELLS)('landmarks of the %s shell', (shell) => {
+  useShell(shell)
+
   it('puts the routed screen in the one main landmark', async () => {
     await open('/settings')
     const mains = wrapper.findAll('main')
@@ -185,7 +198,9 @@ describe('shell landmarks', () => {
   })
 })
 
-describe('one page heading per screen', () => {
+describe.each(SHELLS)('one page heading per screen in the %s shell', (shell) => {
+  useShell(shell)
+
   it.each([
     ['/settings/account', en.ui.account.title],
     ['/settings/api-keys', en.ui.apikeys.title],

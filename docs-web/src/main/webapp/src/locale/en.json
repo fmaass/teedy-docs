@@ -579,7 +579,10 @@
         "disable_failed": "Could not disable two-factor authentication"
       },
       "tag_icons": "Show tag icons",
-      "tag_icons_hint": "Applies to this device only."
+      "tag_icons_hint": "Applies to this device only.",
+      "new_shell": "New interface (preview)",
+      "new_shell_hint": "Applies to this browser only. The page reloads, and anything not yet saved is lost.",
+      "new_shell_failed": "The choice could not be saved in this browser. Nothing has changed."
     },
     "default_password_banner": {
       "title": "Default admin password in use",

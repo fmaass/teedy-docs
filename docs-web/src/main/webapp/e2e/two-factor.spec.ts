@@ -7,6 +7,7 @@ import {
   describeApiFailure,
   ROUTE_ROOT,
   gotoRouteReady,
+  expectShell,
 } from './helpers'
 
 // The activation code is recomputed from the secret the page itself shows and verified by the REAL
@@ -91,6 +92,7 @@ test.describe('Two-factor enrollment (behavior A, self-service)', () => {
     await page.locator('#login-code').fill(totpCode(secret))
     await page.getByRole('button', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(/#\/document$/)
+    await expectShell(page)
 
     await gotoRouteReady(page, '/#/settings/account', ROUTE_ROOT.settingsAccount)
     await expect(page.locator('[data-test="totp-disable"]')).toBeVisible()

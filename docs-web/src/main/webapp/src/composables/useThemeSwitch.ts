@@ -1,6 +1,7 @@
 import { usePrimeVue } from 'primevue/config'
 import { buildTheme } from '../theme/primary'
 import { loadPreset, themeNames, getStoredTheme } from '../theme/presets'
+import { writeDeviceSetting } from '../utils/deviceStorage'
 
 export { themeNames, getStoredTheme }
 
@@ -14,7 +15,7 @@ export function useThemeSwitch() {
     // the moment a user picked Aura/Lara/Material/Nora.
     const base = await loadPreset(name)
     PrimeVue.config.theme = buildTheme(base)
-    localStorage.setItem('teedy-theme', name)
+    writeDeviceSetting('teedy-theme', name)
   }
 
   return { switchTheme, themeNames }

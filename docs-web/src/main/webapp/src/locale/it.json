@@ -579,7 +579,10 @@
         "disable_failed": "Impossibile disattivare l'autenticazione a due fattori"
       },
       "tag_icons": "Mostra le icone dei tag",
-      "tag_icons_hint": "Vale solo per questo dispositivo."
+      "tag_icons_hint": "Vale solo per questo dispositivo.",
+      "new_shell": "Nuova interfaccia (anteprima)",
+      "new_shell_hint": "Vale solo per questo browser. La pagina viene ricaricata e ciò che non è stato salvato va perso.",
+      "new_shell_failed": "Impossibile salvare la scelta in questo browser. Non è cambiato nulla."
     },
     "default_password_banner": {
       "title": "Password amministratore predefinita in uso",

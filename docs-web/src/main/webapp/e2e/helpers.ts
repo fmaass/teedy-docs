@@ -7,16 +7,73 @@ import {
   type Page,
 } from '@playwright/test'
 import { createHmac } from 'node:crypto'
+import { expectedShell, SHELL, type ShellName } from './shell'
 
 // Shared e2e helpers. Kept selector-light and user-facing to match the harness
 // style (getByRole/getByLabel/getByText; the reused #edit-title id for the doc
 // form). Every helper here produces UNIQUE titles/names per run so specs are
 // idempotent — a re-run never collides with leftovers from a prior run.
 
+// --- The application shell ---------------------------------------------------
+// Everything the suite has to know about the markup of the frame around the screens. A spec takes its
+// selectors from SHELL_PARTS and not from a class name of its own, so a redesigned part of one shell is a
+// change here and not in every spec. (`.tag-tree` is not listed: the tag management screen has a tree of
+// the same name, which belongs to no shell.)
+const OLD_SHELL_PARTS = {
+  /** The navigation on a wide screen, and the body of the drawer that replaces it on a narrow one. */
+  sidePanel: 'aside.left-panel',
+  drawerBody: '.mobile-panel-body',
+  /** Inside either of them: the part that depends on the screen, and the links pinned below it. */
+  navMiddle: '.panel-middle',
+  navFooter: '.panel-footer',
+  navFooterLink: '.footer-link',
+  appVersion: '.panel-footer-version',
+  tagTreeScroller: '.panel-tree',
+  settingsNav: '.admin-nav',
+  settingsNavSection: '.admin-nav-section',
+  settingsNavLink: '.admin-nav-link',
+  brand: '.panel-brand',
+  brandName: '.panel-brand-name',
+  brandLogo: '.panel-brand-logo',
+  /** The element that scrolls the routed screen. */
+  scroller: '.app-content',
+  userName: '.user-name',
+}
+const PARTS: Record<ShellName, typeof OLD_SHELL_PARTS> = {
+  old: OLD_SHELL_PARTS,
+  // Still assembled from the same parts; what gets replaced is overridden here.
+  new: { ...OLD_SHELL_PARTS },
+}
+export const SHELL_PARTS = PARTS[SHELL]
+
+/** The signed-in page shows exactly the shell this run, or this test, is about. */
+export async function expectShell(page: Page): Promise<void> {
+  const shell = expectedShell(page.context())
+  await expect(page.locator('[data-shell]'), `the page shows the ${shell} shell`).toHaveAttribute('data-shell', shell)
+}
+
+/** A public screen has no shell around it, also for a visitor who is signed in. */
+export async function expectNoShell(page: Page): Promise<void> {
+  await expect(page.locator('[data-shell]'), 'a public screen shows no shell').toHaveCount(0)
+}
+
+// The development-only component gallery opens its page with these helpers too.
+const PUBLIC_ADDRESS = /^#\/(login|password-?reset|share|__component-gallery)([/?]|$)/
+
+/** The button that opens the navigation on a narrow screen; `name` for a run in another language. */
+export function menuButton(page: Page, name = 'Menu'): Locator {
+  return page.getByRole('button', { name, exact: true })
+}
+
+/** The drawer itself, whether it is open or not. */
+export function navDrawer(page: Page): Locator {
+  return page.getByRole('dialog').filter({ has: page.locator(SHELL_PARTS.drawerBody) })
+}
+
 // --- Viewport-aware navigation (desktop panel vs mobile Drawer) --------------
 // The SAME spec set runs under two Playwright projects: `desktop` (Desktop Chrome,
-// 1280px) and `mobile` (Pixel 5, 393px). AppLayout switches on
-// `matchMedia('(max-width: 1024px)')` (AppLayout.vue:49): on desktop the left
+// 1280px) and `mobile` (Pixel 5, 393px). The shells switch on
+// `matchMedia('(max-width: 1024px)')` (composables/useShell.ts): on desktop the left
 // `aside.left-panel` is always mounted; on mobile it is REPLACED by a PrimeVue
 // Drawer (a role=dialog) that is CLOSED by default and opened via the header
 // hamburger. The tag tree (TagTreePanel, `.tag-tree`) and the footer nav links
@@ -39,10 +96,10 @@ export function isMobileViewport(page: Page): boolean {
 // Idempotent: clicking the hamburger toggles, so we only click when the Drawer is
 // absent. Returns the Drawer dialog locator on mobile, or the desktop aside.
 export async function openNav(page: Page): Promise<Locator> {
-  if (!isMobileViewport(page)) return page.locator('aside.left-panel')
-  const drawer = page.getByRole('dialog').filter({ has: page.locator('.mobile-panel-body') })
+  if (!isMobileViewport(page)) return page.locator(SHELL_PARTS.sidePanel)
+  const drawer = navDrawer(page)
   if (!(await drawer.isVisible().catch(() => false))) {
-    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await menuButton(page).click()
     await expect(drawer).toBeVisible()
   }
   return drawer
@@ -55,7 +112,7 @@ export async function openNav(page: Page): Promise<Locator> {
 // open the Drawer to READ state must close it again so they leave a clean page.
 export async function closeNav(page: Page): Promise<void> {
   if (!isMobileViewport(page)) return
-  const drawer = page.getByRole('dialog').filter({ has: page.locator('.mobile-panel-body') })
+  const drawer = navDrawer(page)
   if (await drawer.isVisible().catch(() => false)) {
     // PrimeVue Drawer closes on an Escape press or a mask click; Escape is the most
     // robust (no geometry needed) and is what a keyboard user would do.
@@ -88,7 +145,7 @@ export async function toggleTagFilter(page: Page, tagName: string | RegExp): Pro
   // starts from a clean closed state instead of racing the close animation and
   // reading the stale, mid-close tree.
   if (isMobileViewport(page)) {
-    const drawer = page.getByRole('dialog').filter({ has: page.locator('.mobile-panel-body') })
+    const drawer = navDrawer(page)
     await expect(drawer).toBeHidden()
   }
 }
@@ -397,6 +454,7 @@ export async function expectRouteReady(page: Page, url: string, routeRoot: strin
     `the "${expectedHash}" route mounted its own root "${routeRoot}" ` +
       `(vue-router finalized this navigation and now listens for the next one)`,
   ).toBeVisible()
+  await (PUBLIC_ADDRESS.test(expectedHash) ? expectNoShell(page) : expectShell(page))
 }
 
 /**
@@ -511,9 +569,11 @@ export async function deleteUser(page: Page, username: string, reassignTo = 'adm
 export async function login(page: Page, user: string, pass: string): Promise<void> {
   await page.goto('/#/login')
   await page.getByLabel('Username').fill(user)
+  await expectNoShell(page)
   await page.locator('#login-pass').fill(pass)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/#\/document$/)
+  await expectShell(page)
 }
 
 // --- TOTP (behavior A) -------------------------------------------------------

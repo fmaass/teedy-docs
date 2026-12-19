@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures'
-import { unique, login, confirmDanger, deleteUserApi, ROUTE_ROOT, gotoRaw, gotoRouteReady } from './helpers'
+import { unique, login, confirmDanger, deleteUserApi, ROUTE_ROOT, gotoRaw, gotoRouteReady, expectShell } from './helpers'
 // unique, login, confirmDanger are used by both the non-admin guard test and the
 // behavior-B disabled-user tests below.
 
@@ -40,12 +40,14 @@ test('non-admin is redirected away from admin routes but can reach account setti
   // raw: the nav guard BOUNCES this request — the landing route is deliberately not the requested one.
   await gotoRaw(userPage, '/#/settings/ldap')
   await expect(userPage).toHaveURL(/#\/document$/)
+  await expectShell(userPage)
   await expect(userPage.locator('#ldap-host')).toHaveCount(0)
 
   // A second admin-only route (/settings/users) is likewise blocked.
   // raw: the nav guard BOUNCES this request — the landing route is deliberately not the requested one.
   await gotoRaw(userPage, '/#/settings/users')
   await expect(userPage).toHaveURL(/#\/document$/)
+  await expectShell(userPage)
 
   await userContext.close()
 })

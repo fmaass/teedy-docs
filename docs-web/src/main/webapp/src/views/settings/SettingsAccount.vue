@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, nextTick, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDateTime } from '../../utils/formatters'
 import { useAuthStore } from '../../stores/auth'
@@ -27,9 +27,12 @@ import {
 import { exportAccountBlob } from '../../api/document'
 import TotpQrCode from '../../components/TotpQrCode.vue'
 import { triggerBlobDownload } from '../../utils/download'
+import { writeDeviceSetting } from '../../utils/deviceStorage'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { tagIconsVisible, setTagIconsVisible } from '../../composables/useTagIcons'
+import { readShell, storeShell } from '../../shellPreference'
+import { isDestinationDecided, replaceDocument } from '../../documentReplacement'
 
 // `useI18n()` with no options binds to the GLOBAL scope, so `locale` is the effective active UI
 // locale (including a value server-seeded at login via the auth store) — the source of truth for
@@ -157,7 +160,7 @@ async function handleLocaleChange(locale: string) {
   // Apply on-device immediately and record the explicit choice (this localStorage write is what
   // makes the local choice win over the server-seeded value on later logins — see stores/auth.ts).
   await setLocale(locale)
-  localStorage.setItem('teedy-locale', locale)
+  writeDeviceSetting('teedy-locale', locale)
   toast.add({ severity: 'success', summary: t('ui.account.language_updated'), life: 2000 })
 
   // #82: persist the preference server-side so a fresh device / new login seeds this language.
@@ -170,6 +173,27 @@ async function handleLocaleChange(locale: string) {
   } catch {
     toast.add({ severity: 'warn', summary: t('ui.account.language_sync_failed'), life: 3000 })
   }
+}
+
+const newShell = ref(readShell() === 'new')
+
+// Loads the same address again instead of exchanging the shell in place, which would tear down the
+// screens inside it while their requests are still running.
+async function handleShellChange(useNew: boolean) {
+  newShell.value = useNew
+  // While a sign-out waits for its answer, loading this address again could cut the request off and
+  // lose where it sends the browser, which would then come back signed in.
+  if (!isDestinationDecided()) {
+    if (storeShell(useNew ? 'new' : 'old')) {
+      replaceDocument(window.location.hash)
+      return
+    }
+    toast.add({ severity: 'error', summary: t('ui.account.new_shell_failed'), life: 5000 })
+  }
+  // The switch only follows its value when it sees it change, so it has to render the refused
+  // position once before it can go back.
+  await nextTick()
+  newShell.value = !useNew
 }
 
 async function handleThemeChange(name: string) {
@@ -333,6 +357,16 @@ async function handleExport() {
           @change="onLocaleSelect"
         />
       </div>
+      <div class="form-field form-field-inline">
+        <label for="account-new-shell">{{ t('ui.account.new_shell') }}</label>
+        <ToggleSwitch
+          inputId="account-new-shell"
+          :pt="{ input: { 'aria-describedby': 'account-new-shell-hint' } }"
+          :modelValue="newShell"
+          @update:modelValue="handleShellChange($event)"
+        />
+      </div>
+      <small id="account-new-shell-hint" class="field-hint">{{ t('ui.account.new_shell_hint') }}</small>
     </template></Card>
 
     <!-- Password -->

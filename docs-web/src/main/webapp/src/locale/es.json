@@ -579,7 +579,10 @@
         "disable_failed": "No se pudo desactivar la autenticación en dos pasos"
       },
       "tag_icons": "Mostrar los iconos de las etiquetas",
-      "tag_icons_hint": "Solo se aplica a este dispositivo."
+      "tag_icons_hint": "Solo se aplica a este dispositivo.",
+      "new_shell": "Nueva interfaz (vista previa)",
+      "new_shell_hint": "Solo se aplica a este navegador. La página se vuelve a cargar y se pierde lo que no se haya guardado.",
+      "new_shell_failed": "No se pudo guardar la elección en este navegador. No ha cambiado nada."
     },
     "default_password_banner": {
       "title": "Contraseña de administrador predeterminada en uso",

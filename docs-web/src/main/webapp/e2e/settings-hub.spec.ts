@@ -8,6 +8,7 @@ import {
   ROUTE_ROOT,
   gotoDocumentList,
   gotoRouteReady,
+  SHELL_PARTS,
 } from './helpers'
 
 // #64: /settings is a landing HUB (a grouped, annotated list), not the old redirect
@@ -91,12 +92,12 @@ test('the app version sits above the sidebar footer buttons on settings, absent 
   await gotoRouteReady(page, '/#/settings', ROUTE_ROOT.settingsHub)
   const nav = await openNav(page)
 
-  const version = nav.locator('.panel-footer-version')
+  const version = nav.locator(SHELL_PARTS.appVersion)
   await expect(version).toBeVisible()
   await expect(version).toHaveText(/^v\d+\.\d+\.\d+/)
 
   // It renders above the first footer nav button (Manage Tags) within the footer.
-  const firstFooterLink = nav.locator('.panel-footer .footer-link').first()
+  const firstFooterLink = nav.locator(`${SHELL_PARTS.navFooter} ${SHELL_PARTS.navFooterLink}`).first()
   const vBox = await version.boundingBox()
   const lBox = await firstFooterLink.boundingBox()
   expect(vBox!.y).toBeLessThan(lBox!.y)
@@ -105,6 +106,6 @@ test('the app version sits above the sidebar footer buttons on settings, absent 
   // Gated to the admin (settings/tag) context — absent in the documents sidebar.
   await gotoDocumentList(page)
   const docNav = await openNav(page)
-  await expect(docNav.locator('.panel-footer-version')).toHaveCount(0)
+  await expect(docNav.locator(SHELL_PARTS.appVersion)).toHaveCount(0)
   await closeNav(page)
 })

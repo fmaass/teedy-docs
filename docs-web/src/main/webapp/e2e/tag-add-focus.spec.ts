@@ -6,6 +6,7 @@ import {
   deleteDocApi,
   deleteTagApi,
   gotoDocumentList,
+  SHELL_PARTS,
 } from './helpers'
 
 async function apiCreateDocument(request: APIRequestContext, title: string): Promise<string> {
@@ -182,8 +183,8 @@ test('a scroll finished BEFORE the right-click does not dismiss the quick menu (
   })
   await expect(row).toBeVisible()
 
-  const moved = await page.evaluate((docTitle: string) => {
-    const scroller = document.querySelector('.app-content') as HTMLElement
+  const moved = await page.evaluate(([docTitle, pageScroller]) => {
+    const scroller = document.querySelector(pageScroller) as HTMLElement
     if (scroller.scrollHeight <= scroller.clientHeight) {
       const spacer = document.createElement('div')
       spacer.style.height = '2000px'
@@ -213,7 +214,7 @@ test('a scroll finished BEFORE the right-click does not dismiss the quick menu (
     )
 
     return didMove
-  }, title)
+  }, [title, SHELL_PARTS.scroller])
 
   // REALNESS: "the menu is still open" is only meaningful if the page really scrolled AND
   // the browser really delivered that scroll — otherwise there was no dismissal to survive.
@@ -270,8 +271,8 @@ test('a scroll made while the quick menu is open still dismisses it (#213)', asy
   await row.click({ button: 'right' })
   await expect(page.locator('.p-popover')).toBeVisible()
 
-  const scrolled = await page.evaluate(() => {
-    const scroller = document.querySelector('.app-content') as HTMLElement
+  const scrolled = await page.evaluate((pageScroller) => {
+    const scroller = document.querySelector(pageScroller) as HTMLElement
     if (scroller.scrollHeight <= scroller.clientHeight) {
       const spacer = document.createElement('div')
       spacer.style.height = '2000px'
@@ -285,7 +286,7 @@ test('a scroll made while the quick menu is open still dismisses it (#213)', asy
       moved: scroller.scrollTop !== before,
       range: scroller.scrollHeight - scroller.clientHeight,
     }
-  })
+  }, SHELL_PARTS.scroller)
   expect(
     scrolled.moved,
     `the page actually scrolled under the open menu (scrollable range ${scrolled.range}px)`,

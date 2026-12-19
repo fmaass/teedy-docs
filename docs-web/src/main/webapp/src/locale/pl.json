@@ -579,7 +579,10 @@
         "disable_failed": "Nie udało się wyłączyć uwierzytelniania dwuskładnikowego"
       },
       "tag_icons": "Pokazuj ikony tagów",
-      "tag_icons_hint": "Dotyczy tylko tego urządzenia."
+      "tag_icons_hint": "Dotyczy tylko tego urządzenia.",
+      "new_shell": "Nowy interfejs (wersja zapoznawcza)",
+      "new_shell_hint": "Dotyczy tylko tej przeglądarki. Strona zostanie przeładowana, a niezapisane dane przepadną.",
+      "new_shell_failed": "Nie udało się zapisać wyboru w tej przeglądarce. Nic się nie zmieniło."
     },
     "default_password_banner": {
       "title": "Używane jest domyślne hasło administratora",

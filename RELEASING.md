@@ -21,13 +21,13 @@ Check scripts: `scripts/check-version-consistency.sh vX.Y.Z` (tag vs poms vs pac
 Authoritative workflow: **`.github/workflows/build-deploy.yml`** ("Build and Publish").
 Required jobs, each present and successful for the exact release SHA:
 `test`, `test-postgres`, `test-web-postgres`, `docs-importer`, `build`, `codeql`, `trivy-fs`,
-`candidate-image`, `trivy-image`, `sbom`, `e2e`, `e2e-visual`, `smoke`, and — on a publishing ref —
+`candidate-image`, `trivy-image`, `sbom`, `e2e`, `e2e-new`, `e2e-visual`, `smoke`, and — on a publishing ref —
 `publish`. The `build` job runs, in order: the checker self-tests
 (`run-checker-self-tests.sh`), version consistency (`check-version-consistency.sh`),
 **OpenAPI spec parity** (`check-openapi-parity.mjs`), i18n key parity (`npm run i18n:check`),
 frontend lint, the style token lint (`npm run lint:tokens`, after its self-test), the e2e typecheck
-(`npm run typecheck:e2e`), frontend unit tests, then the `-Pprod` Maven build; `e2e`/`e2e-visual` run
-Playwright against the single candidate image; `smoke` boots that image; `codeql`/`trivy-fs`/
+(`npm run typecheck:e2e`), frontend unit tests, then the `-Pprod` Maven build; `e2e`/`e2e-new`/`e2e-visual`
+run Playwright against the single candidate image, `e2e-new` in the new application shell; `smoke` boots that image; `codeql`/`trivy-fs`/
 `trivy-image`/`sbom` are the security gates. The `publish` job (tag/main only) needs
 `smoke` + every security gate and promotes the exact signed+verified candidate digest to the release
 tag. `e2e-harness` runs but is **non-gating** (#76). Full pipeline runbook: **`docs/ci-pipeline.md`**.
@@ -93,7 +93,8 @@ scripts/check-issue-close-comments.sh <prev-release-tag>
 
 ## Pre-tag regression (standing rule)
 
-Every rc/version closeout runs, in addition to CI: the Playwright suites AND the
+Every rc/version closeout runs, in addition to CI: the Playwright suites — the functional one in both
+application shells (`E2E_SHELL=old` and `E2E_SHELL=new`) — AND the
 browser-harness regression (`scripts/e2e-browser-harness.sh`, via `scripts/e2e-harness-run.sh`)
 against a locally-running build. The script is one suite — the CI `e2e-harness` job runs the same
 checks but is non-gating and does not satisfy this rule; what this rule adds is a LOCAL, gating,

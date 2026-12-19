@@ -10,6 +10,7 @@ import {
   expectRouteReady,
   gotoRouteReady,
   openNav,
+  SHELL_PARTS,
 } from './helpers'
 
 // #57 + #241 — the Branding settings section.
@@ -243,7 +244,7 @@ const LONG_APP_NAME = 'Northwind Traders Document Hub'
 
 /** The brand link inside whichever navigation container this viewport renders. */
 async function navBrand(page: Page): Promise<Locator> {
-  return (await openNav(page)).locator('.panel-brand')
+  return (await openNav(page)).locator(SHELL_PARTS.brand)
 }
 
 /**
@@ -347,7 +348,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
     await gotoRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
 
     const nav = await openNav(page)
-    const brand = nav.locator('.panel-brand')
+    const brand = nav.locator(SHELL_PARTS.brand)
     await expect(brand).toHaveText(LONG_APP_NAME)
 
     // The brand must stay inside its container rather than pushing the row wider — the same
@@ -361,7 +362,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
       'long brand right edge stays within the nav container',
     ).toBeLessThanOrEqual(navBox!.x + navBox!.width + 1)
     // Ellipsized, not wrapped to a second line: the row keeps its single-line height.
-    const name = brand.locator('.panel-brand-name')
+    const name = brand.locator(SHELL_PARTS.brandName)
     await expect(name).toHaveCSS('text-overflow', 'ellipsis')
     await expect(name).toHaveCSS('white-space', 'nowrap')
     await closeNav(page)
@@ -375,7 +376,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
 
     // No custom logo: the brand stays text-only. The BUNDLED default logo is a Teedy asset, so
     // rendering it here would give every unbranded instance a logo it never chose.
-    await expect((await openNav(page)).locator('.panel-brand-logo')).toHaveCount(0)
+    await expect((await openNav(page)).locator(SHELL_PARTS.brandLogo)).toHaveCount(0)
     await closeNav(page)
 
     await expectResponseOk(
@@ -392,7 +393,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
     )
     await reloadDocumentList(page)
 
-    const logo = (await openNav(page)).locator('.panel-brand-logo')
+    const logo = (await openNav(page)).locator(SHELL_PARTS.brandLogo)
     await expect(logo).toBeVisible()
     // Carries the image's own cache-bust token, so a replaced logo is not served stale for the
     // 15 days the image response is cached for. v=0 means "no custom logo" and must not appear.
@@ -402,13 +403,13 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
       .poll(() => logo.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0)
     // The name stays beside it, so the brand keeps an accessible text name.
-    await expect((await openNav(page)).locator('.panel-brand-name')).toHaveText('Teedy')
+    await expect((await openNav(page)).locator(SHELL_PARTS.brandName)).toHaveText('Teedy')
     await closeNav(page)
 
     // Resetting the logo returns the instance to the text-only brand.
     await expectResponseOk(await request.delete('/api/theme/image/logo'), 'reset the logo')
     await reloadDocumentList(page)
-    await expect((await openNav(page)).locator('.panel-brand-logo')).toHaveCount(0)
+    await expect((await openNav(page)).locator(SHELL_PARTS.brandLogo)).toHaveCount(0)
     await closeNav(page)
   })
 

@@ -7,6 +7,7 @@ import api from '../api/client'
 import { destination } from '../constants/navigation'
 import { leaveDocumentFor } from '../documentReplacement'
 import { confirmSignOut } from '../leaveQuestions'
+import { writeDeviceSetting } from '../utils/deviceStorage'
 import Button from 'primevue/button'
 import AboutDialog from './AboutDialog.vue'
 
@@ -23,7 +24,7 @@ const aboutVisible = ref(false)
 
 async function toggleDarkMode() {
   const isDark = document.documentElement.classList.toggle('dark-mode')
-  localStorage.setItem('teedy-dark-mode', isDark ? 'true' : 'false')
+  writeDeviceSetting('teedy-dark-mode', isDark ? 'true' : 'false')
 
   // #147: persist the preference server-side so a fresh device / new login seeds it. Only for an
   // AUTHENTICATED user — an anonymous session has no account to store it on, so it stays localStorage

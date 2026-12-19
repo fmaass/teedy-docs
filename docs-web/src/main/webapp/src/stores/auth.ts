@@ -6,6 +6,7 @@ import { resetThumbnailSession } from '../api/thumbnailReadiness'
 import { resetSessionClientState } from '../sessionReset'
 import { replaceDocument, setSignOutPending } from '../documentReplacement'
 import { isLoginAddress } from '../loginAddress'
+import { readDeviceSetting } from '../utils/deviceStorage'
 
 // #245: how long to wait before the single retry of a failed /api/user. Long enough to clear a
 // server that is still finishing its boot (the observed trigger — a request that arrives while the
@@ -39,7 +40,7 @@ function delay(ms: number): Promise<void> {
 // chunk load leaves the current language on screen; it must never fail the logout.
 async function restoreDeviceLocale(): Promise<void> {
   try {
-    await setLocale(localStorage.getItem('teedy-locale') ?? 'en')
+    await setLocale(readDeviceSetting('teedy-locale') ?? 'en')
   } catch (e) {
     console.warn('Failed to restore this device’s language after sign-out', e)
   }
@@ -152,7 +153,7 @@ export const useAuthStore = defineStore('auth', () => {
     // can reject (network hiccup, missing chunk). That failure must NEVER clear the already-loaded
     // user or flip the session to anonymous — an i18n load error is not an auth error. Its own
     // try/catch swallows-and-logs and touches no auth state.
-    if (fetched?.locale && !localStorage.getItem('teedy-locale')) {
+    if (fetched?.locale && !readDeviceSetting('teedy-locale')) {
       try {
         await setLocale(fetched.locale)
         localeSeededFromServer = true
@@ -168,7 +169,7 @@ export const useAuthStore = defineStore('auth', () => {
     // device that explicitly chose light mode ('false') would be re-seeded to the server's dark value.
     // Like the locale seed, the server value is NOT written to localStorage: localStorage stays the
     // record of an explicit on-device choice only, and the server re-seeds the live class each login.
-    if (typeof fetched?.dark_mode === 'boolean' && localStorage.getItem('teedy-dark-mode') === null) {
+    if (typeof fetched?.dark_mode === 'boolean' && readDeviceSetting('teedy-dark-mode') === null) {
       document.documentElement.classList.toggle('dark-mode', fetched.dark_mode)
     }
   }
@@ -212,7 +213,7 @@ export const useAuthStore = defineStore('auth', () => {
       // so a device that never chose keeps the light default.
       document.documentElement.classList.toggle(
         'dark-mode',
-        localStorage.getItem('teedy-dark-mode') === 'true',
+        readDeviceSetting('teedy-dark-mode') === 'true',
       )
       // Same for the language: back to the device's explicit choice, or the app default.
       if (localeSeededFromServer) {

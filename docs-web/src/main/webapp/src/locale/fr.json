@@ -579,7 +579,10 @@
         "disable_failed": "Impossible de désactiver l'authentification en deux étapes"
       },
       "tag_icons": "Afficher les icônes des étiquettes",
-      "tag_icons_hint": "Ne s’applique qu’à cet appareil."
+      "tag_icons_hint": "Ne s’applique qu’à cet appareil.",
+      "new_shell": "Nouvelle interface (aperçu)",
+      "new_shell_hint": "Ne s’applique qu’à ce navigateur. La page est rechargée et ce qui n’est pas enregistré est perdu.",
+      "new_shell_failed": "Le choix n’a pas pu être enregistré dans ce navigateur. Rien n’a changé."
     },
     "default_password_banner": {
       "title": "Mot de passe administrateur par défaut utilisé",

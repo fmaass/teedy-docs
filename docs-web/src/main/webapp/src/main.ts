@@ -10,6 +10,7 @@ import './assets/teedy-tokens.css'
 import './assets/teedy-theme.css'
 import { buildTheme } from './theme/primary'
 import { getStoredTheme, loadPreset } from './theme/presets'
+import { readDeviceSetting } from './utils/deviceStorage'
 
 import App from './App.vue'
 import { queryClient } from './queryClient'
@@ -23,11 +24,11 @@ import { buildPrimeVueLocale, bindPrimeVueConfig } from './primevueLocale'
 // preset fetch, the router's first navigation, the async auth guard — is covered.
 const replayBootNavigation = armBootNavigationLatch()
 
-const savedLocale = localStorage.getItem('teedy-locale')
+const savedLocale = readDeviceSetting('teedy-locale')
 if (savedLocale && savedLocale !== 'en') {
   setLocale(savedLocale)
 }
-if (localStorage.getItem('teedy-dark-mode') === 'true') {
+if (readDeviceSetting('teedy-dark-mode') === 'true') {
   document.documentElement.classList.add('dark-mode')
 }
 

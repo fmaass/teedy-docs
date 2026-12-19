@@ -579,7 +579,10 @@
         "disable_failed": "无法停用双重身份验证"
       },
       "tag_icons": "显示标签图标",
-      "tag_icons_hint": "仅适用于此设备。"
+      "tag_icons_hint": "仅适用于此设备。",
+      "new_shell": "新界面（预览版）",
+      "new_shell_hint": "仅适用于此浏览器。页面将重新加载，未保存的内容会丢失。",
+      "new_shell_failed": "无法在此浏览器中保存该选择。未做任何更改。"
     },
     "default_password_banner": {
       "title": "正在使用默认管理员密码",

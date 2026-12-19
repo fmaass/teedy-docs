@@ -295,11 +295,19 @@ To reuse an already-built image and skip the WAR/image build:
 E2E_IMAGE=teedy-e2e:local scripts/e2e-run.sh
 ```
 
+The application has two shells while the new interface is being built: the default
+one, and the preview that users can switch on under **Settings → Account**. The
+suite runs in the default shell; `E2E_SHELL=new` runs it in the other one:
+
+```console
+E2E_SHELL=new scripts/e2e-run.sh
+```
+
 The Playwright project lives in `docs-web/src/main/webapp` (`playwright.config.ts`,
 `e2e/`). `@playwright/test` is a dev dependency, so the browser is only downloaded
 in the e2e job — `npm ci` for the unit-test/build pipeline is unaffected. In CI the
-`e2e` job runs after `build`, reusing the WAR artifact, and the image publish gates
-on it.
+`e2e` and `e2e-new` jobs run the suite in either shell after `build`, reusing the WAR
+artifact, and the image publish gates on both.
 
 # Roadmap
 

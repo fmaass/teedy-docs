@@ -6,6 +6,7 @@ import { listTags, getTagStats, getTagFacets, getTagCoOccurrence, isMetaTag, typ
 import { useCoOccurrenceTree } from '../composables/useCoOccurrenceTree'
 import { queryKeys } from '../api/queryKeys'
 import { FILTER_KEYS } from '../utils/savedFilterQuery'
+import { readDeviceSetting, writeDeviceSetting } from '../utils/deviceStorage'
 import { onSessionReset } from '../sessionReset'
 
 export const useTagFilterStore = defineStore('tagFilter', () => {
@@ -19,10 +20,10 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
   const tagMode = ref<'and' | 'or'>('and')
 
   const viewMode = ref<'tree' | 'facets'>(
-    (localStorage.getItem('teedy_tag_view_mode') as 'tree' | 'facets') || 'tree'
+    (readDeviceSetting('teedy_tag_view_mode') as 'tree' | 'facets') || 'tree'
   )
 
-  watch(viewMode, (v) => localStorage.setItem('teedy_tag_view_mode', v))
+  watch(viewMode, (v) => writeDeviceSetting('teedy_tag_view_mode', v))
 
   // --- Tag data ---
 

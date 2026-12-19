@@ -26,7 +26,7 @@ const brand = vi.hoisted(() => ({
 }))
 // The live ref the mocked useBrand hands the component for the logo URL, re-seeded from
 // `brand.logoUrl` on every mount and exposed here so a test can change the brand URL AFTER
-// mount — the reactive path the AppLayout.vue:44 logo-retry watcher depends on (#255). The
+// mount — the reactive path the logo-retry watcher in useShellBrand depends on (#255). The
 // pre-mount tests below set `brand.logoUrl` before mountLayout(), so seeding the ref at call
 // time keeps their behaviour identical.
 const brandRefs = vi.hoisted(() => ({ logoUrl: null as unknown as Ref<string | null> }))
@@ -238,14 +238,14 @@ describe('AppLayout — the instance brand', () => {
     expect(wrapper.find('.panel-brand-name').text()).toBe('Contoso Archive')
   })
 
-  // Pins the logo-retry watcher at AppLayout.vue:44 (#255, advisory 1): after a logo load
+  // Pins the logo-retry watcher in useShellBrand (#255, advisory 1): after a logo load
   // failure degrades to the text brand, REPLACING the logo (a fresh upload changes the
   // cache-busted URL) must clear the broken flag so the new image gets a fresh chance to
   // render. This is the reactive-replacement path the fallback test above does not cover.
   // Removing `watch(brandLogoUrl, () => { logoBroken.value = false })` leaves the flag set,
   // the replacement never renders, and `logo.exists()` below is false — the assertion goes
   // red, which is what makes this a real test of the watcher rather than of the fallback.
-  it('retries the logo when the brand URL changes after a prior load failure (AppLayout.vue:44 watcher)', async () => {
+  it('retries the logo when the brand URL changes after a prior load failure', async () => {
     mobile.matches = false
     brand.name = 'Contoso Archive'
     brand.logoUrl = '/api/theme/image/logo?v=42'

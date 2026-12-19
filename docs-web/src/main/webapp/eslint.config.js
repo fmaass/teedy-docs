@@ -50,6 +50,13 @@ const BARE_GOTO_IN_SPEC = {
     'No bare navigation in a spec (#224): `.goto()` resolves before vue-router has finalized the route, so the next action can run against the PREVIOUS page. Use `gotoRouteReady(page, url, ROUTE_ROOT.<route>)` (or `gotoDocumentList(page)`), `expectRouteReady(page, url, root)` after a reload — or, when raw navigation is genuinely the subject, `gotoRaw(page, url)` with a one-line reason.',
 }
 
+// Every browser context of the e2e suite comes from a browser prepared by e2e/shell.ts, which is what
+// makes it use, and report, the application shell of the run. The fixtures and the global setup prepare
+// theirs; whoever launches or connects to another browser, or builds on Playwright's own `test`, gets
+// contexts that silently show the default shell. e2e/shell-contexts.check.ts holds examples.
+const UNPREPARED_BROWSER =
+  'Open contexts with the `browser` fixture of ./fixtures: only that browser carries E2E_SHELL into them (see e2e/shell.ts).'
+
 export default [
   {
     ignores: ['dist/**', 'node_modules/**', 'scripts/**', '*.config.*'],
@@ -109,6 +116,40 @@ export default [
     },
     rules: {
       'no-restricted-syntax': ['error', ...TEARDOWN_IN_FINALLY],
+    },
+  },
+  // Property names alone, whatever object they are read from: `chromium` also arrives through the
+  // `playwright` fixture and through the re-export in fixtures.ts.
+  {
+    files: ['e2e/**/*.ts'],
+    // The component gallery has its own server, no session and no shell.
+    ignores: ['e2e/global-setup.ts', 'e2e/component-gallery/**'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        ...['launch', 'launchPersistentContext', 'launchServer', 'connect', 'connectOverCDP', '_newContextForReuse'].map(
+          (property) => ({ property, message: UNPREPARED_BROWSER }),
+        ),
+      ],
+    },
+  },
+  {
+    files: ['e2e/**/*.ts'],
+    ignores: ['e2e/global-setup.ts', 'e2e/fixtures.ts', 'e2e/helpers.ts', 'e2e/component-gallery/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['default', 'test', 'chromium', 'firefox', 'webkit', '_electron'],
+              message: UNPREPARED_BROWSER,
+            },
+            ...['playwright', 'playwright/test', 'playwright-core'].map((name) => ({ name, message: UNPREPARED_BROWSER })),
+          ],
+        },
+      ],
     },
   },
   // Spec files carry the #224 bare-goto ban ON TOP of the #187 selectors. The teardown

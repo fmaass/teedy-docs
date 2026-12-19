@@ -1,7 +1,8 @@
 import { chromium, request, type FullConfig } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { guardedTeardown } from './helpers'
+import { expectShell, guardedTeardown } from './helpers'
+import { carryShell } from './shell'
 
 // Logs in once as the default admin (admin/admin) through the real native login
 // form and persists the authenticated storageState so every spec starts logged
@@ -35,7 +36,7 @@ async function globalSetup(config: FullConfig) {
 
   mkdirSync(dirname(STORAGE_STATE), { recursive: true })
 
-  const browser = await chromium.launch()
+  const browser = carryShell(await chromium.launch())
   const page = await browser.newPage({ baseURL })
   try {
     await page.goto('/#/login')
@@ -44,10 +45,10 @@ async function globalSetup(config: FullConfig) {
     await page.locator('#login-pass').fill(ADMIN_PASS)
     await page.getByRole('button', { name: 'Sign in' }).click()
 
-    // Land on the documents list: the left-panel "teedy" brand link only mounts
-    // once authenticated (AppLayout gates on !auth.isAnonymous).
+    // Land on the documents list: a shell only mounts once authenticated. Checking which one it is
+    // stops a run whose E2E_SHELL never reached the browser before its first test.
     await page.waitForURL('**/#/document')
-    await page.getByRole('link', { name: 'teedy' }).first().waitFor()
+    await expectShell(page)
 
     await page.context().storageState({ path: STORAGE_STATE })
   } finally {

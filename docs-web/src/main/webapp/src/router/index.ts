@@ -90,7 +90,7 @@ const router = createRouter({
     },
     {
       path: '/',
-      component: () => import('../views/AppLayout.vue'),
+      component: () => import('../views/AppShell.vue'),
       children: [
         {
           path: '',

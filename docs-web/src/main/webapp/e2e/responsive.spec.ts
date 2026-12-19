@@ -1,10 +1,10 @@
 import { test, expect, type Locator } from './fixtures'
-import { createDocument, unique, gotoDocumentList } from './helpers'
+import { createDocument, unique, gotoDocumentList, menuButton, navDrawer, SHELL_PARTS } from './helpers'
 
 // Mobile / responsive coverage. This spec runs ONLY under the `mobile`
 // project (Pixel 5 viewport; the `desktop` project testIgnores this file), so every
 // test here executes at 393×851 with touch — the viewport that trips AppLayout's
-// `matchMedia('(max-width: 1024px)')` branch (AppLayout.vue:49). At the desktop
+// `matchMedia('(max-width: 1024px)')` branch (composables/useShell.ts). At the desktop
 // viewport these assertions would be meaningless.
 //
 // This spec holds ONLY environment-independent FUNCTIONAL assertions (the mobile hard
@@ -68,7 +68,7 @@ test.describe('mobile layout (Pixel 5 viewport)', () => {
 
     // The desktop left panel (`aside.left-panel`) is v-if="!isMobile" — it must NOT
     // be in the DOM at this viewport.
-    await expect(page.locator('aside.left-panel')).toHaveCount(0)
+    await expect(page.locator(SHELL_PARTS.sidePanel)).toHaveCount(0)
 
     // The brand link is NOT visible until the Drawer is opened (it lives in the
     // Drawer header on mobile, not the always-visible chrome).
@@ -76,21 +76,21 @@ test.describe('mobile layout (Pixel 5 viewport)', () => {
 
     // The mobile hamburger (AppHeader, v-if="isMobile", aria-label = ui.menu) IS
     // visible. Its presence proves the isMobile branch is active.
-    const hamburger = page.getByRole('button', { name: 'Menu', exact: true })
+    const hamburger = menuButton(page)
     await expect(hamburger).toBeVisible()
     await expectWithinViewport(page, hamburger)
   })
 
   test('opening the drawer reveals the nav and a nav link stays inside the viewport', async ({ page }) => {
     await gotoDocumentList(page)
-    const hamburger = page.getByRole('button', { name: 'Menu', exact: true })
+    const hamburger = menuButton(page)
     await expect(hamburger).toBeVisible()
 
     await hamburger.click()
 
     // The PrimeVue Drawer (mobile-panel-drawer) opens; its footer nav links become
     // reachable. "Manage tags" is a stable, always-present nav link.
-    const drawer = page.getByRole('dialog')
+    const drawer = navDrawer(page)
     await expect(drawer).toBeVisible()
 
     const manageTags = drawer.getByRole('link', { name: 'Manage tags' })

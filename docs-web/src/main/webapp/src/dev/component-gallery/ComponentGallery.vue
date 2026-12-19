@@ -6,6 +6,7 @@ import DesignTokens from './DesignTokens.vue'
 import GalleryExample from './GalleryExample.vue'
 import { GALLERY_MARKER } from './fixtures'
 import { registry } from './registry'
+import { writeDeviceSetting } from '../../utils/deviceStorage'
 import type { LeftOutComponent, ShownComponent } from './types'
 
 // Developer text, so it stays out of the locale files.
@@ -33,7 +34,7 @@ onBeforeRouteLeave((to) => {
 
 function toggleTheme() {
   const dark = document.documentElement.classList.toggle('dark-mode')
-  localStorage.setItem('teedy-dark-mode', String(dark))
+  writeDeviceSetting('teedy-dark-mode', String(dark))
 }
 
 function jumpTo(name: string) {

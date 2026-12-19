@@ -6,6 +6,29 @@ and clean up after themselves so reruns never collide. Auth: a persisted admin
 `storageState` (see `global-setup.ts`); login-form / anonymous / guest specs opt out
 of it per-test.
 
+## Two application shells: `E2E_SHELL`
+
+The app has two shells, and a browser picks its own from localStorage (`teedy-shell`; only the exact value
+`new` selects the new one). `E2E_SHELL=new` runs the suite in the new shell; unset or `old` is the default
+shell, and any other value stops the run. CI runs both, as the jobs `e2e` and `e2e-new`.
+
+- **Every context carries it.** `e2e/shell.ts` prepares the `browser` object itself, so the default `page`,
+  `browser.newContext()`, cleared or own `storageState`, popups and the sign-in of `global-setup.ts` all get
+  it without doing anything. The choice is written once per context and not on every load, so a test can
+  change it. Lint refuses a spec that launches a browser of its own or imports `test` from Playwright
+  (`shell-contexts.check.ts` proves that it does), and Playwright collects `*.spec.ts` only, the files lint
+  covers.
+- **Every page is checked**, raw navigations and popups included. Each page reports the shell it renders. A
+  test fails when one shows the wrong shell, a signed-in screen without a shell, or a shell around a public
+  screen (`src/views/shellObserver.spec.ts` runs this check on the real app). `login()` and `expectRouteReady()`
+  also wait for the expected shell, or for none on login, password reset and share links. A spec that
+  signs in by hand calls `expectShell(page)`; `expectNoShell(page)` is its opposite.
+- **A test about the choice itself** says what it expects from then on with
+  `expectShellFromNowOn(context, shell)`.
+- **Selectors of the frame** around the screens come from `SHELL_PARTS`, `menuButton()` and `navDrawer()` in
+  `helpers.ts`, which know the markup of both shells. `.tag-tree` is not one of them: the tag management
+  screen has a tree of that name.
+
 ## Two viewports: `desktop` + `mobile` projects
 
 `playwright.config.ts` defines **two** projects, both driving the SAME booted app and
@@ -15,7 +38,7 @@ the SAME admin `storageState`:
   original behaviour; the project was renamed from `chromium`). Ignores only the
   mobile-only `responsive.spec.ts`.
 - **`mobile`** — Playwright's `Pixel 5` device descriptor (393×851, touch, DPR 2.75),
-  so AppLayout's `matchMedia('(max-width: 1024px)')` branch renders the PrimeVue
+  so the shells' `matchMedia('(max-width: 1024px)')` branch renders the PrimeVue
   Drawer + hamburger instead of the desktop side-panel. Re-runs the ENTIRE spec set
   at the mobile viewport as a **regression suite against app-wide mobile CSS
   glitches**, plus the dedicated `responsive.spec.ts`.
@@ -202,17 +225,19 @@ run is split by a `@visual` grep tag (on the pixel-comparison `describe` in
   runner but appends `--grep-invert @visual`, so the deterministic functional specs —
   including the three German-overflow checks in `visual.spec.ts` — run at both viewports
   as before; the pixel specs do NOT run on the mismatched-font host. This is the `e2e`
-  job.
+  job, and `e2e-new` with `E2E_SHELL=new`.
 - **Visual gate** — a dedicated `e2e-visual` CI job boots the SAME RC image and runs
   `scripts/e2e-run.sh` with `E2E_VISUAL_ONLY=1`, which runs ONLY the `@visual` specs
   INSIDE the pinned jammy container (image tag derived from `package-lock.json`), joined
   to the app's netns at `http://localhost:8080` — the exact OS/font environment the
   committed baselines match. A visual diff fails this job, and the image-publish
   (`docker`) job gates on it. Default-on, real gate, no macOS/Noble baseline mismatch.
+  The baselines show the default shell, so the script refuses `E2E_SHELL=new` here.
 
 | Spec | Feature proven |
 | --- | --- |
 | `smoke.spec.ts` | App boots and the authenticated shell renders. |
+| `shell.spec.ts` | The switch between the two shells in both directions, across a reload and a sign-out; no shell on login, both password-reset addresses and share links, signed in or not; an ordinary user is sent away from an administrator address opened cold; the app works with localStorage blocked. |
 | `auth.spec.ts` | Native form login: success, bad-credentials error, logout; **TOTP login (v3.2.2 A)** — a TOTP-enabled account is challenged (OTP field revealed), a computed valid RFC-6238 code completes login, a wrong code shows the invalid-code error, and editing the username retracts the challenge. |
 | `documents.spec.ts` | Document create / view / delete; **document-list UX (v3.2.2 D)** — double-click a row opens the full view, a >3-tag document shows a focusable `+N` overflow whose popover reveals the hidden tags, and admin/settings pages render at the wider width. |
 | `admin-guards.spec.ts` | Non-admin routes/redirects are guarded; **disabled-user enforcement (v3.2.2 B)** — an admin disables a user (native login then denied), re-enabling restores it, and the toggle is hidden for the guest+admin rows; **delete affordance (#325)** — those same rows carry no delete control (the backend refuses both outright) while a normal user row does. |

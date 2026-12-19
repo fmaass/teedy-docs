@@ -10,6 +10,7 @@ import {
   deleteUserApi,
   ROUTE_ROOT,
   gotoRouteReady,
+  SHELL_PARTS,
 } from './helpers'
 
 // #196 + #170 + #192 — the file panel's ROW/CARD GEOMETRY, measured against the running app.
@@ -657,19 +658,19 @@ test('a >100-file document renders every row and never grows an inner scroll con
   expect(geom.containerMaxHeight, 'table container carries no height cap').toBe('')
   // …and the list really is longer than the viewport, so "no inner scroll" is not true for
   // the trivial reason that everything fits. The nearest scrolling ancestor must be the
-  // app's own page scroller (`.app-content`), never the table: that is what "the list flows
+  // app's own page scroller (SHELL_PARTS.scroller), never the table: that is what "the list flows
   // with the page" means.
-  const scroller = await page.locator('.file-data-table').evaluate((root) => {
+  const scroller = await page.locator('.file-data-table').evaluate((root, pageScroller) => {
     let el: HTMLElement | null = root as HTMLElement
     while (el) {
       if (el.scrollHeight > el.clientHeight + 1) {
-        return { isTable: el === (root as HTMLElement), className: String(el.className) }
+        return { isTable: el === (root as HTMLElement), isPage: el.matches(pageScroller) }
       }
       el = el.parentElement
     }
     return null
-  })
+  }, SHELL_PARTS.scroller)
   expect(scroller, 'the seeded list is long enough that something has to scroll').not.toBeNull()
   expect(scroller!.isTable, 'the scroller is not the table itself').toBe(false)
-  expect(scroller!.className, 'the scroller is the app page scroller').toContain('app-content')
+  expect(scroller!.isPage, 'the scroller is the app page scroller').toBe(true)
 })

@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures'
 import type { APIRequestContext } from '@playwright/test'
-import { uniqueTag, deleteTagApi, gotoDocumentList, tagTreePanel, isMobileViewport } from './helpers'
+import { uniqueTag, deleteTagApi, gotoDocumentList, tagTreePanel, isMobileViewport, navDrawer } from './helpers'
 
 // #323: the document list's tag tree gets the type-ahead filter the tag management page
 // already has, so a tag nested under a collapsed parent is found by typing its name
@@ -48,7 +48,7 @@ test('the sidebar tag filter finds a nested tag and applies it on click', async 
   await expect(page).toHaveURL(new RegExp(`[?&]tags=${childId}`))
   if (isMobileViewport(page)) {
     // A pick closes the Drawer, as for any tag selected there.
-    await expect(page.getByRole('dialog').filter({ has: page.locator('.mobile-panel-body') })).toBeHidden()
+    await expect(navDrawer(page)).toBeHidden()
   }
 
   // With the query gone the full tree is back, and the picked tag stays in view because

@@ -579,7 +579,10 @@
         "disable_failed": "Nuk u arrit të çaktivizohej autentifikimi me dy faktorë"
       },
       "tag_icons": "Shfaq ikonat e etiketave",
-      "tag_icons_hint": "Vlen vetëm për këtë pajisje."
+      "tag_icons_hint": "Vlen vetëm për këtë pajisje.",
+      "new_shell": "Ndërfaqja e re (pamje paraprake)",
+      "new_shell_hint": "Vlen vetëm për këtë shfletues. Faqja ringarkohet dhe gjithçka e paruajtur humbet.",
+      "new_shell_failed": "Zgjedhja nuk u ruajt dot në këtë shfletues. Asgjë nuk ka ndryshuar."
     },
     "default_password_banner": {
       "title": "Fjalëkalimi i parazgjedhur i administratorit është në përdorim",

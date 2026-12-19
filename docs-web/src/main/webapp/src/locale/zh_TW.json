@@ -579,7 +579,10 @@
         "disable_failed": "無法停用雙重身份驗證"
       },
       "tag_icons": "顯示標籤圖示",
-      "tag_icons_hint": "僅適用於此裝置。"
+      "tag_icons_hint": "僅適用於此裝置。",
+      "new_shell": "新介面（預覽版）",
+      "new_shell_hint": "僅適用於此瀏覽器。頁面將重新載入，未儲存的內容會遺失。",
+      "new_shell_failed": "無法在此瀏覽器中儲存該選擇。未做任何變更。"
     },
     "default_password_banner": {
       "title": "正在使用預設的管理員密碼",

@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { displayName } from '../../utils/fileName'
+import { readDeviceSetting, writeDeviceSetting } from '../../utils/deviceStorage'
 import EmptyState from '../../components/EmptyState.vue'
 import FileVersionsDialog from '../../components/FileVersionsDialog.vue'
 import SelectButton from 'primevue/selectbutton'
@@ -52,9 +53,9 @@ function fileViewStorageKey() {
   return `${FILE_VIEW_MODE_KEY}:${authStore.username}`
 }
 const fileViewMode = ref<FileViewMode>(
-  localStorage.getItem(`${FILE_VIEW_MODE_KEY}:${authStore.username}`) === 'list' ? 'list' : 'grid',
+  readDeviceSetting(`${FILE_VIEW_MODE_KEY}:${authStore.username}`) === 'list' ? 'list' : 'grid',
 )
-watch(fileViewMode, (v) => localStorage.setItem(fileViewStorageKey(), v))
+watch(fileViewMode, (v) => writeDeviceSetting(fileViewStorageKey(), v))
 const fileViewOptions = computed(() => [
   { label: t('ui.file_view.grid'), value: 'grid' as FileViewMode, icon: 'pi pi-th-large' },
   { label: t('ui.file_view.list'), value: 'list' as FileViewMode, icon: 'pi pi-list' },

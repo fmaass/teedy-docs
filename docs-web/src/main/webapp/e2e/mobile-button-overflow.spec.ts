@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures'
-import { login, deleteUser, ROUTE_ROOT, gotoRouteReady } from './helpers'
+import { login, deleteUser, ROUTE_ROOT, gotoRouteReady, SHELL_PARTS } from './helpers'
 
 // Regression gate for issue #86 (two buttons broken at the mobile viewport in German):
 //   1. Tag create button ("Erstellen") is squeezed by its flex row and clips its label.
@@ -250,7 +250,7 @@ test('#177 a long username never overlaps the header Logout button', async ({ pa
 
   await login(userPage, username, password)
 
-  const nameLocator = userPage.locator('.user-name')
+  const nameLocator = userPage.locator(SHELL_PARTS.userName)
   // The rendered name really is the long one (guards against a vacuous pass).
   await expect(nameLocator).toHaveText(username)
 

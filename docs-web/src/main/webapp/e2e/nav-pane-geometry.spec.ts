@@ -15,6 +15,7 @@ import {
   isMobileViewport,
   tagTreePanel,
   uniqueTag,
+  SHELL_PARTS,
 } from './helpers'
 
 // #299 — THE LEFT NAVIGATION PANE MUST SCROLL ON ITS OWN IN A SHORT WINDOW.
@@ -153,8 +154,8 @@ test.describe('left navigation pane geometry (#299)', () => {
     await page.setViewportSize(NAV_VIEWPORT)
     await gotoRouteReady(page, '/#/settings', ROUTE_ROOT.settingsHub)
 
-    const paneSelector = 'aside.left-panel .panel-middle'
-    const linkSelector = 'aside.left-panel .admin-nav .admin-nav-link'
+    const paneSelector = `${SHELL_PARTS.sidePanel} ${SHELL_PARTS.navMiddle}`
+    const linkSelector = `${SHELL_PARTS.sidePanel} ${SHELL_PARTS.settingsNav} ${SHELL_PARTS.settingsNavLink}`
     const pane = page.locator(paneSelector)
     const navLinks = page.locator(linkSelector)
     const last = navLinks.last()
@@ -215,7 +216,7 @@ test.describe('left navigation pane geometry (#299)', () => {
 
     // (5) The fix must not buy that scroll by moving something else. The footer nav stays
     // pinned and visible while the pane scrolls…
-    const footerBox = await page.locator('aside.left-panel .panel-footer').boundingBox()
+    const footerBox = await page.locator(`${SHELL_PARTS.sidePanel} ${SHELL_PARTS.navFooter}`).boundingBox()
     expect(footerBox, 'the footer nav is painted').not.toBeNull()
     expect(
       footerBox!.y + footerBox!.height,
@@ -255,8 +256,8 @@ test.describe('left navigation pane geometry (#299)', () => {
 
     const tree = await tagTreePanel(page)
     await expect(tree).toBeVisible()
-    const treeSelector = 'aside.left-panel .panel-tree'
-    const nodeSelector = 'aside.left-panel .panel-tree .tag-tree-node'
+    const treeSelector = `${SHELL_PARTS.sidePanel} ${SHELL_PARTS.tagTreeScroller}`
+    const nodeSelector = `${SHELL_PARTS.sidePanel} ${SHELL_PARTS.tagTreeScroller} .tag-tree-node`
     const treeScroller = page.locator(treeSelector)
     await expect(page.locator(nodeSelector).last()).toBeAttached()
 
@@ -282,7 +283,7 @@ test.describe('left navigation pane geometry (#299)', () => {
     // NO DOUBLE SCROLL: the tree absorbs the surplus, so the pane around it has nothing left
     // to scroll — one scrollbar in this column, not two.
     const paneMetrics = await page
-      .locator('aside.left-panel .panel-middle')
+      .locator(`${SHELL_PARTS.sidePanel} ${SHELL_PARTS.navMiddle}`)
       .evaluate((el) => ({ scrollHeight: el.scrollHeight, clientHeight: el.clientHeight }))
     expect(
       paneMetrics.scrollHeight,

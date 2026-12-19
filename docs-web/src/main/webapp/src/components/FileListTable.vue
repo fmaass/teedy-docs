@@ -10,6 +10,7 @@ import Popover from 'primevue/popover'
 import Checkbox from 'primevue/checkbox'
 import { formatDate, formatFileSize } from '../utils/formatters'
 import { displayName } from '../utils/fileName'
+import { writeDeviceSetting } from '../utils/deviceStorage'
 import FileActionMenu from './FileActionMenu.vue'
 import AccessCountBadge from './AccessCountBadge.vue'
 
@@ -93,7 +94,7 @@ function readColumns(): Record<ColumnKey, boolean> {
 }
 
 const columns = ref<Record<ColumnKey, boolean>>(readColumns())
-watch(columns, (v) => localStorage.setItem(COLUMNS_KEY, JSON.stringify(v)), { deep: true })
+watch(columns, (v) => writeDeviceSetting(COLUMNS_KEY, JSON.stringify(v)), { deep: true })
 
 const colPopover = ref<InstanceType<typeof Popover> | null>(null)
 function toggleColumns(event: Event) {

@@ -1,4 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
+// Imported for its check of E2E_SHELL as well: a misspelt value has to stop the run here.
+import { SHELL } from './e2e/shell'
 
 // End-to-end tests drive a REAL running Teedy instance (the production Docker
 // image on port 8080, context path "/") via its native form login — NOT Authelia
@@ -8,6 +10,9 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:8080'
 
 export default defineConfig({
   testDir: './e2e',
+  // Only what the lint rules for e2e/ cover: no `.spec.js`, and nothing from component-gallery/, which
+  // has its own config. Not `testIgnore`, because the projects below set their own and replace it.
+  testMatch: /\/e2e\/[^/]+\.spec\.ts$/,
   // A storageState produced by global-setup logs in as admin/admin once; specs
   // that need the login form itself opt out via `test.use({ storageState: {…} })`.
   globalSetup: './e2e/global-setup.ts',
@@ -15,6 +20,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   workers: 1,
+  // Shown in the HTML report, where two runs of the same suite would otherwise look alike.
+  metadata: { shell: SHELL },
   reporter: [['list'], ['html', { open: 'never' }]],
   timeout: 30_000,
   expect: {

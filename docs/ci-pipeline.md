@@ -27,9 +27,10 @@ docs-importer ─┘        (uploads WAR)  (builds amd64  │                 �
                                         OCI once,     ├──> sbom ────────┤
                                         records       │                 │
                                         digest)       ├──> e2e ─────────┤
+                                                      ├──> e2e-new ─────┤
                                                       ├──> e2e-visual ──┤
                                                       │      │          │
-                                                      │      └──> smoke ┤ (needs build,e2e,e2e-visual)
+                                                      │      └──> smoke ┤ (needs build,e2e,e2e-new,e2e-visual)
                                                       │                 │
                                                       └──> e2e-harness  │  (NON-GATING — not in publish needs)
                                                                         │
@@ -50,16 +51,19 @@ trivy-fs ───────────(source-level, no candidate)───�
   an OCI archive (`type=oci`, `push: false`, `provenance: false`), records its digest, and uploads
   `candidate-image-oci` (tar + digest).
 - **Consumers of the candidate** (`needs: [candidate-image]`): `trivy-image`, `sbom`, `e2e`,
-  `e2e-visual`, `e2e-harness`. Each loads the **exact** archive (via `skopeo copy` or `tar -x`), so
+  `e2e-new`, `e2e-visual`, `e2e-harness`. Each loads the **exact** archive (via `skopeo copy` or `tar -x`), so
   every gate scans/exercises the identical bytes that will ship.
-- **`smoke`** needs `[build, e2e, e2e-visual]` and boots the candidate under embedded H2.
+- **`e2e`** and **`e2e-new`** run the same functional suite, in the default application shell and in the
+  new one (`E2E_SHELL=new`). `e2e` also checks the component gallery, which has no shell. `e2e-visual`
+  compares the default shell only.
+- **`smoke`** needs `[build, e2e, e2e-new, e2e-visual]` and boots the candidate under embedded H2.
 - **`codeql`** and **`trivy-fs`** are source-level jobs with no `needs` — they analyze the checked-out
   source, not the candidate image, and run in parallel from the start.
 - **`e2e-harness` is intentionally NON-GATING**: it runs on every push but is **not** in the
   `publish` job's `needs`, so a red harness run does not block publish. Promotion to a gate is
   tracked in GitHub #76.
 - **`publish`** needs `[smoke, codeql, trivy-fs, trivy-image, sbom]`. Because `smoke` needs
-  `e2e`/`e2e-visual`, those are transitive publish gates too. `e2e-harness` is the only e2e-family
+  `e2e`/`e2e-new`/`e2e-visual`, those are transitive publish gates too. `e2e-harness` is the only e2e-family
   job outside the gate set.
 
 ## 2. Publish policy (`publish` → `Resolve publish policy`, step id `cfg`)

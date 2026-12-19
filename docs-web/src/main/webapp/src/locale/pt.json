@@ -579,7 +579,10 @@
         "disable_failed": "Não foi possível desativar a autenticação de dois fatores"
       },
       "tag_icons": "Mostrar os ícones das etiquetas",
-      "tag_icons_hint": "Aplica-se apenas a este dispositivo."
+      "tag_icons_hint": "Aplica-se apenas a este dispositivo.",
+      "new_shell": "Nova interface (pré-visualização)",
+      "new_shell_hint": "Aplica-se apenas a este navegador. A página é recarregada e perde-se o que não tiver sido guardado.",
+      "new_shell_failed": "Não foi possível guardar a escolha neste navegador. Nada foi alterado."
     },
     "default_password_banner": {
       "title": "Palavra-passe de administrador predefinida em uso",

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures'
-import { ROUTE_ROOT, gotoRouteReady } from './helpers'
+import { ROUTE_ROOT, gotoRouteReady, expectShell } from './helpers'
 
 // Guest (passwordless) login. The guest button + passwordless login path ARE real UI
 // (Login.vue -> auth.login('guest', '')), but a fresh DB defaults GUEST_LOGIN=false
@@ -66,6 +66,7 @@ test('guest login button works once an admin enables it', async ({ browser, requ
   // A successful guest login lands on the documents list and establishes a real,
   // NON-anonymous session named "guest".
   await expect(guestPage).toHaveURL(/#\/document$/)
+  await expectShell(guestPage)
   const me = await guestContext.request.get('/api/user')
   const body = await me.json()
   expect(body.anonymous).toBeFalsy()

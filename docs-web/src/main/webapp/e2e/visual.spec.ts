@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator, type APIRequestContext } from './fixtures'
-import { isMobileViewport, ROUTE_ROOT, expectRouteReady, gotoRaw } from './helpers'
+import { isMobileViewport, ROUTE_ROOT, expectRouteReady, gotoRaw, menuButton, navDrawer, SHELL_PARTS } from './helpers'
 
 // REAL visual-regression + multi-language (EN/DE) gate over the key screens most
 // prone to layout / overflow, at BOTH viewports (the `desktop` and `mobile`
@@ -143,7 +143,7 @@ async function expectBottomInFrame(page: Page, anchor: Locator, label: string): 
 // lands late reflows the content, so a pre-freeze reading would not be the geometry the
 // screenshot actually takes.
 async function expectSurfaceFitsViewport(page: Page, screen: string): Promise<void> {
-  const box = await page.locator('.app-content').evaluate((el) => ({
+  const box = await page.locator(SHELL_PARTS.scroller).evaluate((el) => ({
     scrollHeight: el.scrollHeight,
     clientHeight: el.clientHeight,
   }))
@@ -480,14 +480,14 @@ test.describe('German layout — no overflow (functional)', () => {
     await setLocale(page, 'de')
     await expectRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
     // The nav container is the desktop left panel or the mobile Drawer. The shared
-    // openNav() helper hardcodes the English "Menu" hamburger label, but in German
+    // openNav() helper assumes the English "Menu" hamburger label, but in German
     // the app (correctly) localizes it to "Menü" — so open the nav here in a
     // locale-aware way rather than via openNav. The footer nav links (Tags verwalten
     // = "Manage tags", Einstellungen = "Settings") must not overflow that container.
     let nav: Locator
     if (isMobileViewport(page)) {
-      await page.getByRole('button', { name: 'Menü', exact: true }).click()
-      nav = page.getByRole('dialog').filter({ has: page.locator('.mobile-panel-body') })
+      await menuButton(page, 'Menü').click()
+      nav = navDrawer(page)
       await expect(nav).toBeVisible()
       // Wait for the Drawer's slide-in transform to settle to identity before reading
       // geometry — a mid-slide read catches a transiently negative x (the panel still
@@ -502,7 +502,7 @@ test.describe('German layout — no overflow (functional)', () => {
         })
         .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
     } else {
-      nav = page.locator('aside.left-panel')
+      nav = page.locator(SHELL_PARTS.sidePanel)
     }
     for (const name of ['Tags verwalten', 'Einstellungen']) {
       const link = nav.getByRole('link', { name })

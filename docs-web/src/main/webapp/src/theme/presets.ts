@@ -1,4 +1,5 @@
 import type Lara from '@primeuix/themes/lara'
+import { readDeviceSetting } from '../utils/deviceStorage'
 
 // Type of a PrimeVue theme preset object (all four presets share the shape).
 export type ThemePreset = typeof Lara
@@ -20,7 +21,7 @@ export const themeNames = Object.keys(presetLoaders)
 export const DEFAULT_THEME = 'Lara'
 
 export function getStoredTheme(): string {
-  return localStorage.getItem('teedy-theme') || DEFAULT_THEME
+  return readDeviceSetting('teedy-theme') || DEFAULT_THEME
 }
 
 export async function loadPreset(name: string): Promise<ThemePreset> {
