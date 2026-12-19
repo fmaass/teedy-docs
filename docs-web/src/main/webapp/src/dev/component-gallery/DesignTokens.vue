@@ -8,6 +8,7 @@ const SCALES: Record<string, (value: string) => Record<string, string>> = {
   '--teedy-font-size-': (value) => ({ fontSize: value }),
   '--teedy-space-': (value) => ({ width: value, height: value, background: 'var(--p-primary-color)' }),
   '--teedy-file-card-': (value) => ({ width: value, height: value, background: 'var(--p-primary-color)' }),
+  '--teedy-document-': (value) => ({ width: value, height: value, background: 'var(--p-primary-color)' }),
   '--teedy-radius': (value) => ({ borderRadius: value, border: '1px solid currentColor' }),
   '--teedy-elevation-': (value) => ({ boxShadow: value }),
   '--teedy-focus-ring-offset': (value) => ({ outline: 'var(--teedy-focus-ring)', outlineOffset: value }),

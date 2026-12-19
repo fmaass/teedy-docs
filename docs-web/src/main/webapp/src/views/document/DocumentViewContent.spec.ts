@@ -99,6 +99,7 @@ vi.mock('../../composables/usePreviewQueue', () => ({
   }),
 }))
 
+import AutoComplete from 'primevue/autocomplete'
 import Select from 'primevue/select'
 import DocumentViewContent from './DocumentViewContent.vue'
 import FilePreviewDialog from '../../components/FilePreviewDialog.vue'
@@ -166,9 +167,11 @@ function mountView(doc: DocumentDetail, slots: Record<string, string> = {}) {
   return { wrapper, invalidateSpy, docRef }
 }
 
-type ViewVm = {
-  selectedRelationTarget: { id: string; title: string } | null
-  handleAddRelation: () => Promise<void>
+async function addRelation(wrapper: ReturnType<typeof mountView>['wrapper'], target: { id: string; title: string }) {
+  const form = wrapper.get('.relation-add')
+  form.getComponent(AutoComplete).vm.$emit('update:modelValue', target)
+  await wrapper.vm.$nextTick()
+  await form.findAll('button').find((button) => button.text() === 'add')!.trigger('click')
 }
 
 // `t` is stubbed to the identity, so the aria-label IS the message key. Naming the control is what
@@ -218,9 +221,7 @@ describe('DocumentViewContent — related documents (#36)', () => {
 
   it('add composes the FULL surviving outgoing id list (existing + new), with required title/language', async () => {
     const { wrapper } = mountView(makeDoc())
-    const vm = wrapper.vm as unknown as ViewVm
-    vm.selectedRelationTarget = { id: 'rel-new', title: 'New Target' }
-    await vm.handleAddRelation()
+    await addRelation(wrapper, { id: 'rel-new', title: 'New Target' })
     await flushPromises()
     expect(updateDocumentMock).toHaveBeenCalledTimes(1)
     const [id, params] = updateDocumentMock.mock.calls[0] as [string, URLSearchParams]
@@ -266,9 +267,7 @@ describe('DocumentViewContent — related documents (#36)', () => {
     // detail is cached, invalidating only the source leaves the target view stale for
     // the whole staleTime window on in-app navigation.
     const { wrapper, invalidateSpy } = mountView(makeDoc())
-    const vm = wrapper.vm as unknown as ViewVm
-    vm.selectedRelationTarget = { id: 'rel-new', title: 'New Target' }
-    await vm.handleAddRelation()
+    await addRelation(wrapper, { id: 'rel-new', title: 'New Target' })
     await flushPromises()
     const keys = invalidateSpy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey)
     expect(keys).toContainEqual(['document', 'doc-src'])

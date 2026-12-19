@@ -351,4 +351,56 @@ describe('DocumentViewContent — file deep link (#192)', () => {
     expect(menus.length).toBe(FILES.length)
     for (const menu of menus) expect(menu.props('documentId')).toBe('doc-1')
   })
+
+  it('a preview stays open, and the URL untouched, while the document is reloaded', async () => {
+    router.route.query = { file: 'f1' }
+    const { wrapper, docRef } = mountView()
+    await flushPromises()
+
+    docRef.value = undefined
+    await flushPromises()
+    docRef.value = makeDoc()
+    await flushPromises()
+    expect(preview(wrapper).props('visible')).toBe(true)
+    expect(preview(wrapper).props('file')).toMatchObject({ id: 'f1' })
+    expect(router.replace).not.toHaveBeenCalled()
+    expect(toastAdd).not.toHaveBeenCalled()
+  })
+
+  it('a preview closes once the next document has loaded without its file', async () => {
+    router.route.query = { file: 'f1', q: 'kw' }
+    const { wrapper, docRef } = mountView()
+    await flushPromises()
+
+    docRef.value = undefined
+    await flushPromises()
+    expect(router.replace, 'no verdict while nothing is loaded').not.toHaveBeenCalled()
+    expect(toastAdd).not.toHaveBeenCalled()
+
+    docRef.value = { ...makeDoc([FILES[1]]), id: 'doc-2' }
+    await flushPromises()
+    expect(preview(wrapper).props('visible')).toBe(false)
+    expect(replaceCalls().map(([target]) => target.query)).toEqual([{ q: 'kw' }])
+    expect(toastAdd).toHaveBeenCalledTimes(1)
+  })
+
+  it('removing the previewed file closes the preview, clears the URL and warns once', async () => {
+    const { wrapper, docRef } = mountView()
+    await flushPromises()
+    await wrapper.findAll('.generic-open')[0].trigger('click')
+    await flushPromises()
+    applyReplace()
+    await flushPromises()
+    router.replace.mockClear()
+
+    docRef.value = makeDoc([FILES[1]])
+    await flushPromises()
+    expect(preview(wrapper).props('visible')).toBe(false)
+    expect(replaceCalls().map(([target]) => target.query)).toEqual([{}])
+    applyReplace()
+    docRef.value = makeDoc([])
+    await flushPromises()
+    expect(router.replace).toHaveBeenCalledTimes(1)
+    expect(toastAdd).toHaveBeenCalledTimes(1)
+  })
 })

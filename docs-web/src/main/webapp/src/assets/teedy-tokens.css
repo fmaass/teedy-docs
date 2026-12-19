@@ -28,6 +28,10 @@
   --teedy-file-card-actions-y: 0.125rem;
   --teedy-file-card-icon-size: 3rem; /* the type icon of a file without a picture */
   --teedy-file-card-spinner-size: 2rem; /* the spinner until a picture has loaded */
+  --teedy-document-heading-gap: 0.625rem; /* below a section heading, and between the parts of a relation row */
+  --teedy-document-label-gap: 0.375rem; /* between a label and what it names */
+  --teedy-document-list-indent: 1.5em; /* relative to the text, so that list numbers always fit */
+  --teedy-document-relation-icon-size: 0.8rem;
 
   /* Scales, named --teedy-<what it sets>-<step>. The step is a rank, never the value, so a value can
      change without its name becoming wrong. Type sizes say `font-size` because `-text` already means

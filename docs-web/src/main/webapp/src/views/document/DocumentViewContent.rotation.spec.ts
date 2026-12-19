@@ -198,4 +198,68 @@ describe('DocumentViewContent persisted image rotation', () => {
     await flushPromises()
     expect(wrapper.findAll('.rotatable-image')[0].attributes('src')).toBe('/api/file/img-a/data?size=web')
   })
+
+  const rotateButtons = (card: { findAll: (s: string) => { attributes: (n: string) => string | undefined }[] }) =>
+    card.findAll('.image-preview-controls button').map((button) => button.attributes('disabled') !== undefined)
+
+  it('shows the new rotation at once and blocks only that card until the refresh is done', async () => {
+    let saved!: (value: { data: { status: string } }) => void
+    setRotationMock.mockReturnValue(new Promise((resolve) => (saved = resolve)))
+    let refreshed!: () => void
+    invalidateMock.mockReturnValue(new Promise<void>((resolve) => (refreshed = resolve)))
+    const docRef = ref<DocumentDetail | undefined>(makeDoc('doc-1'))
+    const wrapper = mountContent(docRef)
+    await flushPromises()
+    const cards = () => wrapper.findAll('.file-preview-card')
+
+    await cards()[0].get('[aria-label="ui.rotate_right"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('.rotatable-image').map((image) => image.attributes('src'))).toEqual([
+      '/api/file/img-a/data?size=web&v=90',
+      '/api/file/img-b/data?size=web',
+    ])
+    expect(cards().map(rotateButtons)).toEqual([[true, true], [false, false]])
+
+    saved({ data: { status: 'ok' } })
+    await flushPromises()
+    expect(cards().map(rotateButtons), 'the saved value has not arrived yet').toEqual([[true, true], [false, false]])
+
+    docRef.value = makeDoc('doc-1', [90, undefined])
+    refreshed()
+    await flushPromises()
+    expect(cards().map(rotateButtons)).toEqual([[false, false], [false, false]])
+    expect(wrapper.findAll('.rotatable-image')[0].attributes('src')).toBe('/api/file/img-a/data?size=web&v=90')
+    invalidateMock.mockReset()
+  })
+
+  it('goes back to the saved rotation when the server refuses', async () => {
+    let fail!: (reason: unknown) => void
+    setRotationMock.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)))
+    const wrapper = mountContent(ref<DocumentDetail | undefined>(makeDoc('doc-1', [180, undefined])))
+    await flushPromises()
+    const card = () => wrapper.findAll('.file-preview-card')[0]
+
+    await card().get('[aria-label="ui.rotate_right"]').trigger('click')
+    await flushPromises()
+    expect(card().get('.rotatable-image').attributes('src')).toBe('/api/file/img-a/data?size=web&v=270')
+
+    fail(new Error('500'))
+    await flushPromises()
+    expect(card().get('.rotatable-image').attributes('src')).toBe('/api/file/img-a/data?size=web&v=180')
+    expect(rotateButtons(card())).toEqual([false, false])
+    expect(invalidateMock).not.toHaveBeenCalled()
+  })
+
+  it('saves the rotation a PDF viewer reports, as a value between 0 and 270', async () => {
+    const pdf = { id: 'pdf-1', name: 'a.pdf', mimetype: 'application/pdf', size: 10, rotation: 90 }
+    const doc = { ...makeDoc('doc-1'), files: [pdf] } as unknown as DocumentDetail
+    const wrapper = mountContent(ref<DocumentDetail | undefined>(doc))
+    await flushPromises()
+    const viewer = wrapper.getComponent({ name: 'PdfViewer' })
+    viewer.vm.$emit('rotate', 180)
+    viewer.vm.$emit('rotate', 360)
+    viewer.vm.$emit('rotate', -90)
+    await flushPromises()
+    expect(setRotationMock.mock.calls).toEqual([['pdf-1', 180], ['pdf-1', 0], ['pdf-1', 270]])
+  })
 })

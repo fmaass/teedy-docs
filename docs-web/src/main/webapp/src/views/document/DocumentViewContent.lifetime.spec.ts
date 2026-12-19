@@ -16,6 +16,7 @@ import { POLL_INTERVAL_MS } from '../../utils/fileProcessing'
 const api = vi.hoisted(() => ({
   enqueue: vi.fn(),
   cancelPreviews: vi.fn(),
+  reprioritize: vi.fn(),
   clearUploadBar: vi.fn(),
   getFileList: vi.fn(),
   renameFile: vi.fn(),
@@ -39,7 +40,7 @@ vi.mock('../../api/file', () => ({
   uploadFile: api.uploadFile,
 }))
 vi.mock('../../composables/usePreviewQueue', () => ({
-  usePreviewQueue: () => ({ enqueue: api.enqueue, cancel: api.cancelPreviews, reprioritize: vi.fn() }),
+  usePreviewQueue: () => ({ enqueue: api.enqueue, cancel: api.cancelPreviews, reprioritize: api.reprioritize }),
 }))
 vi.mock('../../components/PdfViewer.vue', () => ({
   default: { name: 'PdfViewer', render: () => null },
@@ -55,12 +56,10 @@ vi.mock('../../composables/useConfirmDanger', () => ({
 
 let objectUrlCounter = 0
 const revokeObjectURL = vi.fn()
-vi.stubGlobal('URL', {
-  ...URL,
-  createObjectURL: () => `blob:${++objectUrlCounter}`,
-  revokeObjectURL,
-})
+const stubbedUrl = { ...URL, createObjectURL: () => `blob:${++objectUrlCounter}`, revokeObjectURL }
+vi.stubGlobal('URL', stubbedUrl)
 
+import DataTable from 'primevue/datatable'
 import Select from 'primevue/select'
 import DocumentViewContent from './DocumentViewContent.vue'
 import FileConflictDialog from '../../components/FileConflictDialog.vue'
@@ -273,6 +272,152 @@ describe('file area: switching modes while an image is processed', () => {
 
     await showMode(wrapper, 'grid')
     expect(wrapper.get('.rotatable-image').attributes('src')).toBe('blob:2')
+  })
+})
+
+describe('file area: image previews', () => {
+  const image = (id: string, extra: Record<string, unknown> = {}) =>
+    file(id, `${id}.jpg`, { mimetype: 'image/jpeg', ...extra })
+  const requested = () => api.enqueue.mock.calls.map(([id]) => id)
+
+  it('loads a picture first once its card comes into view, until the view is closed', async () => {
+    const observers: { targets: string[]; show: (id: string) => void; disconnect: () => void }[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        targets: string[] = []
+        disconnect = vi.fn()
+        constructor(private callback: (entries: unknown[]) => void) {
+          observers.push(this)
+        }
+        observe(card: HTMLElement) {
+          this.targets.push(card.dataset.fileId!)
+        }
+        show(id: string) {
+          this.callback([{ isIntersecting: true, target: { dataset: { fileId: id } } }])
+        }
+      },
+    )
+    try {
+      const { wrapper } = mountView(makeDoc({ files: [image('i1'), image('i2')] }))
+      await flushPromises()
+      const observer = observers.at(-1)!
+      expect(new Set(observer.targets)).toEqual(new Set(['i1', 'i2']))
+      observer.show('i2')
+      expect(api.reprioritize.mock.calls).toEqual([['i2', 0]])
+      expect(observer.disconnect).not.toHaveBeenCalled()
+      wrapper.unmount()
+      expect(observer.disconnect).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+      vi.stubGlobal('URL', stubbedUrl)
+    }
+  })
+
+  it('keeps the pictures when only the order of the files changes', async () => {
+    const { wrapper, docRef } = mountView(makeDoc({ files: [image('i1'), image('i2')] }))
+    await flushPromises()
+    api.cancelPreviews.mockClear()
+    docRef.value = makeDoc({ files: [image('i2'), image('i1')] })
+    await flushPromises()
+    expect(tileNames(wrapper)).toEqual(['i2.jpg', 'i1.jpg'])
+    expect(requested()).toEqual(['i1', 'i2'])
+    expect(api.cancelPreviews).not.toHaveBeenCalled()
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('loads again when a file is removed, and gives every picture back on closing', async () => {
+    const { wrapper, docRef } = mountView(makeDoc({ files: [image('i1'), image('i2')] }))
+    await flushPromises()
+    docRef.value = makeDoc({ files: [image('i2')] })
+    await flushPromises()
+    expect(revokeObjectURL.mock.calls).toEqual([['blob:1'], ['blob:2']])
+    expect(requested()).toEqual(['i1', 'i2', 'i2'])
+    expect(wrapper.get('.rotatable-image').attributes('src')).toBe('blob:3')
+
+    api.cancelPreviews.mockClear()
+    wrapper.unmount()
+    expect(api.cancelPreviews).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL.mock.calls.at(-1)).toEqual(['blob:3'])
+  })
+
+  it('ignores the answer of a poll that arrives after closing', async () => {
+    vi.useFakeTimers()
+    try {
+      const poll = deferred()
+      api.getFileList.mockReturnValue(poll.promise)
+      const { wrapper } = mountView(makeDoc({ files: [image('i1', { processing: true })] }))
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
+      expect(api.getFileList).toHaveBeenCalledTimes(1)
+      wrapper.unmount()
+      poll.resolve([image('i1', { processing: false })])
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3)
+      expect(requested()).toEqual(['i1'])
+      expect(api.getFileList).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('file area: changes made in the list', () => {
+  const files = () => [file('f1', 'a.txt'), file('f2', 'b.txt'), file('f3', 'c.txt')]
+  const reverse = (wrapper: Wrapper) =>
+    wrapper.getComponent(DataTable).vm.$emit('row-reorder', { value: [...files()].reverse() })
+  const refreshed = (invalidate: ReturnType<typeof mountView>['invalidate']) =>
+    invalidate.mock.calls.map(([filters]) => filters?.queryKey)
+
+  it('saves a new name and refreshes the document', async () => {
+    const { wrapper, invalidate } = mountView(makeDoc({ files: files() }))
+    await showMode(wrapper, 'list')
+    await wrapper.findAll('.file-data-table button[aria-label="rename"]')[1].trigger('click')
+    const input = wrapper.get('input.rename-input')
+    await input.setValue('  new.txt ')
+    await input.trigger('keyup.enter')
+    await flushPromises()
+    expect(api.renameFile.mock.calls).toEqual([['f2', 'new.txt']])
+    expect(refreshed(invalidate)).toEqual([['document', 'doc-1']])
+  })
+
+  it('saves a new order, and takes it back when the server refuses', async () => {
+    const save = deferred()
+    api.reorderFiles.mockReturnValue(save.promise)
+    const { wrapper, invalidate } = mountView(makeDoc({ files: files() }))
+    await showMode(wrapper, 'list')
+    await reverse(wrapper)
+    expect(api.reorderFiles.mock.calls).toEqual([['doc-1', ['f3', 'f2', 'f1']]])
+    expect(rowNames(wrapper)).toEqual(['c.txt', 'b.txt', 'a.txt'])
+    expect(refreshed(invalidate)).toEqual([])
+
+    save.reject(new Error('500'))
+    await flushPromises()
+    expect(rowNames(wrapper)).toEqual(['a.txt', 'b.txt', 'c.txt'])
+    expect(refreshed(invalidate)).toEqual([['document', 'doc-1']])
+  })
+
+  it('allows the next change of the order once the first is saved', async () => {
+    const { wrapper } = mountView(makeDoc({ files: files() }))
+    await showMode(wrapper, 'list')
+    await reverse(wrapper)
+    await flushPromises()
+    expect(rowNames(wrapper)).toEqual(['c.txt', 'b.txt', 'a.txt'])
+    await reverse(wrapper)
+    expect(api.reorderFiles).toHaveBeenCalledTimes(2)
+  })
+
+  it('finishes the save of the list order without touching the grid that replaced it', async () => {
+    const save = deferred()
+    api.reorderFiles.mockReturnValue(save.promise)
+    const { wrapper, invalidate } = mountView(makeDoc({ files: files() }))
+    await showMode(wrapper, 'list')
+    await reverse(wrapper)
+    await showMode(wrapper, 'grid')
+    save.reject(new Error('500'))
+    await flushPromises()
+    expect(tileNames(wrapper)).toEqual(['a.txt', 'b.txt', 'c.txt'])
+    expect(wrapper.findAll('.file-card-drag-handle')).toHaveLength(3)
+    expect(refreshed(invalidate)).toEqual([['document', 'doc-1']])
   })
 })
 
