@@ -8,8 +8,7 @@ import ConfirmationService from 'primevue/confirmationservice'
 import 'primeicons/primeicons.css'
 import './assets/teedy-tokens.css'
 import './assets/teedy-theme.css'
-import { buildPreset } from './theme/primary'
-import { DARK_MODE_SELECTOR } from './constants/theme'
+import { buildTheme } from './theme/primary'
 import { getStoredTheme, loadPreset } from './theme/presets'
 
 import App from './App.vue'
@@ -36,11 +35,11 @@ if (localStorage.getItem('teedy-dark-mode') === 'true') {
 // keeping the other three presets out of the initial bundle.
 const basePreset = await loadPreset(getStoredTheme())
 
-// Built through the shared preset builder, which is the ONE place that knows the brand primary.
+// Built through the shared theme builder, which is the ONE place that knows the brand primary.
 // A custom brand colour (#241) is not known yet at this point — GET /api/theme is deliberately
 // not awaited before mount — so this boots on the stock scale and useThemeBranding swaps in the
 // derived palette once the theme resolves.
-const TeedyPreset = buildPreset(basePreset)
+const teedyTheme = buildTheme(basePreset)
 
 const app = createApp(App)
 
@@ -55,16 +54,7 @@ app.use(PrimeVue, {
   // and bindPrimeVueConfig re-applies once installation completes; the
   // onLocaleChange subscription inside primevueLocale then catches a later resolve.
   locale: buildPrimeVueLocale(),
-  theme: {
-    preset: TeedyPreset,
-    options: {
-      darkModeSelector: DARK_MODE_SELECTOR,
-      cssLayer: {
-        name: 'primevue',
-        order: 'primevue',
-      },
-    },
-  },
+  theme: teedyTheme,
 })
 bindPrimeVueConfig(
   (app.config.globalProperties.$primevue as unknown as { config: { locale: Record<string, unknown> } }).config,
