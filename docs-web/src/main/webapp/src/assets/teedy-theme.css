@@ -20,12 +20,28 @@ body {
 }
 
 a {
-  color: var(--p-primary-color);
   text-decoration: none;
 }
-a:hover {
+/* A button that is a link has a text colour of its own, which this rule would override from outside
+   PrimeVue's layer. Left out in the new shell only, so that nothing changes elsewhere; `:where` keeps
+   the rule as weak as a bare `a` for everything that overrides it. */
+a:where(:not(.new-shell .p-button)) {
+  color: var(--p-primary-color);
+}
+a:where(:not(.new-shell .p-button)):hover {
   color: var(--p-primary-600);
   text-decoration: underline;
+}
+
+/* PrimeVue's light warning orange is too bright under the white label of a button. `:where`, so that a
+   configured stylesheet can still set the same tokens on :root. */
+:where(.new-shell:not(.dark-mode)) {
+  --p-button-warn-background: var(--teedy-warning-fill);
+  --p-button-warn-border-color: var(--teedy-warning-fill);
+  --p-button-warn-hover-background: var(--teedy-warning-fill-hover);
+  --p-button-warn-hover-border-color: var(--teedy-warning-fill-hover);
+  --p-button-warn-active-background: var(--teedy-warning-fill-active);
+  --p-button-warn-active-border-color: var(--teedy-warning-fill-active);
 }
 
 /* ── Tag badges ── */

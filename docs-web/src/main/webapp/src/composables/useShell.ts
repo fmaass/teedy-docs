@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onBeforeMount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { destination } from '../constants/navigation'
@@ -109,4 +109,14 @@ export function useSkipLink() {
     mainEl.value?.focus()
   }
   return { mainEl, skipToContent }
+}
+
+/**
+ * Marks the document while the new shell is on screen. Styles that differ between the shells start from
+ * this class and not from the shell's own element, because menus and dialogs are drawn outside of it.
+ */
+export function useNewShellMark() {
+  const { classList } = document.documentElement
+  onBeforeMount(() => classList.add('new-shell'))
+  onUnmounted(() => classList.remove('new-shell'))
 }

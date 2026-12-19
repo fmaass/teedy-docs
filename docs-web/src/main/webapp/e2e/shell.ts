@@ -37,6 +37,18 @@ export function expectShellFromNowOn(context: BrowserContext, shell: ShellName):
   expectedShells.set(context, shell)
 }
 
+/** For a spec about the new shell, whichever shell the run is for. To be called before the first page opens. */
+export async function enterNewShell(context: BrowserContext): Promise<void> {
+  expectShellFromNowOn(context, 'new')
+  await context.addInitScript((key) => {
+    try {
+      localStorage.setItem(key, 'new')
+    } catch {
+      // about:blank has no storage.
+    }
+  }, SHELL_STORAGE_KEY)
+}
+
 interface ShellReport {
   address: string
   /**

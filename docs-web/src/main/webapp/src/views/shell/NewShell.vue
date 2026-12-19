@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
-import { useShellViewport, useSkipLink } from '../../composables/useShell'
+import { useNewShellMark, useShellViewport, useSkipLink } from '../../composables/useShell'
 import AppHeader from '../../components/AppHeader.vue'
 import DefaultPasswordBanner from '../../components/DefaultPasswordBanner.vue'
 import ShellDrawer from './ShellDrawer.vue'
@@ -13,6 +13,7 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const { isMobile, drawerOpen } = useShellViewport()
 const { mainEl, skipToContent } = useSkipLink()
+useNewShellMark()
 </script>
 
 <template>

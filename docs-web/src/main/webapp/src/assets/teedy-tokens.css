@@ -11,6 +11,11 @@
   --teedy-warning-text: var(--p-yellow-700);
   --teedy-danger-bg: var(--p-red-50);
   --teedy-danger-text: var(--p-red-700);
+  /* Under a white label. Fixed colours, because the orange scale of one theme family is too bright for
+     white in every step. */
+  --teedy-warning-fill: #c2410c;
+  --teedy-warning-fill-hover: #9a3412;
+  --teedy-warning-fill-active: #7c2d12;
   --teedy-info-bg: var(--p-blue-50);
   --teedy-info-text: var(--p-blue-700);
   --teedy-neutral-bg: var(--p-surface-100);
