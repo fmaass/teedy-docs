@@ -496,8 +496,8 @@ public class TestTagMergeResource extends BaseJerseyTest {
 
     /**
      * A trashed document carrying two of the merged tags holds two trashed links that would both
-     * be re-pointed at the target; the restore revives every trashed link, so only one of them may
-     * become a target link.
+     * be re-pointed at the target, so only one of them may become a target link. The other still
+     * points at its merged-away source, and the restore must not revive it.
      */
     @Test
     public void testTrashedDocumentWithTwoSourcesComesBackWithOneTargetLink() {
@@ -514,8 +514,7 @@ public class TestTagMergeResource extends BaseJerseyTest {
 
         Assertions.assertEquals(1, liveLinks(documentId, targetId), "one target link, not one per source");
         Assertions.assertEquals(0, liveLinks(documentId, sourceA), "no link to the first merged-away source");
-        // The trash revives the second source's own row too, aimed at the deleted tag, exactly as
-        // after a plain tag delete; what counts is that the document shows only the target.
+        Assertions.assertEquals(0, liveLinks(documentId, sourceB), "nor to the second one");
         Assertions.assertEquals(List.of(targetId), visibleTagIds(token, documentId), "the document shows only the target");
         Assertions.assertEquals(1, directDocumentCount(token, targetId));
     }
@@ -537,6 +536,7 @@ public class TestTagMergeResource extends BaseJerseyTest {
         restore(token, documentId);
 
         Assertions.assertEquals(1, liveLinks(documentId, targetId), "one target link, not two");
+        Assertions.assertEquals(0, liveLinks(documentId, sourceId), "and no link to the merged-away source");
         Assertions.assertEquals(List.of(targetId), visibleTagIds(token, documentId), "the document shows only the target");
         Assertions.assertEquals(1, directDocumentCount(token, targetId));
     }
@@ -719,5 +719,31 @@ public class TestTagMergeResource extends BaseJerseyTest {
         Assertions.assertFalse(tagAlive(sourceA) || tagAlive(sourceB), "both sources are gone");
         Assertions.assertEquals(Set.of("MergeNewA", "MergeNewB"),
                 Set.copyOf(strings(detail.getJsonArray("synonyms"))));
+    }
+
+    /**
+     * An administrator passes every ACL check, so for them only the tag's own state can tell that
+     * it was merged away.
+     */
+    @Test
+    public void testAnAdministratorCannotUseAMergedAwayTagAsParent() {
+        String token = adminToken();
+        String sourceId = createTag(token, "MergeParentSource", null);
+        String targetId = createTag(token, "MergeParentTarget", null);
+        String movedId = createTag(token, "MergeParentMoved", null);
+        mergeOk(token, targetId, null, true, sourceId);
+
+        Response created = target().path("/tag").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .put(Entity.form(new Form().param("name", "MergeParentChild").param("color", "#ff0000")
+                        .param("parent", sourceId)));
+        Assertions.assertEquals(400, created.getStatus());
+        Assertions.assertEquals("ParentNotFound", errorType(created));
+
+        Response moved = target().path("/tag/" + movedId).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .post(Entity.form(new Form().param("name", "MergeParentMoved").param("parent", sourceId)));
+        Assertions.assertEquals(400, moved.getStatus());
+        Assertions.assertEquals("ParentNotFound", errorType(moved));
     }
 }

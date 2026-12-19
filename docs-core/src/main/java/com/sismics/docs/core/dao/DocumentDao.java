@@ -611,6 +611,11 @@ public class DocumentDao {
     public void restore(String id, String userId) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
 
+        // A tag merge holds this row while it moves the document's trashed links to its target, so
+        // take it before reading any link: one read earlier could name the tag merged away, and the
+        // target's link would stay deleted.
+        lockByIdForUpdate(id);
+
         TypedQuery<Document> dq = em.createQuery("select d from Document d where d.id = :id and d.deleteDate is not null", Document.class);
         dq.setParameter("id", id);
         Document documentDb = dq.getSingleResult();
@@ -629,10 +634,19 @@ public class DocumentDao {
         q.setParameter("deletedAt", deletedAt);
         q.executeUpdate();
 
-        q = em.createQuery("update DocumentTag dt set dt.deleteDate = null where dt.documentId = :documentId and dt.deleteDate = :deletedAt");
-        q.setParameter("documentId", id);
-        q.setParameter("deletedAt", deletedAt);
-        q.executeUpdate();
+        // A tag can have been deleted or merged away while the document was in the trash. Its link
+        // stays deleted; a merge has already given the document a link to its target.
+        TypedQuery<String> tagQuery = em.createQuery("select distinct dt.tagId from DocumentTag dt where dt.documentId = :documentId and dt.deleteDate = :deletedAt", String.class);
+        tagQuery.setParameter("documentId", id);
+        tagQuery.setParameter("deletedAt", deletedAt);
+        Set<String> liveTagIdSet = new TagDao().lockLiveForLinking(tagQuery.getResultList());
+        if (!liveTagIdSet.isEmpty()) {
+            q = em.createQuery("update DocumentTag dt set dt.deleteDate = null where dt.documentId = :documentId and dt.deleteDate = :deletedAt and dt.tagId in :tagIds");
+            q.setParameter("documentId", id);
+            q.setParameter("deletedAt", deletedAt);
+            q.setParameter("tagIds", liveTagIdSet);
+            q.executeUpdate();
+        }
 
         q = em.createQuery("update Relation r set r.deleteDate = null where (r.fromDocumentId = :documentId or r.toDocumentId = :documentId) and r.deleteDate = :deletedAt");
         q.setParameter("documentId", id);

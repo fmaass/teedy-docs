@@ -8,6 +8,7 @@ import com.sismics.docs.core.dao.criteria.TagCriteria;
 import com.sismics.docs.core.dao.dto.TagCoOccurrence;
 import com.sismics.docs.core.dao.dto.TagDto;
 import com.sismics.docs.core.exception.InactiveOwnerException;
+import com.sismics.docs.core.exception.ParentTagNotFoundException;
 import com.sismics.docs.core.model.jpa.Tag;
 import com.sismics.docs.core.model.jpa.TagIcon;
 import com.sismics.docs.core.util.TagCreationUtil;
@@ -323,6 +324,9 @@ public class TagResource extends BaseResource {
             id = TagCreationUtil.createTag(tag, principal.getId());
         } catch (InactiveOwnerException e) {
             throw new ForbiddenClientException();
+        } catch (ParentTagNotFoundException e) {
+            // The parent was deleted or merged away since the check above.
+            throw new ClientException("ParentNotFound", MessageFormat.format("Parent not found: {0}", parentId));
         }
 
         // Only when the caller actually sent the field: a client that predates synonyms must be
@@ -436,7 +440,9 @@ public class TagResource extends BaseResource {
             if (!aclDao.checkPermission(parentId, PermType.READ, getTargetIdList(null))) {
                 throw new ClientException("ParentNotFound", MessageFormat.format("Parent not found: {0}", parentId));
             }
-
+        }
+        TagUtil.lockForEdit(id, parentId);
+        if (parentId != null) {
             String parentTagId = parentId;
             do {
                 Tag parentTag = tagDao.getById(parentTagId);

@@ -375,7 +375,7 @@ public class TagDao {
     }
 
     /**
-     * Locks tag rows ahead of linking documents to them, and returns those still live.
+     * Locks tag rows ahead of linking documents or child tags to them, and returns those still live.
      *
      * <p>The link insert's own foreign-key check takes a KEY SHARE lock too, but it waits out a
      * tag merge's FOR UPDATE and then succeeds against the merged-away row, which still exists
@@ -413,22 +413,33 @@ public class TagDao {
      * 
      * @param documentId Document ID
      * @param tagIdSet Set of tag ID
+     * @return the tags that were not linked because they no longer exist
      */
-    public void updateTagList(String documentId, Set<String> tagIdSet) {
-        updateTagList(documentId, tagIdSet, null);
+    public Set<String> updateTagList(String documentId, Set<String> tagIdSet) {
+        return updateTagList(documentId, tagIdSet, null);
     }
 
     /**
      * Update tags on a document, restricting which existing links may be removed.
+     *
+     * <p>A tag that is gone — deleted or merged away, possibly while this call waited for that
+     * merge — is never linked. The others still are, and the missing ones are returned: a caller
+     * acting on a user's request refuses it, a background caller goes on without them.</p>
      *
      * @param documentId Document ID
      * @param tagIdSet Set of tag IDs the document should end up with
      * @param deletableTagIdSet Tags the caller is allowed to remove; existing links whose tag is NOT in
      *                          this set are preserved even if absent from tagIdSet. A null set means all
      *                          links are deletable (system callers with full visibility).
+     * @return the tags that were not linked because they no longer exist
      */
-    public void updateTagList(String documentId, Set<String> tagIdSet, Set<String> deletableTagIdSet) {
+    public Set<String> updateTagList(String documentId, Set<String> tagIdSet, Set<String> deletableTagIdSet) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
+
+        // Before the current links are read, not after: a merge this waits for can have linked the
+        // document to its target meanwhile, and links read earlier would lead to a second one.
+        Set<String> liveTagIdSet = lockLiveForLinking(tagIdSet);
+        Set<String> goneTagIdSet = new TreeSet<>();
 
         // Get current tag links
         Query q = em.createQuery("select dt from DocumentTag dt where dt.documentId = :documentId and dt.deleteDate is null");
@@ -455,7 +466,9 @@ public class TagDao {
                 }
             }
             
-            if (!found) {
+            if (!found && !liveTagIdSet.contains(tagId)) {
+                goneTagIdSet.add(tagId);
+            } else if (!found) {
                 DocumentTag documentTag = new DocumentTag();
                 documentTag.setId(UUID.randomUUID().toString());
                 documentTag.setDocumentId(documentId);
@@ -463,6 +476,7 @@ public class TagDao {
                 em.persist(documentTag);
             }
         }
+        return goneTagIdSet;
     }
     
     /**

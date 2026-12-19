@@ -6,9 +6,12 @@ import com.sismics.docs.core.dao.AclDao;
 import com.sismics.docs.core.dao.TagDao;
 import com.sismics.docs.core.dao.UserDao;
 import com.sismics.docs.core.exception.InactiveOwnerException;
+import com.sismics.docs.core.exception.ParentTagNotFoundException;
 import com.sismics.docs.core.model.jpa.Acl;
 import com.sismics.docs.core.model.jpa.Tag;
 import com.sismics.docs.core.model.jpa.User;
+
+import java.util.Set;
 
 /**
  * Tag creation utilities.
@@ -25,6 +28,7 @@ public class TagCreationUtil {
      * @param userId User creating the tag
      * @return Created tag ID
      * @throws InactiveOwnerException if the owner is not (or is no longer) an active user
+     * @throws ParentTagNotFoundException if the tag's parent does not exist or is deleted
      */
     public static String createTag(Tag tag, String userId) {
         // #185 stranded-tag guard: lock the owner's user row FOR UPDATE (eligibility-scoped) before the
@@ -44,7 +48,13 @@ public class TagCreationUtil {
             throw new InactiveOwnerException("Cannot create a tag for an inactive owner: " + userId);
         }
 
+        // A tag merge moves the children it can see and then deletes their parent. Holding the
+        // parent makes the merge wait until this child is visible to it; if the merge came first,
+        // the parent reads as deleted here.
         TagDao tagDao = new TagDao();
+        if (tag.getParentId() != null && tagDao.lockLiveForLinking(Set.of(tag.getParentId())).isEmpty()) {
+            throw new ParentTagNotFoundException("Parent tag not found: " + tag.getParentId());
+        }
         String tagId = tagDao.create(tag, userId);
 
         // Create read ACL

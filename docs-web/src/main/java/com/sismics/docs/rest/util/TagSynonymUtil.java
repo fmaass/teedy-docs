@@ -8,6 +8,7 @@ import com.sismics.docs.core.dao.criteria.TagCriteria;
 import com.sismics.docs.core.dao.dto.TagDto;
 import com.sismics.docs.core.exception.InactiveOwnerException;
 import com.sismics.docs.core.model.jpa.Tag;
+import com.sismics.docs.core.util.CredentialLifecycleUtil;
 import com.sismics.docs.core.util.TagCreationUtil;
 import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.util.ValidationUtil;
@@ -347,6 +348,15 @@ public final class TagSynonymUtil {
             throw new NotFoundException();
         }
 
+        // The new tag goes under this tag's parent, so a merge of either is kept out until the split
+        // is done. The owner's row comes first: createTag takes it too, and it precedes every tag.
+        if (CredentialLifecycleUtil.lockActiveUser(userId) == null) {
+            throw new InactiveOwnerException("Cannot split a synonym for an inactive owner: " + userId);
+        }
+        TagDao tagDao = new TagDao();
+        Tag source = tagDao.getById(tagId);
+        TagUtil.lockForEdit(tagId, source == null ? null : source.getParentId());
+
         // The submitted word goes through the same name rule its stored counterpart went through,
         // so a caller that pads or decorates it is asking about the same synonym rather than
         // about a name that could never have been stored.
@@ -398,8 +408,6 @@ public final class TagSynonymUtil {
         // stricter than the create button beside it.
         checkCollisions(stored, List.of(), null, targetIdList);
 
-        TagDao tagDao = new TagDao();
-        Tag source = tagDao.getById(tagId);
         Tag tag = new Tag();
         tag.setName(stored);
         tag.setColor(source.getColor());

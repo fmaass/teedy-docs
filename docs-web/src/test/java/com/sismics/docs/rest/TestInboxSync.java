@@ -11,6 +11,7 @@ import com.sismics.docs.core.service.InboxService;
 import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.core.util.ImapSourceIdentity;
 import com.sismics.docs.core.util.TransactionUtil;
+import com.sismics.util.context.ThreadLocalContext;
 import com.sismics.util.filter.TokenBasedSecurityFilter;
 import jakarta.json.JsonObject;
 import jakarta.ws.rs.client.Entity;
@@ -475,6 +476,51 @@ public class TestInboxSync extends BaseJerseyTest {
             sync();
             Assertions.assertEquals(2, inboxTaggedDocumentCount(adminToken, tagName),
                     "re-saving the configuration must lift the block and import the retained message");
+        } finally {
+            greenMail.stop();
+        }
+    }
+
+    /**
+     * The configured inbox tag is an id and outlives the tag: after the tag is gone — deleted, or
+     * merged into another — messages are still imported, without a link to it.
+     */
+    @Test
+    public void aDeletedInboxTagIsSkippedAndTheMessageStillImported() throws Exception {
+        GreenMail greenMail = new GreenMail(new ServerSetup[] {
+                ServerSetup.SMTP.dynamicPort(), ServerSetup.IMAP.dynamicPort() });
+        GreenMailUser mailbox = greenMail.setUser("test@sismics.com", "Test1234");
+        greenMail.start();
+        InboxService inbox = AppContext.getInstance().getInboxService();
+        try {
+            String adminToken = adminToken();
+            String tagId = createInboxTag(adminToken, "InboxGone" + System.nanoTime());
+            configureInbox(adminToken, greenMail.getImap().getPort(), tagId, false);
+            target().path("/tag/" + tagId).request()
+                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, adminToken).delete(JsonObject.class);
+
+            String subject = "Tag gone " + System.nanoTime();
+            MimeMessage message = new MimeMessage((Session) null);
+            message.setRecipients(Message.RecipientType.TO, "test@sismics.com");
+            message.setSubject(subject);
+            message.setText("body");
+            message.saveChanges();
+            mailbox.deliver(message);
+
+            sync();
+
+            Assertions.assertNull(inbox.getLastSyncError(), "a missing tag must not fail the sync");
+            Number[] counts = new Number[2];
+            TransactionUtil.handle(() -> {
+                counts[0] = (Number) ThreadLocalContext.get().getEntityManager().createNativeQuery(
+                        "select count(*) from T_DOCUMENT where DOC_TITLE_C = :title")
+                        .setParameter("title", subject).getSingleResult();
+                counts[1] = (Number) ThreadLocalContext.get().getEntityManager().createNativeQuery(
+                        "select count(*) from T_DOCUMENT_TAG where DOT_IDTAG_C = :tagId and DOT_DELETEDATE_D is null")
+                        .setParameter("tagId", tagId).getSingleResult();
+            });
+            Assertions.assertEquals(1, counts[0].intValue(), "the message is imported");
+            Assertions.assertEquals(0, counts[1].intValue(), "no link to the deleted tag");
         } finally {
             greenMail.stop();
         }

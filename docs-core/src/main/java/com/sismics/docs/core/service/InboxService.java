@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -724,7 +725,10 @@ public class InboxService extends AbstractScheduledService {
 
         // Update tags
         if (!tagsFound.isEmpty()) {
-            new TagDao().updateTagList(document.getId(), tagsFound);
+            Set<String> goneTagIds = new TagDao().updateTagList(document.getId(), tagsFound);
+            if (!goneTagIds.isEmpty()) {
+                log.warn("Inbox tags no longer exist, document {} imported without them: {}", document.getId(), goneTagIds);
+            }
         }
 
         // Raise a document created event

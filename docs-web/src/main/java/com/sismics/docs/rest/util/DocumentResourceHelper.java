@@ -254,7 +254,10 @@ public final class DocumentResourceHelper {
             }
             // Only remove links to tags the acting user can see; tags invisible to them (e.g. an owner's
             // private tag on a shared document) must be preserved.
-            tagDao.updateTagList(documentId, tagSet, visibleTagIdSet);
+            Set<String> goneTagIdSet = tagDao.updateTagList(documentId, tagSet, visibleTagIdSet);
+            if (!goneTagIdSet.isEmpty()) {
+                throw new ClientException("TagNotFound", MessageFormat.format("Tag not found: {0}", goneTagIdSet.iterator().next()));
+            }
         }
     }
 

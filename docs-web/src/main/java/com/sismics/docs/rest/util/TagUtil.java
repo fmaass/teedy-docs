@@ -5,7 +5,10 @@ import com.sismics.docs.core.dao.TagDao;
 import com.sismics.docs.core.dao.criteria.TagCriteria;
 import com.sismics.docs.core.dao.dto.TagDto;
 import com.sismics.docs.core.util.ConfigUtil;
+import com.sismics.rest.exception.ClientException;
+import jakarta.ws.rs.NotFoundException;
 
+import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,6 +29,32 @@ public class TagUtil {
      * Marker on a tag search term that stands for any run of characters, the empty run included.
      */
     private static final char WILDCARD = '*';
+
+    /**
+     * Holds a tag and its parent-to-be against a concurrent tag merge for the rest of the
+     * transaction, and refuses when either is gone. Both are locked in one ascending-id statement,
+     * the order the merge takes its tags in, so the two queue up rather than deadlock. Call it
+     * before loading either tag, so that what is read afterwards is what the merge left.
+     *
+     * @param tagId Tag about to be edited
+     * @param parentId Its parent after the edit, or null for none
+     * @throws NotFoundException when the tag does not exist or is deleted
+     * @throws ClientException when the parent does not exist or is deleted
+     */
+    public static void lockForEdit(String tagId, String parentId) {
+        Set<String> tagIds = new HashSet<>();
+        tagIds.add(tagId);
+        if (parentId != null) {
+            tagIds.add(parentId);
+        }
+        Set<String> live = new TagDao().lockLiveForLinking(tagIds);
+        if (!live.contains(tagId)) {
+            throw new NotFoundException();
+        }
+        if (parentId != null && !live.contains(parentId)) {
+            throw new ClientException("ParentNotFound", MessageFormat.format("Parent not found: {0}", parentId));
+        }
+    }
 
     /**
      * Recursively find children of a tag.

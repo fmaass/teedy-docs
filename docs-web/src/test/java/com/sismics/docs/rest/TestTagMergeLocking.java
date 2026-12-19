@@ -102,4 +102,27 @@ public class TestTagMergeLocking extends BaseTransactionalTest {
         expected.sort(null);
         Assertions.assertEquals(expected, TagMergeUtil.lockAffectedDocuments(List.of(sourceId)));
     }
+
+    /**
+     * A caller that still names a merged-away tag — read before the merge, like the tags an inbox
+     * pass collected at its start — links nothing to it, and every other tag is linked and kept.
+     */
+    @Test
+    public void testAStaleTagIsSkippedAndTheOthersAreLinked() throws Exception {
+        String userId = createUser("tagmerge_lock_stale").getId();
+        String sourceId = createTag("LockStaleSource", userId);
+        String targetId = createTag("LockStaleTarget", userId);
+        String keptId = createTag("LockStaleKept", userId);
+        String addedId = createTag("LockStaleAdded", userId);
+        String documentId = createDocument("Tagged from a stale read", userId);
+        TagDao tagDao = new TagDao();
+        tagDao.updateTagList(documentId, Set.of(keptId));
+        TagMergeUtil.execute(TagMergeUtil.validate(List.of(sourceId), targetId, null), List.of(userId), userId);
+
+        tagDao.updateTagList(documentId, Set.of(keptId, addedId, sourceId));
+
+        Assertions.assertEquals(0, liveLinks(documentId, sourceId), "no link to the merged-away tag");
+        Assertions.assertEquals(1, liveLinks(documentId, keptId));
+        Assertions.assertEquals(1, liveLinks(documentId, addedId));
+    }
 }

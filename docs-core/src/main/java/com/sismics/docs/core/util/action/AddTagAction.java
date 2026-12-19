@@ -1,6 +1,5 @@
 package com.sismics.docs.core.util.action;
 
-import com.google.common.collect.Sets;
 import com.sismics.docs.core.dao.TagDao;
 import com.sismics.docs.core.dao.criteria.TagCriteria;
 import com.sismics.docs.core.dao.dto.DocumentDto;
@@ -29,12 +28,9 @@ public class AddTagAction extends TagAction {
             return;
         }
 
-        List<TagDto> tagDtoList = tagDao.findByCriteria(new TagCriteria().setDocumentId(documentDto.getId()), null);
-        Set<String> tagIdSet = Sets.newHashSet(tagAddDtoList.get(0).getId());
-        for (TagDto tagDto : tagDtoList) {
-            tagIdSet.add(tagDto.getId());
-        }
-
-        tagDao.updateTagList(documentDto.getId(), tagIdSet);
+        // Add only, with no existing link removable: synchronizing to a list read here would drop
+        // the target a concurrent tag merge has just put on the document. A tag merged away in the
+        // meantime is skipped like one that was already deleted above.
+        tagDao.updateTagList(documentDto.getId(), Set.of(tagAddDtoList.get(0).getId()), Set.of());
     }
 }

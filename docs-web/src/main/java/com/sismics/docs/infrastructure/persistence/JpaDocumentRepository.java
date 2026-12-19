@@ -372,7 +372,11 @@ public class JpaDocumentRepository implements DocumentRepository {
             }
             tagSet.add(tagId);
         }
-        tagDao.updateTagList(documentId, tagSet, visibleTagIdSet);
+        Set<String> goneTagIdSet = tagDao.updateTagList(documentId, tagSet, visibleTagIdSet);
+        if (!goneTagIdSet.isEmpty()) {
+            throw new DocumentValidationException("TagNotFound",
+                    MessageFormat.format("Tag not found: {0}", goneTagIdSet.iterator().next()));
+        }
     }
 
     /**
