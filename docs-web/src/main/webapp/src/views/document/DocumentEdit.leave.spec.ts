@@ -429,6 +429,16 @@ describe('what counts as unsaved', () => {
   })
 })
 
+describe('a load that is answered by something else', () => {
+  it('is a failed load: no form of defaults is left that could overwrite the document', async () => {
+    await open('/settings/account', '/document')
+    handlers['GET /document/doc-a'] = () => '<html></html>'
+    await go(A)
+    expect(address()).toBe('/document')
+    expect(questions()).toBe(0)
+  })
+})
+
 describe('a load that is still under way', () => {
   it('cannot take the user back from the page opened meanwhile', async () => {
     const answer = pending()
@@ -1027,6 +1037,68 @@ describe('saving', () => {
       handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [TAGS[0], AUTO] })
       await save()
       expect(tagsSent()).toEqual([{ tags: ['tag-auto'], reset: null }])
+    })
+
+    it.each([['<html></html>'], [{}], [{ tags: null }]])('are not at risk when the answer is %j', async (answer) => {
+      await open(ADD)
+      await typeTitle('New')
+      await pickTags('tag-1')
+      await saveWithOneFileFailing()
+      handlers['GET /document/doc-new'] = () => answer
+      await pickTags()
+      await save()
+      expect(tagsSent()).toEqual([])
+      expect(address()).toBe(ADD)
+      expect(leavingTheTabIsStopped()).toBe(true)
+      handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [TAGS[0], AUTO] })
+      await save()
+      expect(tagsSent()).toEqual([{ tags: ['tag-auto'], reset: null }])
+    })
+
+    describe('and a number still being typed', () => {
+      async function typeDigit(digit: string) {
+        const amount = app.get('#meta-m1').element as HTMLInputElement
+        amount.focus()
+        await settle()
+        amount.dispatchEvent(
+          new KeyboardEvent('keypress', { key: digit, code: `Digit${digit}`, bubbles: true, cancelable: true }),
+        )
+        await settle()
+        expect(amount.value).toBe(digit)
+      }
+      beforeEach(async () => {
+        handlers['GET /metadata'] = () => ({ metadata: [{ id: 'm1', name: 'Amount', type: 'INTEGER' }] })
+        await open(ADD)
+        await typeTitle('New')
+        await saveWithOneFileFailing()
+        await pickTags('tag-1')
+      })
+
+      it('is sent when it was typed before saving', async () => {
+        handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [AUTO] })
+        await typeDigit('7')
+        await save()
+        expect(updates.map((u) => u.getAll('metadata_value'))).toEqual([['7']])
+        expect(tagsSent()).toEqual([{ tags: ['tag-1', 'tag-auto'], reset: null }])
+        expect(address()).toBe('/document/view/doc-new/content')
+      })
+
+      it('is unsaved when it was typed while the tags were read', async () => {
+        const current = pending()
+        handlers['GET /document/doc-new'] = () => current.promise
+        await save()
+        await typeDigit('7')
+        await typeTitle('Newer')
+        current.resolve(stored('doc-new', { tags: [AUTO] }))
+        await settle()
+        expect(updates.map((u) => [u.get('title'), u.getAll('metadata_value')])).toEqual([['New', []]])
+        expect(questions(), 'the redirect would drop it').toBe(1)
+        await keepEditing()
+        await typeTitle('New')
+        expect(leavingTheTabIsStopped(), 'the number alone').toBe(true)
+        await save()
+        expect(updates[1].getAll('metadata_value')).toEqual(['7'])
+      })
     })
 
     it('are read before the retry, which is not sent any more once the user has left', async () => {

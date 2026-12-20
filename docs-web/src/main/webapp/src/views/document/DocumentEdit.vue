@@ -218,8 +218,11 @@ function comparableFields(fields: Partial<DocumentForm>): Record<string, unknown
   )
 }
 
+// What the fields show, a number still being typed included.
+const enteredMetadata = () => ({ ...metadataValues.value, ...typedNumbers.value })
+
 function comparableMetadata() {
-  const values = { ...metadataValues.value, ...typedNumbers.value }
+  const values = enteredMetadata()
   return buildMetadataParams(metadataDefinitions.value, values, metadataSetIds.value).map(({ id }) => [
     id,
     shown(values[id]),
@@ -293,7 +296,7 @@ async function initFromRoute() {
     try {
       const { data } = await getDocument(props.id, true)
       if (gen !== initGen) return
-      const storedTags = data.tags?.map((t) => t.id) || []
+      const storedTags = tagIdsOf(data)
       // Saving replaces the whole list, so tags chosen before the stored ones were on screen add to them.
       form.value.tags = [...new Set([...storedTags, ...form.value.tags])]
       fillForm({
@@ -484,8 +487,25 @@ function confirmDeleteExisting(file: AttachedFile) {
   })
 }
 
-// `currentTags`: what the document has now, when that may be more than the form knows.
-function buildDocParams(currentTags = knownTags) {
+// A proxy can answer with a page of its own. Read as a document without tags, it would make the next save
+// remove the ones that are there.
+function tagIdsOf(document: { tags?: Array<{ id: string }> }): string[] {
+  if (!Array.isArray(document.tags)) throw new Error('The answer is not a document')
+  return document.tags.map((tag) => tag.id)
+}
+
+// `current`: what the document has now, when that may be more than the form knows.
+function setTagParams(params: URLSearchParams, chosen: string[], current = knownTags) {
+  params.delete('tags')
+  // Null leaves the stored tags alone, and so does an empty list on its own: removing the last one
+  // needs the sentinel (as for the metadata in buildDocParams).
+  const tags = tagsToSend(chosen, knownTags, current)
+  tags?.forEach((tagId) => params.append('tags', tagId))
+  if (tags?.length === 0) params.set('tags_reset', 'true')
+  else params.delete('tags_reset')
+}
+
+function buildDocParams() {
   const params = new URLSearchParams()
   const date = form.value.create_date ?? new Date()
   const fields: Record<string, string> = {
@@ -503,11 +523,7 @@ function buildDocParams(currentTags = knownTags) {
   if (form.value.coverage) fields.coverage = form.value.coverage
   if (form.value.rights) fields.rights = form.value.rights
   Object.entries(fields).forEach(([k, v]) => params.append(k, v))
-  // Null leaves the stored tags alone, and so does an empty list on its own: removing the last one
-  // needs the sentinel (as for the metadata below).
-  const tags = tagsToSend(form.value.tags, knownTags, currentTags)
-  tags?.forEach((tagId) => params.append('tags', tagId))
-  if (tags?.length === 0) params.append('tags_reset', 'true')
+  setTagParams(params, form.value.tags)
   for (const r of loadedRelations.value) params.append('relations', r.id)
   // The backend preserves relations on an omitted `relations` param, so an edit-save
   // with zero surviving outgoing relations must send the clear-all sentinel (mirrors
@@ -519,7 +535,7 @@ function buildDocParams(currentTags = knownTags) {
   // Only submit fields the user actually set — an unset numeric/date field sent as a
   // blank pair makes the backend reject the whole save; an unset boolean must not
   // silently become "false".
-  const metaParams = buildMetadataParams(metadataDefinitions.value, metadataValues.value, metadataSetIds.value)
+  const metaParams = buildMetadataParams(metadataDefinitions.value, enteredMetadata(), metadataSetIds.value)
   for (const meta of metaParams) {
     params.append('metadata_id', meta.id)
     params.append('metadata_value', meta.value)
@@ -548,17 +564,18 @@ async function handleSubmit() {
   // — and never re-creates the document on retry.
   let documentPersisted = false
   try {
-    let currentTags = knownTags
-    const savedId = props.id ?? createdId.value
-    // Read only when needed, because reading a document counts as opening it.
-    if (savedHere && savedId && tagsToSend(form.value.tags, knownTags, knownTags)) {
-      const { data } = await getDocument(savedId, false)
-      if (!run.mayGoOn()) return
-      currentTags = data.tags?.map((t) => t.id) || []
-    }
-    const params = buildDocParams(currentTags)
+    // Taken together and before anything is awaited: what is recorded as saved below has to be what was
+    // sent, and whatever is entered from here on is not.
+    const params = buildDocParams()
     const submitted = editableValues()
     const submittedTags = [...form.value.tags]
+    const savedId = props.id ?? createdId.value
+    // Read only when needed, because reading a document counts as opening it.
+    if (savedHere && savedId && tagsToSend(submittedTags, knownTags, knownTags)) {
+      const { data } = await getDocument(savedId, false)
+      if (!run.mayGoOn()) return
+      setTagParams(params, submittedTags, tagIdsOf(data))
+    }
     let resultId: string
 
     if (isEdit.value && props.id) {
