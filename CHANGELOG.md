@@ -33,6 +33,7 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
 - If one file failed to upload and you removed it from the list, saving again uploaded the previously successful files a second time. Teedy now skips files that have already been uploaded.
 - In dark mode, the code samples in the search help and the controls and links in the description editor were hard to read. On phones, the pinned quick filter had a light bar. These elements now use the colours of the dark theme.
 - After switching themes, some parts of the page did not appear as intended until you reloaded it. The new theme now takes effect consistently without a reload.
+- The numbers in the tag tree now match the document list when a tag with sub-tags is selected or excluded. The list already counted the sub-tags in, but the numbers looked only at the tag itself. They can therefore change after the update.
 
 ## [3.8.11] - 2026-12-19
 

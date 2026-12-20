@@ -5,6 +5,7 @@ import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
 import jakarta.ws.rs.client.Entity;
 import jakarta.ws.rs.core.Form;
+import jakarta.ws.rs.core.Response;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -14,6 +15,13 @@ import java.util.Date;
  * Test tag facets and stats endpoints.
  */
 public class TestTagFacetResource extends BaseJerseyTest {
+    @Test
+    public void facetsRequireLogin() {
+        try (Response response = target().path("/tag/facets").request().get()) {
+            Assertions.assertEquals(403, response.getStatus());
+        }
+    }
+
     @Test
     public void testTagFacets() {
         String adminToken = adminToken();
@@ -530,7 +538,7 @@ public class TestTagFacetResource extends BaseJerseyTest {
             Assertions.assertNotEquals(tagA2, b);
         }
 
-        // B pivoting facets on A's invisible tag must leak nothing (AND path: getCoOccurringTagCounts + countDocumentsWithAllTags)
+        // B pivoting facets on A's invisible tag must leak nothing in AND mode.
         JsonObject andFacets = target().path("/tag/facets")
                 .queryParam("tags", tagA1)
                 .request()
@@ -539,7 +547,7 @@ public class TestTagFacetResource extends BaseJerseyTest {
         Assertions.assertEquals(0, andFacets.getInt("total"));
         Assertions.assertTrue(andFacets.getJsonObject("facets").isEmpty());
 
-        // OR path pivoted on A's invisible tag: getCoOccurringTagCountsOr + countDocumentsWithAnyTag
+        // OR must not fall back to the unfiltered counts either.
         JsonObject orFacets = target().path("/tag/facets")
                 .queryParam("tags", tagA1)
                 .queryParam("mode", "or")

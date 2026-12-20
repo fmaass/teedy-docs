@@ -80,8 +80,7 @@ public class TagDao {
 
     /**
      * Normalises AND ACL-scopes a caller-supplied exclude list: only tags the caller can
-     * READ may act as exclusions (same visibility rule as selected tags, via
-     * {@link #filterVisibleTagIds}). Excluding an unreadable tag must be a silent no-op —
+     * READ may act as exclusions. Excluding an unreadable tag must be a silent no-op —
      * otherwise the resulting count delta would disclose that an invisible tag is attached
      * to documents in the caller's result set. Returns null when nothing survives.
      */
@@ -837,7 +836,7 @@ public class TagDao {
      */
     @SuppressWarnings("unchecked")
     public Map<String, Long> getTagDocumentCounts(List<String> targetIdList, List<String> excludeTagIds) {
-        return rowsToCountMap(tagDocumentQuery(targetIdList, excludeTagIds, false).getResultList());
+        return rowsToCountMap(tagDocumentQuery(targetIdList, excludeTagIds, List.of(), false).getResultList());
     }
 
     /**
@@ -849,17 +848,38 @@ public class TagDao {
      * @param excludeTagIds Tag IDs whose documents are left out (null/empty = none)
      * @return Map of tag ID to the IDs of the active documents carrying it
      */
-    @SuppressWarnings("unchecked")
     public Map<String, Set<String>> getTagDocumentIds(List<String> targetIdList, List<String> excludeTagIds) {
-        return rowsToDocumentSets(tagDocumentQuery(targetIdList, excludeTagIds, true).getResultList());
+        return getTagDocumentIds(targetIdList, excludeTagIds, List.of());
     }
 
-    private Query tagDocumentQuery(List<String> targetIdList, List<String> excludeTagIds, boolean pairs) {
+    /**
+     * Return direct tag assignments on documents carrying at least one tag from each
+     * scope. The caller builds scopes from the readable tags returned by {@link #findByCriteria}.
+     * An empty scope is unsatisfiable, unlike no selection.
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Set<String>> getTagDocumentIds(List<String> targetIdList, List<String> excludeTagIds,
+                                                      List<Set<String>> requiredScopes) {
+        if (requiredScopes.stream().anyMatch(Set::isEmpty)) {
+            return Map.of();
+        }
+        return rowsToDocumentSets(tagDocumentQuery(targetIdList, excludeTagIds, requiredScopes, true).getResultList());
+    }
+
+    private Query tagDocumentQuery(List<String> targetIdList, List<String> excludeTagIds,
+                                   List<Set<String>> requiredScopes, boolean pairs) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         boolean acl = isAclScoped(targetIdList);
         List<String> excludeIds = visibleExcludeIds(excludeTagIds, targetIdList);
         StringBuilder sb = new StringBuilder(pairs ? PAIR_SELECT : COUNT_SELECT);
         appendFacetBase(sb, acl, excludeIds);
+        // Scopes can overlap: a single child assignment can satisfy both child and parent.
+        for (int i = 0; i < requiredScopes.size(); i++) {
+            sb.append("and exists (select 1 from T_DOCUMENT_TAG dt2 " +
+                    "where dt2.DOT_IDDOCUMENT_C = dt.DOT_IDDOCUMENT_C " +
+                    "and dt2.DOT_DELETEDATE_D is null " +
+                    "and dt2.DOT_IDTAG_C in (:scope").append(i).append(")) ");
+        }
         if (!pairs) {
             sb.append(COUNT_GROUP_BY);
         }
@@ -870,230 +890,9 @@ public class TagDao {
         if (excludeIds != null) {
             q.setParameter("excludeTagIds", excludeIds);
         }
-        return q;
-    }
-
-    /**
-     * Returns tags that co-occur with the given selected tags, with document counts.
-     * Used for faceted tag navigation.
-     *
-     * @param selectedTagIds List of currently selected tag IDs
-     * @return Map of tag ID to document count (excludes already-selected tags)
-     */
-    public Map<String, Long> getCoOccurringTagCounts(List<String> selectedTagIds, List<String> targetIdList) {
-        return getCoOccurringTagCounts(selectedTagIds, targetIdList, null);
-    }
-
-    /**
-     * Returns tags that co-occur (AND logic) with the given selected tags, optionally
-     * excluding documents that carry any of the excluded tag IDs.
-     *
-     * @param selectedTagIds List of currently selected tag IDs
-     * @param targetIdList Caller ACL target list (null/admin = unscoped)
-     * @param excludeTagIds Tag IDs whose documents are excluded from the counts (null/empty = none)
-     * @return Map of tag ID to document count (excludes already-selected tags)
-     */
-    @SuppressWarnings("unchecked")
-    public Map<String, Long> getCoOccurringTagCounts(List<String> selectedTagIds, List<String> targetIdList, List<String> excludeTagIds) {
-        if (selectedTagIds == null || selectedTagIds.isEmpty()) {
-            return getTagDocumentCounts(targetIdList, excludeTagIds);
+        for (int i = 0; i < requiredScopes.size(); i++) {
+            q.setParameter("scope" + i, requiredScopes.get(i));
         }
-        Query q = coOccurringQuery(selectedTagIds, targetIdList, excludeTagIds, false);
-        return q == null ? new HashMap<>() : rowsToCountMap(q.getResultList());
-    }
-
-    /**
-     * Same matching documents as {@link #getCoOccurringTagCounts(List, List, List)} (AND logic), but
-     * returns which documents carry each tag rather than how many — the selected tags INCLUDED:
-     * a selected child's documents still belong to its unselected parent's subtree, so the caller
-     * unions first and drops the selected tags from its result afterwards.
-     *
-     * @param selectedTagIds List of currently selected tag IDs
-     * @param targetIdList Caller ACL target list (null/admin = unscoped)
-     * @param excludeTagIds Tag IDs whose documents are left out (null/empty = none)
-     * @return Map of tag ID to document IDs, selected tags included
-     */
-    @SuppressWarnings("unchecked")
-    public Map<String, Set<String>> getCoOccurringTagDocumentIds(List<String> selectedTagIds, List<String> targetIdList, List<String> excludeTagIds) {
-        if (selectedTagIds == null || selectedTagIds.isEmpty()) {
-            return getTagDocumentIds(targetIdList, excludeTagIds);
-        }
-        Query q = coOccurringQuery(selectedTagIds, targetIdList, excludeTagIds, true);
-        return q == null ? new HashMap<>() : rowsToDocumentSets(q.getResultList());
-    }
-
-    /**
-     * The AND co-occurrence query, or null when no document can qualify.
-     */
-    private Query coOccurringQuery(List<String> selectedTagIds, List<String> targetIdList, List<String> excludeTagIds, boolean pairs) {
-        // AND semantics: an invisible selected tag means the caller cannot match on it,
-        // so no document qualifies and no co-occurring tag should be returned.
-        List<String> visibleSelected = filterVisibleTagIds(selectedTagIds, targetIdList);
-        if (visibleSelected.size() < selectedTagIds.size()) {
-            return null;
-        }
-
-        EntityManager em = ThreadLocalContext.get().getEntityManager();
-        boolean acl = isAclScoped(targetIdList);
-        List<String> excludeIds = visibleExcludeIds(excludeTagIds, targetIdList);
-        StringBuilder sb = new StringBuilder(pairs ? PAIR_SELECT : COUNT_SELECT);
-        appendFacetBase(sb, acl, excludeIds);
-        if (!pairs) {
-            sb.append("and dt.DOT_IDTAG_C not in (:selectedTagIds) ");
-        }
-        sb.append("and dt.DOT_IDDOCUMENT_C in (" +
-                "  select dt2.DOT_IDDOCUMENT_C from T_DOCUMENT_TAG dt2 " +
-                "  where dt2.DOT_IDTAG_C in (:selectedTagIds) " +
-                "  and dt2.DOT_DELETEDATE_D is null " +
-                "  group by dt2.DOT_IDDOCUMENT_C " +
-                "  having count(distinct dt2.DOT_IDTAG_C) = :selectedCount" +
-                ") ");
-        if (!pairs) {
-            sb.append(COUNT_GROUP_BY);
-        }
-        Query q = em.createNativeQuery(sb.toString());
-        if (acl) {
-            q.setParameter("targetIdList", targetIdList);
-        }
-        if (excludeIds != null) {
-            q.setParameter("excludeTagIds", excludeIds);
-        }
-        q.setParameter("selectedTagIds", selectedTagIds);
-        q.setParameter("selectedCount", (long) selectedTagIds.size());
-        return q;
-    }
-
-    /**
-     * Counts documents matching all the given tags (AND logic).
-     *
-     * @param tagIds Tag IDs
-     * @return Number of matching documents
-     */
-    public long countDocumentsWithAllTags(List<String> tagIds, List<String> targetIdList) {
-        return countDocumentsWithAllTags(tagIds, targetIdList, null);
-    }
-
-    /**
-     * Counts documents matching all the given tags (AND logic), optionally excluding
-     * documents that carry any of the excluded tag IDs.
-     *
-     * @param tagIds Tag IDs
-     * @param targetIdList Caller ACL target list (null/admin = unscoped)
-     * @param excludeTagIds Tag IDs whose documents are excluded from the count (null/empty = none)
-     * @return Number of matching documents
-     */
-    public long countDocumentsWithAllTags(List<String> tagIds, List<String> targetIdList, List<String> excludeTagIds) {
-        if (tagIds == null || tagIds.isEmpty()) {
-            return 0;
-        }
-        // AND semantics: if any selected tag is not visible to the caller, no document matches.
-        if (filterVisibleTagIds(tagIds, targetIdList).size() < tagIds.size()) {
-            return 0;
-        }
-        EntityManager em = ThreadLocalContext.get().getEntityManager();
-        List<String> excludeIds = visibleExcludeIds(excludeTagIds, targetIdList);
-        StringBuilder sb = new StringBuilder(
-                "select count(*) from (" +
-                "  select dt.DOT_IDDOCUMENT_C from T_DOCUMENT_TAG dt " +
-                "  join T_DOCUMENT d on d.DOC_ID_C = dt.DOT_IDDOCUMENT_C and d.DOC_DELETEDATE_D is null " +
-                "  where dt.DOT_IDTAG_C in (:tagIds) and dt.DOT_DELETEDATE_D is null ");
-        if (excludeIds != null) {
-            sb.append(excludeDocPredicate("dt.DOT_IDDOCUMENT_C"));
-        }
-        sb.append("  group by dt.DOT_IDDOCUMENT_C " +
-                "  having count(distinct dt.DOT_IDTAG_C) = :tagCount" +
-                ") c");
-        Query q = em.createNativeQuery(sb.toString());
-        q.setParameter("tagIds", tagIds);
-        q.setParameter("tagCount", (long) tagIds.size());
-        if (excludeIds != null) {
-            q.setParameter("excludeTagIds", excludeIds);
-        }
-        return ((Number) q.getSingleResult()).longValue();
-    }
-
-    /**
-     * Returns tags that co-occur with any of the given selected tags (OR logic).
-     *
-     * @param selectedTagIds List of currently selected tag IDs
-     * @return Map of tag ID to document count (excludes already-selected tags)
-     */
-    public Map<String, Long> getCoOccurringTagCountsOr(List<String> selectedTagIds, List<String> targetIdList) {
-        return getCoOccurringTagCountsOr(selectedTagIds, targetIdList, null);
-    }
-
-    /**
-     * Returns tags that co-occur (OR logic) with any of the given selected tags, optionally
-     * excluding documents that carry any of the excluded tag IDs.
-     *
-     * @param selectedTagIds List of currently selected tag IDs
-     * @param targetIdList Caller ACL target list (null/admin = unscoped)
-     * @param excludeTagIds Tag IDs whose documents are excluded from the counts (null/empty = none)
-     * @return Map of tag ID to document count (excludes already-selected tags)
-     */
-    @SuppressWarnings("unchecked")
-    public Map<String, Long> getCoOccurringTagCountsOr(List<String> selectedTagIds, List<String> targetIdList, List<String> excludeTagIds) {
-        if (selectedTagIds == null || selectedTagIds.isEmpty()) {
-            return getTagDocumentCounts(targetIdList, excludeTagIds);
-        }
-        Query q = coOccurringOrQuery(selectedTagIds, targetIdList, excludeTagIds, false);
-        return q == null ? new HashMap<>() : rowsToCountMap(q.getResultList());
-    }
-
-    /**
-     * Same matching documents as {@link #getCoOccurringTagCountsOr(List, List, List)} (OR logic), but
-     * returns which documents carry each tag rather than how many — the selected tags INCLUDED:
-     * a selected child's documents still belong to its unselected parent's subtree, so the caller
-     * unions first and drops the selected tags from its result afterwards.
-     *
-     * @param selectedTagIds List of currently selected tag IDs
-     * @param targetIdList Caller ACL target list (null/admin = unscoped)
-     * @param excludeTagIds Tag IDs whose documents are left out (null/empty = none)
-     * @return Map of tag ID to document IDs, selected tags included
-     */
-    @SuppressWarnings("unchecked")
-    public Map<String, Set<String>> getCoOccurringTagDocumentIdsOr(List<String> selectedTagIds, List<String> targetIdList, List<String> excludeTagIds) {
-        if (selectedTagIds == null || selectedTagIds.isEmpty()) {
-            return getTagDocumentIds(targetIdList, excludeTagIds);
-        }
-        Query q = coOccurringOrQuery(selectedTagIds, targetIdList, excludeTagIds, true);
-        return q == null ? new HashMap<>() : rowsToDocumentSets(q.getResultList());
-    }
-
-    /**
-     * The OR co-occurrence query, or null when no document can qualify.
-     */
-    private Query coOccurringOrQuery(List<String> selectedTagIds, List<String> targetIdList, List<String> excludeTagIds, boolean pairs) {
-        // OR semantics: pivot only on selected tags the caller can see; invisible ones are dropped.
-        List<String> visibleSelected = filterVisibleTagIds(selectedTagIds, targetIdList);
-        if (visibleSelected.isEmpty()) {
-            return null;
-        }
-
-        EntityManager em = ThreadLocalContext.get().getEntityManager();
-        boolean acl = isAclScoped(targetIdList);
-        List<String> excludeIds = visibleExcludeIds(excludeTagIds, targetIdList);
-        StringBuilder sb = new StringBuilder(pairs ? PAIR_SELECT : COUNT_SELECT);
-        appendFacetBase(sb, acl, excludeIds);
-        if (!pairs) {
-            sb.append("and dt.DOT_IDTAG_C not in (:selectedTagIds) ");
-        }
-        sb.append("and dt.DOT_IDDOCUMENT_C in (" +
-                "  select dt2.DOT_IDDOCUMENT_C from T_DOCUMENT_TAG dt2 " +
-                "  where dt2.DOT_IDTAG_C in (:selectedTagIds) " +
-                "  and dt2.DOT_DELETEDATE_D is null " +
-                ") ");
-        if (!pairs) {
-            sb.append(COUNT_GROUP_BY);
-        }
-        Query q = em.createNativeQuery(sb.toString());
-        if (acl) {
-            q.setParameter("targetIdList", targetIdList);
-        }
-        if (excludeIds != null) {
-            q.setParameter("excludeTagIds", excludeIds);
-        }
-        q.setParameter("selectedTagIds", visibleSelected);
         return q;
     }
 
@@ -1135,50 +934,4 @@ public class TagDao {
         }
         return result;
     }
-
-    /**
-     * Counts documents matching any of the given tags (OR logic).
-     *
-     * @param tagIds Tag IDs
-     * @return Number of matching documents
-     */
-    public long countDocumentsWithAnyTag(List<String> tagIds, List<String> targetIdList) {
-        return countDocumentsWithAnyTag(tagIds, targetIdList, null);
-    }
-
-    /**
-     * Counts documents matching any of the given tags (OR logic), optionally excluding
-     * documents that carry any of the excluded tag IDs.
-     *
-     * @param tagIds Tag IDs
-     * @param targetIdList Caller ACL target list (null/admin = unscoped)
-     * @param excludeTagIds Tag IDs whose documents are excluded from the count (null/empty = none)
-     * @return Number of matching documents
-     */
-    public long countDocumentsWithAnyTag(List<String> tagIds, List<String> targetIdList, List<String> excludeTagIds) {
-        if (tagIds == null || tagIds.isEmpty()) {
-            return 0;
-        }
-        // OR semantics: count only over selected tags the caller can see.
-        List<String> visibleTagIds = filterVisibleTagIds(tagIds, targetIdList);
-        if (visibleTagIds.isEmpty()) {
-            return 0;
-        }
-        EntityManager em = ThreadLocalContext.get().getEntityManager();
-        List<String> excludeIds = visibleExcludeIds(excludeTagIds, targetIdList);
-        StringBuilder sb = new StringBuilder(
-                "select count(distinct dt.DOT_IDDOCUMENT_C) from T_DOCUMENT_TAG dt " +
-                "join T_DOCUMENT d on d.DOC_ID_C = dt.DOT_IDDOCUMENT_C and d.DOC_DELETEDATE_D is null " +
-                "where dt.DOT_IDTAG_C in (:tagIds) and dt.DOT_DELETEDATE_D is null ");
-        if (excludeIds != null) {
-            sb.append(excludeDocPredicate("dt.DOT_IDDOCUMENT_C"));
-        }
-        Query q = em.createNativeQuery(sb.toString());
-        q.setParameter("tagIds", visibleTagIds);
-        if (excludeIds != null) {
-            q.setParameter("excludeTagIds", excludeIds);
-        }
-        return ((Number) q.getSingleResult()).longValue();
-    }
 }
-
