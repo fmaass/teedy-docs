@@ -75,19 +75,20 @@ test('an admin sees a cross-user feed that filters narrow and pages older', asyn
   // exercises the `user` filter at the same time.
   await page.locator('.history-filter-user').fill(username)
   await page.locator('.history-filter-user').press('Enter')
-  await expect.poll(async () => historyRows(page).count()).toBeGreaterThan(0)
-  const otherAuthors = await page.locator('.p-datatable tbody tr td:nth-child(2)').allTextContents()
-  // An admin CAN see another user's rows — the whole point of the global feed.
-  expect(new Set(otherAuthors.map((a) => a.trim()))).toEqual(new Set([username]))
+  // An admin CAN see another user's rows — the whole point of the global feed. Polled as a whole:
+  // while the filtered feed loads, the table has one body row that only says it is empty, so a row
+  // count would be satisfied before any author is there.
+  await expect.poll(async () => {
+    const authors = await page.locator('.p-datatable tbody tr td:nth-child(2)').allTextContents()
+    return [...new Set(authors.map((a) => a.trim()))]
+  }).toEqual([username])
   await page.locator('.history-clear-filters').click()
 
   // A class filter NARROWS the feed: only Document rows remain, and the entity column proves it.
   await page.locator('.history-filter-class').click()
   await page.getByRole('option', { name: 'Document', exact: true }).click()
-  await expect(page.locator('.activity-class').first()).toBeVisible()
-  const classCells = await page.locator('.activity-class').allTextContents()
-  expect(classCells.length).toBeGreaterThan(0)
-  expect(new Set(classCells)).toEqual(new Set(['Document']))
+  await expect.poll(async () => [...new Set(await page.locator('.activity-class').allTextContents())])
+    .toEqual(['Document'])
 
   // "Load older" pages the FILTERED stream: the class filter still holds after appending.
   const loadOlder = page.locator('.activity-load-older')
