@@ -121,6 +121,11 @@ const pageSizes = PAGE_SIZE_OPTIONS.map((value) => ({ label: String(value), valu
 .wf-filter-row > * {
   flex-shrink: 0;
 }
+/* Three labelled choices are wider than a very narrow window; they wrap rather than run out of it. */
+.view-mode-toggle {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 
 @media (max-width: 1023px) {
   .address-bar {
