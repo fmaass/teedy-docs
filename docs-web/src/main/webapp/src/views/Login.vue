@@ -199,7 +199,8 @@ watch(
 const signingOut = ref(false)
 
 async function retrySignOut() {
-  if (signingOut.value) return
+  // Nor while the documents open: the session would end under them.
+  if (signingOut.value || opening.value) return
   signingOut.value = true
   let logoutUrl: string | null = null
   try {
@@ -319,6 +320,7 @@ async function handleForgot() {
         <Button
           v-if="signedIn === 'somebody'"
           :label="t('ui.back_to_documents')"
+          :disabled="signingOut"
           severity="secondary"
           text
           class="w-full"

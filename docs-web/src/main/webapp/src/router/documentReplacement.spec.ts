@@ -31,8 +31,8 @@ import AppHeader from '../components/AppHeader.vue'
 
 type UserResponse = Awaited<ReturnType<typeof getCurrentUser>>
 const asUser = (username: string) =>
-  ({ data: { anonymous: false, username, base_functions: [], groups: [] } }) as unknown as UserResponse
-const nobody = { data: { anonymous: true } } as unknown as UserResponse
+  ({ status: 200, data: { anonymous: false, username, base_functions: [], groups: [] } }) as unknown as UserResponse
+const nobody = { status: 200, data: { anonymous: true } } as unknown as UserResponse
 const outage = { response: { status: 503 } }
 
 const serverSays = (answer: UserResponse) => vi.mocked(getCurrentUser).mockResolvedValue(answer)
@@ -332,8 +332,16 @@ describe('a sign-out the server did not confirm', () => {
     'a rate limit': () => Promise.reject({ response: { status: 429 } }),
     'another refusal': () => Promise.reject({ response: { status: 404 } }),
     'a lost connection': () => Promise.reject(new Error('network down')),
-    'a page instead of the answer': () => Promise.resolve({ data: '<html></html>' }),
-    'an answer without the fact': () => Promise.resolve({ data: {} }),
+    'a page instead of the answer': () => Promise.resolve({ status: 200, data: '<html></html>' }),
+    'an answer without the fact': () => Promise.resolve({ status: 200, data: {} }),
+    'an answer a proxy changed': () => Promise.resolve({ status: 203, data: { anonymous: true } }),
+    // The server checks the token only for a session that is open.
+    'a refused CSRF token': () =>
+      Promise.reject({
+        response: { status: 403, data: { type: 'CsrfError', message: 'CSRF validation failed' } },
+      }),
+    // Two valid sign-ins for different accounts, for example.
+    'a 401': () => Promise.reject({ response: { status: 401, data: { type: 'AuthenticationConflict' } } }),
   }
   const asked = (name: string) =>
     vi.mocked(getCurrentUser).mockImplementation(inconclusive[name as keyof typeof inconclusive] as never)
@@ -351,12 +359,22 @@ describe('a sign-out the server did not confirm', () => {
     expectForm(wrapper)
   })
 
-  it.each([401, 403])('%i to that question is the answer that nobody is', async (status) => {
-    expectForm(
-      await signOutFails(failures['a gateway error'], () =>
-        vi.mocked(getCurrentUser).mockRejectedValue({ response: { status } }),
-      ),
+  it('does not open the documents while a retry is under way', async () => {
+    const wrapper = await signOutFails(failures['a gateway error'], () => serverSays(asUser('alice')))
+    const back = () => wrapper.findAll('button').find((b) => b.text() === en.ui.back_to_documents)!
+    let answer: () => void = () => {}
+    vi.mocked(apiLogout).mockImplementation(
+      () => new Promise((resolve) => (answer = () => resolve({ data: {} } as Awaited<ReturnType<typeof apiLogout>>))),
     )
+    await retry(wrapper)
+    expect(back().attributes('disabled')).toBeDefined()
+    await back().trigger('click')
+    await settle()
+    expect(router.currentRoute.value.name).toBe('login')
+    serverSays(nobody)
+    answer()
+    await settle()
+    expectForm(wrapper)
   })
 
   it('a retry that succeeds without ending the sign-in keeps the warning, and the documents stay reachable', async () => {
