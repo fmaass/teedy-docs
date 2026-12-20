@@ -17,7 +17,7 @@ lists its endpoints) and the examples below complement the interactive reference
 
 ## Authentication
 
-Two mechanisms authenticate an API request:
+Three mechanisms authenticate an API request:
 
 ### Session cookie
 
@@ -36,6 +36,17 @@ Authorization: Bearer tdapi_<your-key>
 
 An API key acts as the creating user and has exactly that user's permissions. The
 raw key is shown **only once** at creation — store it securely.
+
+### Device token (for native apps)
+
+Servers that list `device-tokens` under [Optional features](#optional-features) accept the token of a
+signed-in device:
+
+```
+Authorization: Bearer tddev_<token>
+```
+
+It expires and can be revoked; see [Device tokens](authentication.md#6-device-tokens).
 
 ## Request format
 
@@ -109,6 +120,7 @@ available.
 
 | Name | Meaning |
 |------|---------|
+| `device-tokens` | API requests may authenticate with the token of a signed-in device. See [Device tokens](authentication.md#6-device-tokens). |
 | `typed-api` | The server's own API document, `/apidoc/openapi.json`, marks the operations whose responses it describes in full. See [Typed responses](#typed-responses). |
 
 ## Typed responses

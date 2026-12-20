@@ -4,6 +4,7 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.sismics.docs.core.dao.OidcStateDao;
 import com.sismics.docs.core.dao.UserDao;
+import com.sismics.docs.core.model.jpa.AuthenticationToken;
 import com.sismics.docs.core.model.jpa.OidcState;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.util.context.ThreadLocalContext;
@@ -169,6 +170,10 @@ public class TestOidcCallbackFlow extends BaseJerseyTest {
         Assertions.assertTrue(userInfoCalled.get(), "UserInfo must be consulted for the missing email");
         Assertions.assertTrue(resp.getCookies().containsKey("auth_token"),
                 "a successful login must set the auth_token session cookie");
+        Date signInDate = inTx(() -> ThreadLocalContext.get().getEntityManager()
+                .find(AuthenticationToken.class, resp.getCookies().get("auth_token").getValue()).getSignInDate());
+        Assertions.assertNotNull(signInDate, "the session must carry the date of the sign-in");
+        Assertions.assertTrue(signInDate.getTime() > System.currentTimeMillis() - 60_000);
 
         User u = lookupBySub("https://iss.mock.example", subject);
         Assertions.assertNotNull(u, "user must be provisioned");

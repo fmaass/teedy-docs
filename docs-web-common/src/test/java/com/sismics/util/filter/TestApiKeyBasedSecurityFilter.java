@@ -22,6 +22,8 @@ public class TestApiKeyBasedSecurityFilter {
     public void ignoresNonApiKeyCredentials() {
         // Not a tdapi_* token: not our credential.
         Assertions.assertNull(ApiKeyBasedSecurityFilter.extractApiKey("Bearer someoauthtoken"));
+        // A device token belongs to another filter, so it is never looked up as an API key.
+        Assertions.assertNull(ApiKeyBasedSecurityFilter.extractApiKey("Bearer tddev_" + "0123456789abcdef".repeat(4)));
         // Different scheme.
         Assertions.assertNull(ApiKeyBasedSecurityFilter.extractApiKey("Basic dGRhcGlfYWJj"));
         // No scheme / malformed.

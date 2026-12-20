@@ -17,7 +17,7 @@ external URLs correctly, always set `DOCS_BASE_URL`.
 | `DOCS_GLOBAL_QUOTA` | Cluster-wide cap on total storage across all users; the running total counts physical bytes on disk, including files retained for soft-deleted (ghost) users after a reassign-delete. Also seeds the default per-user quota for auto-provisioned (OIDC) accounts | — |
 | `DOCS_MAX_UPLOAD_SIZE` | Maximum accepted upload size, in bytes | `524288000` (500 MB) |
 | `DOCS_BCRYPT_WORK` | Bcrypt work factor for password hashing (`4`–`31`); applied to new users and password changes. High values slow login/user creation | `10` |
-| `DOCS_SESSION_LIFETIME_DAYS` | Days before login sessions expire. Missing/malformed/non-positive values fall back to the default | `90` |
+| `DOCS_SESSION_LIFETIME_DAYS` | Days before login sessions and [device tokens](authentication.md#6-device-tokens) expire. Missing/malformed/non-positive values fall back to the default | `90` |
 | `DOCS_LOGIN_MAX_ATTEMPTS` | Failed login attempts before temporary lockout starts | `5` |
 | `DOCS_LOGIN_LOCKOUT_SECONDS` | Base lockout duration in seconds; repeated failures apply exponential backoff capped at 15 minutes | `60` |
 | `APPDATA` | Windows AppData directory, used to resolve the default data dir when `docs.home` is unset | — |

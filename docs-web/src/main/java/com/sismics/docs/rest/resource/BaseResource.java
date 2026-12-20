@@ -83,11 +83,24 @@ public abstract class BaseResource {
     }
     
     /**
-     * Checks if the user has a base function. Throw an exception if the check fails.
-     * 
+     * @return True if a device token authenticated the request
+     */
+    protected boolean isDeviceTokenRequest() {
+        return SecurityFilter.MECHANISM_DEVICE_TOKEN.equals(request.getAttribute(SecurityFilter.AUTH_MECHANISM_ATTRIBUTE));
+    }
+
+    /**
+     * Checks if the request may use a base function. Throw an exception if the check fails.
+     *
+     * <p>A device token never has the administrator right: a lost device must not be enough to take over the
+     * server, or to set up an access that outlives the revocation of the device.</p>
+     *
      * @param baseFunction Base function to check
      */
     void checkBaseFunction(BaseFunction baseFunction) {
+        if (baseFunction == BaseFunction.ADMIN && isDeviceTokenRequest()) {
+            throw new ForbiddenClientException();
+        }
         if (!hasBaseFunction(baseFunction)) {
             throw new ForbiddenClientException();
         }

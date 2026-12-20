@@ -150,7 +150,7 @@ public class UserResource extends BaseResource {
      * @apiName PostUser
      * @apiGroup User
      * @apiParam {String{8..50}} password Password
-     * @apiParam {String{1..100}} email E-mail
+     * @apiParam {String{1..100}} email E-mail; refused when the request authenticates with a device token
      * @apiParam {String} locale Preferred UI locale code (e.g. de, zh_CN); must be a supported SPA locale
      * @apiParam {String} dark_mode Preferred dark-mode flag; must be "true" or "false", or exactly the empty string to clear the stored preference
      * @apiSuccess {String} status Status OK
@@ -173,6 +173,11 @@ public class UserResource extends BaseResource {
         @FormParam("locale") String locale,
         @FormParam("dark_mode") String darkMode) {
         if (!authenticate() || principal.isGuest()) {
+            throw new ForbiddenClientException();
+        }
+        // The address receives the password recovery mail, so whoever changes it can take over the account. A
+        // lost device must not be enough for that.
+        if (email != null && isDeviceTokenRequest()) {
             throw new ForbiddenClientException();
         }
 
@@ -296,6 +301,8 @@ public class UserResource extends BaseResource {
                 .setLongLasted(longLasted)
                 .setIp(StringUtils.abbreviate(ip, 45))
                 .setUserAgent(StringUtils.abbreviate(request.getHeader("user-agent"), 1000))
+                // The user did not sign in again
+                .setSignInDate(existing.getSignInDateOrCreationDate())
                 // Stamp the AUTHORITATIVE post-bump epoch, read fresh from the row (scalar) in this same
                 // transaction. The self password-change bumped the epoch just before this rotation; the
                 // native bump does not refresh the in-memory user entity, so stamping its cached (pre-bump)
@@ -565,6 +572,7 @@ public class UserResource extends BaseResource {
             .setLongLasted(longLasted)
             .setIp(StringUtils.abbreviate(ip, 45))
             .setUserAgent(StringUtils.abbreviate(request.getHeader("user-agent"), 1000))
+            .setSignInDate(new Date())
             // Proof-time stamp: the epoch of the user the authenticating transaction just validated (also
             // covers the guest branch, which resolved the guest via getActiveByUsername into this same user).
             .setCredentialEpoch(user.getCredentialEpoch());
@@ -671,7 +679,7 @@ public class UserResource extends BaseResource {
      * @apiName DeleteUser
      * @apiGroup User
      * @apiSuccess {String} status Status OK
-     * @apiError (client) ForbiddenError Access denied or the user cannot be deleted
+     * @apiError (client) ForbiddenError Access denied, a device token, or the user cannot be deleted
      * @apiPermission user
      * @apiVersion 1.5.0
      *
@@ -680,6 +688,10 @@ public class UserResource extends BaseResource {
     @DELETE
     public Response delete() {
         if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        // Revoking a lost device does not bring the account back, so the device must not be enough to delete it.
+        if (isDeviceTokenRequest()) {
             throw new ForbiddenClientException();
         }
 
@@ -1408,7 +1420,7 @@ public class UserResource extends BaseResource {
      * @apiSuccess {String} secret Pending secret TOTP seed to initiate the algorithm
      * @apiSuccess {String} issuer Issuer label for the otpauth:// URI (the application name)
      * @apiSuccess {String} account Account label for the otpauth:// URI (the username)
-     * @apiError (client) ForbiddenError Access denied, connected as guest, or an external-origin account
+     * @apiError (client) ForbiddenError Access denied, connected as guest, an external-origin account, or a device token
      * @apiError (client) TotpAlreadyEnabled TOTP is already active; disable it first
      * @apiPermission user
      * @apiVersion 1.5.0
@@ -1419,6 +1431,10 @@ public class UserResource extends BaseResource {
     @Path("enable_totp")
     public Response enableTotp() {
         if (!authenticate() || principal.isGuest()) {
+            throw new ForbiddenClientException();
+        }
+        // A second factor stays after the device is revoked and locks the user out of the password login.
+        if (isDeviceTokenRequest()) {
             throw new ForbiddenClientException();
         }
         // An external-origin account delegates MFA to its identity provider and must never hold a native
@@ -1458,7 +1474,7 @@ public class UserResource extends BaseResource {
      * @apiParam {String} code TOTP validation code
      * @apiGroup User
      * @apiSuccess {String} status Status OK
-     * @apiError (client) ForbiddenError The validation code is not valid, access denied, guest, or external-origin
+     * @apiError (client) ForbiddenError The validation code is not valid, access denied, guest, external-origin, or a device token
      * @apiError (client) RateLimited Too many attempts
      * @apiError (client) NoPendingTotp There is no pending enrollment to activate
      * @apiPermission user
@@ -1471,6 +1487,10 @@ public class UserResource extends BaseResource {
     @Path("totp/activate")
     public Response activateTotp(@FormParam("code") String validationCodeStr) {
         if (!authenticate() || principal.isGuest()) {
+            throw new ForbiddenClientException();
+        }
+        // Before the attempt is counted, so that a device cannot use up the user's attempts either.
+        if (isDeviceTokenRequest()) {
             throw new ForbiddenClientException();
         }
         if (AuthenticationUtil.isExternalOrigin(principal.getId())) {
@@ -1599,7 +1619,7 @@ public class UserResource extends BaseResource {
      * @apiGroup User
      * @apiParam {String{1..100}} password Password
      * @apiSuccess {String} status Status OK
-     * @apiError (client) ForbiddenError Access denied or connected as guest
+     * @apiError (client) ForbiddenError Access denied, connected as guest, or a device token
      * @apiError (client) ValidationError Validation error
      * @apiPermission user
      * @apiVersion 1.5.0
@@ -1611,6 +1631,10 @@ public class UserResource extends BaseResource {
     @Path("disable_totp")
     public Response disableTotp(@FormParam("password") String password) {
         if (!authenticate() || principal.isGuest()) {
+            throw new ForbiddenClientException();
+        }
+        // Before the password is checked, so that a stolen token cannot be used to guess it here.
+        if (isDeviceTokenRequest()) {
             throw new ForbiddenClientException();
         }
         

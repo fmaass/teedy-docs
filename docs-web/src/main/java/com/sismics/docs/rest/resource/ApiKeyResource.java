@@ -80,6 +80,11 @@ public class ApiKeyResource extends BaseResource {
             throw new ForbiddenClientException();
         }
 
+        // An API key never expires and would outlive the revocation of the device that created it.
+        if (isDeviceTokenRequest()) {
+            throw new ForbiddenClientException();
+        }
+
         if (name == null || name.isBlank() || name.length() > 100) {
             throw new ClientException("ValidationError", "name is required and must be <= 100 characters");
         }

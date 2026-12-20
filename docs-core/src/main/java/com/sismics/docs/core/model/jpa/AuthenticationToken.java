@@ -55,6 +55,13 @@ public class AuthenticationToken {
     private Date creationDate;
 
     /**
+     * When the user signed in. A renewed or rotated session keeps it. Null for a session from before this
+     * date was stored; see {@link #getSignInDateOrCreationDate()}.
+     */
+    @Column(name = "AUT_SIGNINDATE_D")
+    private Date signInDate;
+
+    /**
      * Last connection date using this token.
      */
     @Column(name = "AUT_LASTCONNECTIONDATE_D")
@@ -128,6 +135,19 @@ public class AuthenticationToken {
     public AuthenticationToken setCreationDate(Date creationDate) {
         this.creationDate = creationDate;
         return this;
+    }
+
+    public Date getSignInDate() {
+        return signInDate;
+    }
+
+    public AuthenticationToken setSignInDate(Date signInDate) {
+        this.signInDate = signInDate;
+        return this;
+    }
+
+    public Date getSignInDateOrCreationDate() {
+        return signInDate == null ? creationDate : signInDate;
     }
 
     public Date getLastConnectionDate() {

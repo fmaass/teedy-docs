@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Teedy API",
-    "description": "REST API for Teedy (sismics/docs). All endpoints are under `/api`. Authenticate with a session cookie (obtained via `POST /user/login`) or an API key sent as `Authorization: Bearer tdapi_<hex>`. Mutations use `application/x-www-form-urlencoded` bodies unless noted (file upload uses `multipart/form-data`).",
+    "description": "REST API for Teedy (sismics/docs). All endpoints are under `/api`. Authenticate with a session cookie (obtained via `POST /user/login`) or an API key sent as `Authorization: Bearer tdapi_<hex>`. Servers with the capability `device-tokens` also accept a device token sent as `Authorization: Bearer tddev_<hex>`; it never has administrator rights, so every administrator endpoint answers 403. Mutations use `application/x-www-form-urlencoded` bodies unless noted (file upload uses `multipart/form-data`).",
     "version": "3.8.11"
   },
   "servers": [
@@ -139,7 +139,7 @@
             "description": "ValidationError: limit is not an integer"
           },
           "403": {
-            "description": "Access denied (not an administrator)"
+            "description": "Access denied (not an administrator, or a device token)"
           }
         }
       }
@@ -263,6 +263,7 @@
           "apikey"
         ],
         "summary": "Create an API key",
+        "description": "Refused with 403 when a device token authenticates the request.",
         "operationId": "put_apikey",
         "requestBody": {
           "content": {
@@ -3360,7 +3361,7 @@
             "description": "Success"
           },
           "403": {
-            "description": "Not authenticated, or a non-owner without the ADMIN base function attempting to withdraw a published filter"
+            "description": "Not authenticated, or a non-owner without the ADMIN base function attempting to withdraw a published filter; a device token never has it"
           },
           "404": {
             "description": "Unknown id, or another user's unpublished filter"
@@ -4104,7 +4105,7 @@
             "description": "ValidationError when the name is missing or too long; NoImageProvided when no image was sent; InvalidImageType when the content is neither a PNG nor an SVG; InvalidImageContent when an SVG carries scripting or external references; PayloadTooLarge when the image exceeds 32 KiB"
           },
           "403": {
-            "description": "Not authenticated, or not an administrator"
+            "description": "Not authenticated, or not an administrator; a device token never has administrator rights"
           },
           "500": {
             "description": "CopyError when the icon could not be written to the icon store"
@@ -4134,7 +4135,7 @@
             "description": "Success: how many tags were left with no icon. Document types using the icon lose it too, but are not counted"
           },
           "403": {
-            "description": "Not authenticated, or not an administrator"
+            "description": "Not authenticated, or not an administrator; a device token never has administrator rights"
           },
           "404": {
             "description": "The icon does not exist"
@@ -4540,7 +4541,8 @@
                     "type": "string"
                   },
                   "email": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "Refused with 403 when a device token authenticates the request"
                   },
                   "locale": {
                     "type": "string",
@@ -4575,6 +4577,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "403": {
+            "description": "Access denied, also when a device token authenticates the request"
           }
         }
       },
@@ -4643,6 +4648,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "403": {
+            "description": "Not authenticated, or the caller does not have the ADMIN base function; a device token never has it"
           }
         }
       },
@@ -4679,7 +4687,7 @@
             "description": "ReassignRequired when the departing user still owns documents or tags and no target was supplied; ValidationError when the supplied target is empty, inactive, unknown, or is the departing user itself; UserNotFound when no active user has this username; ForbiddenError when the target of the deletion is the guest user or an administrator"
           },
           "403": {
-            "description": "Not authenticated, or the caller does not have the ADMIN base function"
+            "description": "Not authenticated, or the caller does not have the ADMIN base function; a device token never has it"
           }
         }
       },
@@ -4825,6 +4833,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "403": {
+            "description": "Not authenticated, or the caller does not have the ADMIN base function; a device token never has it"
           }
         }
       }
@@ -4970,6 +4981,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "403": {
+            "description": "Access denied, also when a device token authenticates the request or the account signs in through OIDC or LDAP"
           }
         }
       }
@@ -4998,6 +5012,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "403": {
+            "description": "The code is not valid, or access denied, also when a device token authenticates the request or the account signs in through OIDC or LDAP"
           }
         }
       }
@@ -5054,6 +5071,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "403": {
+            "description": "Access denied or wrong password, also when a device token authenticates the request"
           }
         }
       }
@@ -5751,6 +5771,12 @@
         "scheme": "bearer",
         "bearerFormat": "tdapi",
         "description": "API key: Authorization: Bearer tdapi_<hex>."
+      },
+      "deviceTokenAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "tddev",
+        "description": "Token of a signed-in device: Authorization: Bearer tddev_<64 hex digits>. A token that is unknown, revoked or expired, or whose user is disabled or has changed the password, gets 401."
       }
     },
     "schemas": {
@@ -6791,6 +6817,9 @@
     },
     {
       "apiKeyAuth": []
+    },
+    {
+      "deviceTokenAuth": []
     }
   ]
 }

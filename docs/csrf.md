@@ -22,7 +22,8 @@ Teedy sits behind a trusted authenticating proxy, the proxy-asserted
 to issue an authenticated state-changing request using those ambient credentials
 without ever reading them. **API keys are exempt**: a `Authorization: Bearer
 tdapi_<hex>` credential is non-ambient (a browser never attaches it on its own),
-so an API client cannot be CSRF'd and is never evaluated.
+so an API client cannot be CSRF'd and is never evaluated. The same holds for a
+device token (`Authorization: Bearer tddev_<hex>`).
 
 ## Where the filter runs
 
@@ -31,8 +32,9 @@ authenticated principal and the proven authentication mechanism are already
 installed on the request. From `WEB-INF/web.xml`, the `/api/*` filter order is:
 
     corsFilter → requestContextFilter
-      → apiKeyBasedSecurityFilter → tokenBasedSecurityFilter
-      → headerBasedSecurityFilter → csrfFilter → Jersey
+      → apiKeyBasedSecurityFilter → deviceTokenSecurityFilter
+      → tokenBasedSecurityFilter → headerBasedSecurityFilter
+      → csrfFilter → Jersey
 
 ### Credential precedence (explicit-scheme-first)
 
@@ -43,9 +45,12 @@ and the CSRF filter keys its proof off the resulting mechanism:
    header that resolves to no key is an **invalid explicit credential**: it is
    rejected with `401` and terminates the chain — it never falls through to cookie
    auth. A valid key installs an api-key principal (CSRF-exempt).
-2. **Session cookie** (`tokenBasedSecurityFilter`). An absent/unknown/expired
+2. **Device token** (`deviceTokenSecurityFilter`). Every `Bearer tddev_*` that does
+   not authenticate is rejected with `401`, also one of a disabled user. A valid
+   token is CSRF-exempt.
+3. **Session cookie** (`tokenBasedSecurityFilter`). An absent/unknown/expired
    cookie is not a rejection; it falls through to anonymous.
-3. **Trusted header** (`headerBasedSecurityFilter`). Only honoured when the request
+4. **Trusted header** (`headerBasedSecurityFilter`). Only honoured when the request
    comes from a configured trusted proxy (fail-closed otherwise); `admin` is never
    assumable via header.
 

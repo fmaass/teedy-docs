@@ -85,6 +85,13 @@ public class LoginThrottleStore {
         return INSTANCE;
     }
 
+    /**
+     * @return failed attempts before a dimension locks
+     */
+    public int getMaxAttempts() {
+        return maxAttempts;
+    }
+
     private static LoginThrottleStore fromEnvironment() {
         int maxAttempts = readIntEnv("DOCS_LOGIN_MAX_ATTEMPTS", 5, 1, 10_000);
         long baseLockoutMs = readIntEnv("DOCS_LOGIN_LOCKOUT_SECONDS", 60, 1, 86_400) * 1000L;

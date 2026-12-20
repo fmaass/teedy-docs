@@ -680,6 +680,7 @@ public class OidcResource extends BaseResource {
                     .setIp(StringUtils.abbreviate(ip, 45))
                     .setUserAgent(StringUtils.abbreviate(request.getHeader("user-agent"), 1000))
                     .setOidcIdToken(idTokenStr)
+                    .setSignInDate(new Date())
                     // Proof-time stamp: the epoch of the OIDC user loaded/provisioned in this transaction.
                     .setCredentialEpoch(user.getCredentialEpoch());
             String tokenValue = authTokenDao.create(authToken);

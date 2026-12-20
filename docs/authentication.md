@@ -362,6 +362,68 @@ admin session (this lives in the admin user management; see
 [RECOVERY.md](../RECOVERY.md) for the exact steps). The user can then log in and
 re-enrol.
 
+## 6. Device tokens
+
+A native app holds one token per device instead of a session cookie and sends it with
+every API request:
+
+```
+Authorization: Bearer tddev_<64 hex digits>
+```
+
+The token acts as its user, but it **never has administrator rights**, also when the user
+is an administrator. Administration needs a browser session or an API key. No CSRF token is
+needed. The server stores only a SHA-256 hash of the token.
+
+This version accepts device tokens but has no endpoint that issues one yet.
+
+### When a token ends
+
+| Limit | Applies to | Counts from |
+|-------|------------|-------------|
+| Idle limit | Every token | The last stored use, or the creation of a token never used |
+| Sign-in limit | Tokens of OIDC and LDAP accounts | The browser sign-in that led to the token, whatever the use since. After it, the user signs in again, and only then does the identity provider decide about the account |
+
+Both last one session lifetime, `DOCS_SESSION_LIFETIME_DAYS` (90 days by default). A token
+exactly at a limit is expired. The last use is stored to the minute, after a request that
+succeeded.
+
+The limits are computed from the stored dates on every request. If you change
+`DOCS_SESSION_LIFETIME_DAYS`, the new value applies to existing tokens after the restart. A
+longer lifetime can therefore **make an expired token valid again** if it was not revoked. A
+session cookie already in a browser keeps the `Max-Age` it was set with.
+
+A token also ends when it is revoked, when the user's password changes, and when the user is
+disabled or deleted. Enabling the user again does not bring it back.
+
+A device token that is not valid gets `401`, even if a valid session cookie comes with it.
+If the cookie belongs to another user, the answer is `401` with the type
+`AuthenticationConflict`, and the audit log records it.
+
+### What a device token may not do
+
+- Create an API key (`PUT /api/apikey` answers `403`). The key would stay valid after the
+  device token is revoked.
+- Change the user's own email address (`POST /api/user` with `email` answers `403`), because
+  the address receives the password recovery mail.
+- Delete the user's own account (`DELETE /api/user` answers `403`), because revoking the device
+  would not bring the account back.
+- Set up two-factor login (`POST /api/user/enable_totp` and `POST /api/user/totp/activate`
+  answer `403`). The new second factor would stay after the device token is revoked and lock
+  the user out of the password login.
+- Turn off two-factor login (`POST /api/user/disable_totp` answers `403`, whatever the
+  password is, so a stolen token cannot be used to guess the password there).
+- Use anything that needs the administrator right (`403`), for example read or change the
+  server settings, or change users and groups. This includes withdrawing a saved filter that
+  another user published. `GET /api/user` still lists the base function `ADMIN`, because it
+  describes the user and not the token.
+
+The user can do all of this in the browser.
+
+Documents and tags are not covered by this. An administrator may use those of every user, and
+so may the administrator's device: while its token is valid, it **can read, change, share and
+delete everybody's documents and tags**.
+
 ## Troubleshooting — why did my login fail?
 
 OIDC is **fail-closed**: any missing or mismatched security value rejects the login

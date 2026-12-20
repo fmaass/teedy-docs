@@ -19,6 +19,7 @@ public final class ServerCapabilities {
 
     private static final ServerCapabilities SERVER = new ServerCapabilities()
             .add("typed-api")
+            .add("device-tokens")
             ;
 
     private final SortedMap<String, BooleanSupplier> conditions = new TreeMap<>();

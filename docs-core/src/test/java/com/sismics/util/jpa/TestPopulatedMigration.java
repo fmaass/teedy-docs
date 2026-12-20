@@ -53,8 +53,9 @@ public class TestPopulatedMigration {
      * + saved-filter publication column 067 + tag-name whitespace repair 068
      * + tag icon column &amp; T_TAG_ICON 069 + T_TAG_SYNONYM tag-synonym table 070
      * + comparable number column on T_DOCUMENT_METADATA 071
-     * + document-type tables &amp; T_DOCUMENT.DOC_IDTYPE_C 072). */
-    private static final int TARGET_VERSION = 72;
+     * + document-type tables &amp; T_DOCUMENT.DOC_IDTYPE_C 072
+     * + session sign-in date column &amp; T_DEVICE_TOKEN &amp; T_DEVICE_CODE 073). */
+    private static final int TARGET_VERSION = 73;
 
     /** Version the fixture is seeded at (before the retirements). */
     private static final int SEED_VERSION = 36;
@@ -983,6 +984,16 @@ public class TestPopulatedMigration {
         Assertions.assertEquals(1, count(connection, "T_DOCUMENT", "DOC_ID_C = 'doc-1' and DOC_IDTYPE_C is null"),
                 "072 must leave an existing document without a type");
 
+        // 5a-073. Migration 073 added the sign-in date of a session and the two tables of the device
+        //         sign-in. Both tables arrive empty, and an existing session keeps no date.
+        assertDeviceTables(connection);
+        Assertions.assertEquals(1, count(connection, "T_AUTHENTICATION_TOKEN",
+                        "AUT_ID_C = 'session-1' and AUT_CREATIONDATE_D = timestamp '2026-01-02 03:04:05'"),
+                "an existing session must keep its creation date");
+        Assertions.assertEquals(1, count(connection, "T_AUTHENTICATION_TOKEN",
+                        "AUT_ID_C = 'session-1' and AUT_SIGNINDATE_D is null"),
+                "073 must not invent a sign-in date for an existing session");
+
         // 5b. The workflow/vocabulary tables were dropped by 037/038 (wiping the old rows) and then
         //     REINSTATED empty by 042. The data-loss guardrail is that the OLD seed rows did not
         //     survive the drop: the tables exist again but the retired rows are gone.
@@ -1329,14 +1340,17 @@ public class TestPopulatedMigration {
         migrateAgain(connection, TARGET_VERSION);
         assertDocumentTypeRowsUntouched(connection);
         try (Statement s = connection.createStatement()) {
-            s.executeUpdate("update T_CONFIG set CFG_VALUE_C = '" + (TARGET_VERSION - 1) + "' where CFG_ID_C = 'DB_VERSION'");
+            s.executeUpdate("update T_CONFIG set CFG_VALUE_C = '" + (DOCUMENT_TYPE_VERSION - 1) + "' where CFG_ID_C = 'DB_VERSION'");
         }
         connection.commit();
-        migrateAgain(connection, TARGET_VERSION - 1);
+        migrateAgain(connection, DOCUMENT_TYPE_VERSION - 1);
         assertDocumentTypeRowsUntouched(connection);
 
         connection.commit();
     }
+
+    /** The migration that creates the document types. Fixed, so that later migrations do not move the retry past it. */
+    private static final int DOCUMENT_TYPE_VERSION = 72;
 
     /** Seeds a type in use by the retained document, and proves what its constraints refuse. */
     private static void assertDocumentTypeConstraints(Connection connection) throws Exception {
@@ -2142,6 +2156,67 @@ public class TestPopulatedMigration {
         return sb.toString();
     }
 
+    /** The migration that creates the device tables. */
+    private static final int DEVICE_VERSION = 73;
+
+    private static void assertDeviceTables(Connection connection) throws Exception {
+        Assertions.assertTrue(columnExists(connection, "T_AUTHENTICATION_TOKEN", "AUT_SIGNINDATE_D"),
+                "073 must add the AUT_SIGNINDATE_D column to T_AUTHENTICATION_TOKEN");
+        Assertions.assertEquals(0, count(connection, "T_DEVICE_TOKEN", "1 = 1"), "073 must not seed any device token");
+        Assertions.assertEquals(0, count(connection, "T_DEVICE_CODE", "1 = 1"), "073 must not seed any device code");
+        Assertions.assertTrue(indexExists(connection, "IDX_DTK_TOKENHASH_C", "T_DEVICE_TOKEN"));
+        Assertions.assertTrue(indexExists(connection, "IDX_DTK_IDUSER_C", "T_DEVICE_TOKEN"));
+        Assertions.assertTrue(indexExists(connection, "IDX_DCD_CODEHASH_C", "T_DEVICE_CODE"));
+    }
+
+    /**
+     * DDL auto-commits on H2, so an upgrade that stopped half-way starts the script again on tables that
+     * already exist.
+     */
+    private static void runDeviceMigrationTwice(Connection connection) throws Exception {
+        buildSchemaToVersion(connection, DEVICE_VERSION);
+        assertDeviceTables(connection);
+
+        DbOpenHelper again = new DbOpenHelper(connection) {
+            @Override
+            public void onCreate() {
+                throw new IllegalStateException("onCreate must not run when DB_VERSION is present");
+            }
+
+            @Override
+            public void onUpgrade(int oldVersion, int newVersion) throws Exception {
+                executeAllScript(DEVICE_VERSION);
+            }
+        };
+        again.open();
+        Assertions.assertTrue(again.getExceptions().isEmpty(), "the second run must not fail");
+        Assertions.assertEquals(DEVICE_VERSION, dbVersion(connection));
+        assertDeviceTables(connection);
+    }
+
+    @Test
+    public void deviceMigrationRunsTwiceH2() throws Exception {
+        try (Connection connection = DriverManager.getConnection(
+                "jdbc:h2:mem:devicemigration;DB_CLOSE_DELAY=-1", "sa", "")) {
+            connection.setAutoCommit(false);
+            runDeviceMigrationTwice(connection);
+        }
+    }
+
+    @Test
+    public void deviceMigrationRunsTwicePostgres() throws Exception {
+        Assumptions.assumeTrue(DockerClientFactory.instance().isDockerAvailable(),
+                "Docker not available; skipping the PostgreSQL flavour of the device-migration test");
+        try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17")) {
+            postgres.start();
+            try (Connection connection = DriverManager.getConnection(
+                    postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())) {
+                connection.setAutoCommit(false);
+                runDeviceMigrationTwice(connection);
+            }
+        }
+    }
+
     /** Read the single statement line of a shipped migration script that starts with the given prefix. */
     private static String migrationLineStartingWith(int version, String prefix) throws Exception {
         // Locale.ROOT: this is a classpath resource path, not human-facing output. A default-locale
@@ -2243,6 +2318,9 @@ public class TestPopulatedMigration {
             // columns have defaults.
             s.executeUpdate("insert into T_USER (USE_ID_C, USE_IDROLE_C, USE_USERNAME_C, USE_PASSWORD_C, USE_EMAIL_C, USE_CREATEDATE_D, USE_PRIVATEKEY_C) values ('u-alice','user','alice','x','alice@localhost',NOW(),'pk-a')");
             s.executeUpdate("insert into T_USER (USE_ID_C, USE_IDROLE_C, USE_USERNAME_C, USE_PASSWORD_C, USE_EMAIL_C, USE_CREATEDATE_D, USE_PRIVATEKEY_C) values ('u-bob','user','bob','x','bob@localhost',NOW(),'pk-b')");
+
+            // A session that is signed in during the upgrade.
+            s.executeUpdate("insert into T_AUTHENTICATION_TOKEN (AUT_ID_C, AUT_IDUSER_C, AUT_LONGLASTED_B, AUT_CREATIONDATE_D) values ('session-1','u-alice',true,timestamp '2026-01-02 03:04:05')");
 
             // Retained document + file owned by alice.
             s.executeUpdate("insert into T_DOCUMENT (DOC_ID_C, DOC_IDUSER_C, DOC_TITLE_C, DOC_CREATEDATE_D, DOC_UPDATEDATE_D, DOC_LANGUAGE_C) values ('doc-1','u-alice','Retained doc',NOW(),NOW(),'eng')");

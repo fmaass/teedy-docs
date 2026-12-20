@@ -60,4 +60,9 @@ public class TestServerCapabilities {
     public void serverOffersTheTypedApi() {
         Assertions.assertTrue(ServerCapabilities.current().contains("typed-api"));
     }
+
+    @Test
+    public void serverAcceptsDeviceTokens() {
+        Assertions.assertTrue(ServerCapabilities.current().contains("device-tokens"));
+    }
 }

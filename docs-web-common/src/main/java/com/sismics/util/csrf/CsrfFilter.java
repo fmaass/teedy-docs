@@ -104,8 +104,9 @@ public class CsrfFilter implements Filter {
         String mechanism = (String) request.getAttribute(SecurityFilter.AUTH_MECHANISM_ATTRIBUTE);
 
         // Only ambient-credential (browser-carried) authenticated requests can be CSRF'd. Anonymous and
-        // API-key requests carry no ambient credential and are exempt.
-        if (!(principalObj instanceof UserPrincipal) || SecurityFilter.MECHANISM_API_KEY.equals(mechanism)) {
+        // API-key or device-token requests carry no ambient credential and are exempt.
+        if (!(principalObj instanceof UserPrincipal) || SecurityFilter.MECHANISM_API_KEY.equals(mechanism)
+                || SecurityFilter.MECHANISM_DEVICE_TOKEN.equals(mechanism)) {
             chain.doFilter(request, response);
             return;
         }

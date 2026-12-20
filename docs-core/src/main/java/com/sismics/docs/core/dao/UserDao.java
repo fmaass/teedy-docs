@@ -789,6 +789,10 @@ public class UserDao {
         q = em.createQuery("delete from AuthenticationToken at where at.userId = :userId");
         q.setParameter("userId", userDb.getId());
         q.executeUpdate();
+        new DeviceTokenDao().deleteAllByUserId(userDb.getId());
+        q = em.createNativeQuery("delete from T_DEVICE_CODE where DCD_IDUSER_C = :userId");
+        q.setParameter("userId", userDb.getId());
+        q.executeUpdate();
 
         // Favorites are private, hard-deletable membership rows: the deleted user's stars are
         // removed outright (there is no soft-delete column, and they must not resurface).

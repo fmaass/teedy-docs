@@ -8,6 +8,7 @@ import com.sismics.docs.core.util.TransactionUtil;
 import com.sismics.docs.rest.util.ClientUtil;
 import com.sismics.util.csrf.CsrfFilter;
 import com.sismics.util.filter.ApiKeyBasedSecurityFilter;
+import com.sismics.util.filter.DeviceTokenSecurityFilter;
 import com.sismics.util.filter.HeaderBasedSecurityFilter;
 import com.sismics.util.filter.RequestContextFilter;
 import com.sismics.util.filter.TokenBasedSecurityFilter;
@@ -173,10 +174,13 @@ public abstract class BaseJerseyTest extends JerseyTest {
         webappContext = context;
         context.addListener("com.sismics.util.listener.IIOProviderContextListener");
         // Mirror the production filter order (web.xml): request context, then the security filters in
-        // explicit-scheme-first precedence (api-key, token-cookie, trusted-header), then the CSRF filter.
+        // explicit-scheme-first precedence (api-key, device-token, token-cookie, trusted-header), then the
+        // CSRF filter.
         context.addFilter("requestContextFilter", RequestContextFilter.class)
                 .addMappingForUrlPatterns(null, "/*");
         context.addFilter("apiKeyBasedSecurityFilter", ApiKeyBasedSecurityFilter.class)
+                .addMappingForUrlPatterns(null, "/*");
+        context.addFilter("deviceTokenSecurityFilter", DeviceTokenSecurityFilter.class)
                 .addMappingForUrlPatterns(null, "/*");
         context.addFilter("tokenBasedSecurityFilter", TokenBasedSecurityFilter.class)
                 .addMappingForUrlPatterns(null, "/*");

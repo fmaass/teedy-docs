@@ -100,11 +100,15 @@ public class AuthenticationTokenDao {
     /**
      * Updates the creation date of a token (used for token rotation / sliding expiry).
      *
+     * <p>The creation date stands for the sign-in date of a session that has none, so the old one becomes its
+     * sign-in date here. Both are assigned in one statement, which reads the row as it was before. The given
+     * token must therefore not be attached: its new creation date would be flushed first.</p>
+     *
      * @param authenticationToken Authentication token with updated creation date
      */
     public void updateCreationDate(AuthenticationToken authenticationToken) {
         StringBuilder sb = new StringBuilder("update T_AUTHENTICATION_TOKEN ato ");
-        sb.append(" set AUT_CREATIONDATE_D = :creationDate ");
+        sb.append(" set AUT_SIGNINDATE_D = coalesce(AUT_SIGNINDATE_D, AUT_CREATIONDATE_D), AUT_CREATIONDATE_D = :creationDate ");
         sb.append(" where ato.AUT_ID_C = :id");
 
         EntityManager em = ThreadLocalContext.get().getEntityManager();

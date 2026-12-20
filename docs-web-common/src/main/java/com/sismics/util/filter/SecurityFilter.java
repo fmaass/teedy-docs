@@ -33,15 +33,15 @@ import com.sismics.docs.core.constant.Constants;
  * An abstract security filter for user authentication, that injects corresponding users into the request.
  * Successfully authenticated users are injected as UserPrincipal, or as AnonymousPrincipal otherwise.
  *
- * <p>Credential precedence (explicit-scheme-first): the filters are ordered api-key, then token-cookie,
- * then trusted-header. The FIRST filter whose credential resolves to an eligible principal installs it.
+ * <p>Credential precedence (explicit-scheme-first): the filters are ordered api-key, then device-token, then
+ * token-cookie, then trusted-header. The FIRST filter whose credential resolves to an eligible principal installs it.
  * Every later filter still PROBES its own credential even when a principal is already installed, so a
  * second, differently-owned credential is not silently ignored: a presented credential resolving to a
  * DIFFERENT principal than the installed one is a conflict — the request is rejected (401) and the
  * conflict is written to the audit log through an independent post-rollback transaction (the 4xx rolls
  * the ambient request transaction back, so the audit insert cannot ride on it). An INVALID api key
  * ({@code Bearer tdapi_*} shaped but not resolvable) is rejected with a 401 by the api-key filter and
- * terminates the chain; an invalid/absent cookie or trusted header simply falls through to anonymous.</p>
+ * terminates the chain, and so is every {@code Bearer tddev_*} that does not authenticate; an invalid/absent cookie or trusted header simply falls through to anonymous.</p>
  *
  * @author pacien
  * @author jtremeaux
@@ -54,7 +54,8 @@ public abstract class SecurityFilter implements Filter {
 
     /**
      * Name of the request attribute recording the proven authentication mechanism (one of
-     * {@link #MECHANISM_TOKEN_COOKIE}, {@link #MECHANISM_API_KEY}, {@link #MECHANISM_TRUSTED_HEADER}).
+     * {@link #MECHANISM_TOKEN_COOKIE}, {@link #MECHANISM_API_KEY}, {@link #MECHANISM_DEVICE_TOKEN},
+     * {@link #MECHANISM_TRUSTED_HEADER}).
      */
     public static final String AUTH_MECHANISM_ATTRIBUTE = "auth_mechanism";
 
@@ -64,6 +65,12 @@ public abstract class SecurityFilter implements Filter {
      * token derivation — reads this attribute rather than re-reading and re-trusting the raw cookie).
      */
     public static final String AUTH_TOKEN_ID_ATTRIBUTE = "auth_token_id";
+
+    /**
+     * Name of the request attribute recording the id of the device token that authenticated the request. Set
+     * only when the device token won.
+     */
+    public static final String DEVICE_TOKEN_ID_ATTRIBUTE = "device_token_id";
 
     /**
      * Name of the request attribute carrying the {@code authorizedEpoch}: the credential epoch of the user
@@ -78,6 +85,7 @@ public abstract class SecurityFilter implements Filter {
 
     public static final String MECHANISM_TOKEN_COOKIE = "token-cookie";
     public static final String MECHANISM_API_KEY = "api-key";
+    public static final String MECHANISM_DEVICE_TOKEN = "device-token";
     public static final String MECHANISM_TRUSTED_HEADER = "trusted-header";
 
     /**
@@ -103,27 +111,33 @@ public abstract class SecurityFilter implements Filter {
         private final Kind kind;
         private final User user;
         private final String authTokenId;
+        private final String deviceTokenId;
 
-        private AuthAttempt(Kind kind, User user, String authTokenId) {
+        private AuthAttempt(Kind kind, User user, String authTokenId, String deviceTokenId) {
             this.kind = kind;
             this.user = user;
             this.authTokenId = authTokenId;
+            this.deviceTokenId = deviceTokenId;
         }
 
         protected static AuthAttempt absent() {
-            return new AuthAttempt(Kind.ABSENT, null, null);
+            return new AuthAttempt(Kind.ABSENT, null, null, null);
         }
 
         protected static AuthAttempt reject() {
-            return new AuthAttempt(Kind.REJECT, null, null);
+            return new AuthAttempt(Kind.REJECT, null, null, null);
         }
 
         protected static AuthAttempt ignore() {
-            return new AuthAttempt(Kind.IGNORE, null, null);
+            return new AuthAttempt(Kind.IGNORE, null, null, null);
         }
 
         protected static AuthAttempt authenticated(User user, String authTokenId) {
-            return new AuthAttempt(Kind.AUTHENTICATED, user, authTokenId);
+            return new AuthAttempt(Kind.AUTHENTICATED, user, authTokenId, null);
+        }
+
+        protected static AuthAttempt authenticatedByDevice(User user, String deviceTokenId) {
+            return new AuthAttempt(Kind.AUTHENTICATED, user, null, deviceTokenId);
         }
     }
 
@@ -237,6 +251,9 @@ public abstract class SecurityFilter implements Filter {
                     request.setAttribute(AUTHORIZED_EPOCH_ATTRIBUTE, attempt.user.getCredentialEpoch());
                     if (attempt.authTokenId != null) {
                         request.setAttribute(AUTH_TOKEN_ID_ATTRIBUTE, attempt.authTokenId);
+                    }
+                    if (attempt.deviceTokenId != null) {
+                        request.setAttribute(DEVICE_TOKEN_ID_ATTRIBUTE, attempt.deviceTokenId);
                     }
                 } else {
                     UserPrincipal installed = (UserPrincipal) request.getAttribute(PRINCIPAL_ATTRIBUTE);

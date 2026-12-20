@@ -258,7 +258,8 @@ public class SavedFilterResource extends BaseResource {
      *
      * <p>Two callers may do this, for different reasons: the OWNER (it is theirs) and an
      * ADMINISTRATOR (governance — the reporter's "curator" who cleans up what the instance is
-     * shown). An administrator explicitly may NOT edit, rename or delete it.</p>
+     * shown), but not with a device token. An administrator explicitly may NOT edit, rename or delete
+     * it.</p>
      *
      * <p>The refusal codes are chosen so neither answer discloses anything the caller did not
      * already know. A PUBLISHED filter is in every user's shared list, so a plain user who tries to
@@ -278,7 +279,7 @@ public class SavedFilterResource extends BaseResource {
 
         SavedFilter filter = SavedFilterUtil.getById(id);
         boolean owner = filter != null && filter.getUserId().equals(principal.getId());
-        boolean admin = hasBaseFunction(BaseFunction.ADMIN);
+        boolean admin = hasBaseFunction(BaseFunction.ADMIN) && !isDeviceTokenRequest();
         if (filter == null || (!owner && !admin && filter.getPublishDate() == null)) {
             throw new NotFoundException();
         }

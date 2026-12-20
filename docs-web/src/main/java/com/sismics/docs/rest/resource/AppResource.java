@@ -1378,6 +1378,11 @@ public class AppResource extends BaseResource {
         log.info("Deleting {} authentication tokens of soft deleted users (AUT_IDUSER_C RESTRICT)", q.executeUpdate());
         q = em.createNativeQuery("delete from T_FAVORITE where FAV_IDUSER_C in (select u.USE_ID_C from T_USER u where u.USE_DELETEDATE_D is not null)");
         log.info("Deleting {} favorites of soft deleted users (FAV_IDUSER_C RESTRICT)", q.executeUpdate());
+        // The device tables have no foreign key, so a row can also belong to a user that is gone entirely.
+        q = em.createNativeQuery("delete from T_DEVICE_TOKEN where DTK_DELETEDATE_D is not null or DTK_IDUSER_C not in (select u.USE_ID_C from T_USER u where u.USE_DELETEDATE_D is null)");
+        log.info("Deleting {} revoked device tokens and device tokens of deleted users", q.executeUpdate());
+        q = em.createNativeQuery("delete from T_DEVICE_CODE where DCD_IDUSER_C not in (select u.USE_ID_C from T_USER u where u.USE_DELETEDATE_D is null)");
+        log.info("Deleting {} device codes of deleted users", q.executeUpdate());
 
         // Clear main-file pointers to soft-deleted files before the file hard-delete
         // (T_DOCUMENT.FK_DOC_IDFILE_C is ON DELETE RESTRICT, so a document still pointing at a

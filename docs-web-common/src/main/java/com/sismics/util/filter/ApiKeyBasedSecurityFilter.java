@@ -74,6 +74,18 @@ public class ApiKeyBasedSecurityFilter extends SecurityFilter {
      * @return the raw API key, or null if this is not a tdapi_* bearer credential
      */
     static String extractApiKey(String header) {
+        return extractBearer(header, API_KEY_PREFIX);
+    }
+
+    /**
+     * Extracts a bearer credential with a certain prefix from an Authorization header; the scheme matches in
+     * any case, the prefix exactly.
+     *
+     * @param header the raw Authorization header value (may be null)
+     * @param prefix what the credential must start with
+     * @return the raw credential, or null if the header carries none of this kind
+     */
+    static String extractBearer(String header, String prefix) {
         if (header == null) {
             return null;
         }
@@ -84,7 +96,7 @@ public class ApiKeyBasedSecurityFilter extends SecurityFilter {
         }
         String scheme = trimmed.substring(0, sp);
         String credential = trimmed.substring(sp + 1).trim();
-        if (!scheme.equalsIgnoreCase("Bearer") || !credential.startsWith(API_KEY_PREFIX)) {
+        if (!scheme.equalsIgnoreCase("Bearer") || !credential.startsWith(prefix)) {
             return null;
         }
         return credential;
