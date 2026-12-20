@@ -108,6 +108,10 @@ function hitsControl(event: Event) {
 .doc-line.is-selected {
   box-shadow: inset 3px 0 0 var(--p-primary-color);
 }
+/* Muted text is readable on the plain background only. */
+.doc-line:is(:hover, .is-selected) :deep(.tag-overflow) {
+  color: var(--p-text-color);
+}
 
 .line-title {
   flex: 1;
