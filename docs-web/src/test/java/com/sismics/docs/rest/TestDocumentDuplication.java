@@ -4,7 +4,6 @@ import com.google.common.io.Resources;
 import com.sismics.docs.core.constant.ConfigType;
 import com.sismics.docs.core.dao.ConfigDao;
 import com.sismics.docs.core.dao.DocumentDao;
-import com.sismics.docs.core.model.context.AppContext;
 import com.sismics.docs.core.service.DocumentDuplicationService;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.docs.core.util.TransactionUtil;
@@ -39,7 +38,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -259,58 +257,6 @@ public class TestDocumentDuplication extends BaseJerseyTest {
     }
 
     /**
-     * The comparable number of a metadata value is stored on create, replaced on update, copied by a
-     * duplicate and removed by a clear.
-     */
-    @Test
-    public void testMetadataNumberFollowsEveryWritePath() {
-        clientUtil.createUser("dup_number");
-        String token = clientUtil.login("dup_number");
-        String adminToken = adminToken();
-        String metadataId = target().path("/metadata").request()
-                .cookie(COOKIE, adminToken)
-                .put(Entity.form(new Form().param("name", "dup-number").param("type", "INTEGER")), JsonObject.class)
-                .getString("id");
-        try {
-            String sourceId = target().path("/document").request()
-                    .cookie(COOKIE, token)
-                    .put(Entity.form(new Form()
-                            .param("title", "WithNumber")
-                            .param("language", "eng")
-                            .param("metadata_id", metadataId)
-                            .param("metadata_value", "41")), JsonObject.class)
-                    .getString("id");
-            Assertions.assertEquals(41d, metadataNumber(sourceId));
-
-            target().path("/document/" + sourceId).request()
-                    .cookie(COOKIE, token)
-                    .post(Entity.form(new Form()
-                            .param("title", "WithNumber")
-                            .param("language", "eng")
-                            .param("metadata_id", metadataId)
-                            .param("metadata_value", "42")), JsonObject.class);
-            Assertions.assertEquals(42d, metadataNumber(sourceId));
-
-            String copyId = target().path("/document/" + sourceId + "/duplicate").request()
-                    .cookie(COOKIE, token)
-                    .post(null, JsonObject.class)
-                    .getString("id");
-            Assertions.assertEquals(42d, metadataNumber(copyId));
-
-            target().path("/document/" + sourceId).request()
-                    .cookie(COOKIE, token)
-                    .post(Entity.form(new Form()
-                            .param("title", "WithNumber")
-                            .param("language", "eng")
-                            .param("metadata_reset", "true")), JsonObject.class);
-            Assertions.assertNull(metadataNumber(sourceId));
-            Assertions.assertEquals(42d, metadataNumber(copyId));
-        } finally {
-            target().path("/metadata/" + metadataId).request().cookie(COOKIE, adminToken).delete(JsonObject.class);
-        }
-    }
-
-    /**
      * Outgoing relations are carried to the copy (#292), incoming ones are not: the copy links to every
      * target the requester can READ — once per target, even where the source carries duplicate rows for
      * one — a target they cannot read is dropped, and no other document's relation list is rewritten.
@@ -466,37 +412,19 @@ public class TestDocumentDuplication extends BaseJerseyTest {
      */
     @Test
     public void testDuplicateMidBatchFailureCompensatesBlobs() throws Exception {
-        assertMidBatchFailureLeavesNothing("dup_comp", "MidBatch", () -> { });
-    }
-
-    /**
-     * The same failure in the first request after a failed warm-up. The duplicate itself then builds the
-     * application context, after it has written the copy, so a startup step that commits would make that
-     * half-finished copy permanent.
-     */
-    @Test
-    public void testDuplicateMidBatchFailureOnAColdStartLeavesNothing() throws Exception {
-        assertMidBatchFailureLeavesNothing("dup_cold", "ColdMidBatch", () -> {
-            AppContext.getInstance().shutDown();
-            Assertions.assertNull(AppContext.peekInstance(), "the duplicate must find no application context");
-        });
-        Assertions.assertNotNull(AppContext.peekInstance(), "the duplicate must have built the application context");
-    }
-
-    private void assertMidBatchFailureLeavesNothing(String userPrefix, String title, Runnable beforeDuplicate) throws Exception {
-        clientUtil.createUser(userPrefix + "_owner");
-        String ownerToken = clientUtil.login(userPrefix + "_owner");
-        clientUtil.createUser(userPrefix + "_reader");
-        String readerToken = clientUtil.login(userPrefix + "_reader");
+        clientUtil.createUser("dup_comp_owner");
+        String ownerToken = clientUtil.login("dup_comp_owner");
+        clientUtil.createUser("dup_comp_reader");
+        String readerToken = clientUtil.login("dup_comp_reader");
 
         String sourceId = target().path("/document").request()
                 .cookie(COOKIE, ownerToken)
-                .put(Entity.form(new Form().param("title", title).param("language", "eng")), JsonObject.class)
+                .put(Entity.form(new Form().param("title", "MidBatch").param("language", "eng")), JsonObject.class)
                 .getString("id");
         String txtId = clientUtil.addFileToDocument(FILE_DOCUMENT_TXT, ownerToken, sourceId);
         String pngId = clientUtil.addFileToDocument(FILE_EINSTEIN_ROOSEVELT_LETTER_PNG, ownerToken, sourceId);
         awaitAsyncQuiescence("source processing must settle");
-        shareRead(sourceId, ownerToken, userPrefix + "_reader");
+        shareRead(sourceId, ownerToken, "dup_comp_reader");
 
         // Delete only the SECOND source blob: its row and stored size survive, so the precheck passes and
         // the failure lands mid-batch — after the first file's blob is already written.
@@ -507,14 +435,13 @@ public class TestDocumentDuplication extends BaseJerseyTest {
         Set<String> blobsBefore = storageBlobNames();
         long readerStorageBefore = storageCurrent(readerToken);
 
-        beforeDuplicate.run();
         Response response = target().path("/document/" + sourceId + "/duplicate").request()
                 .cookie(COOKIE, readerToken)
                 .post(null);
         // An unreadable source blob surfaces as the 500 FileError; the request still rolls back and compensates.
         Assertions.assertEquals(Status.INTERNAL_SERVER_ERROR, Status.fromStatusCode(response.getStatus()));
 
-        Assertions.assertEquals(0, countDocumentsByTitle(title + " (copy)"), "no copy document survives the rollback");
+        Assertions.assertEquals(0, countDocumentsByTitle("MidBatch (copy)"), "no copy document survives the rollback");
         Assertions.assertEquals(readerStorageBefore, storageCurrent(readerToken), "no storage is charged");
         Assertions.assertEquals(blobsBefore, storageBlobNames(), "the already-written blob is compensated, none orphan");
         Assertions.assertEquals(txtChecksumBefore, sha256(DirectoryUtil.getStorageDirectory().resolve(txtId)), "the surviving source blob is untouched");
@@ -720,15 +647,6 @@ public class TestDocumentDuplication extends BaseJerseyTest {
                     .setParameter("to", toDocumentId)
                     .executeUpdate();
         });
-    }
-
-    /** The stored number of the only metadata value on a document. */
-    private Double metadataNumber(String documentId) {
-        AtomicReference<Double> number = new AtomicReference<>();
-        TransactionUtil.handle(() -> number.set((Double) ThreadLocalContext.get().getEntityManager()
-                .createNativeQuery("select DME_NUMBER_N from T_DOCUMENT_METADATA where DME_IDDOCUMENT_C = :id")
-                .setParameter("id", documentId).getSingleResult()));
-        return number.get();
     }
 
     private long countActiveOutgoingRelations(String fromDocumentId) {

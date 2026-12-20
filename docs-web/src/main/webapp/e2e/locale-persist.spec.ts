@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures'
-import { expectResponseOk, login, ROUTE_ROOT, gotoRouteReady, signOut } from './helpers'
+import { login, ROUTE_ROOT, gotoRouteReady } from './helpers'
 
 // #82 regression: a per-user UI language chosen in Settings must be stored SERVER-SIDE and reseed a
 // FRESH device on the next login. Product behaviour proven end-to-end: pick Deutsch, log out, clear
@@ -33,14 +33,10 @@ test.describe('per-user UI language persistence (#82)', () => {
     await expect(page.getByRole('heading', { name: EN_ACCOUNT_TITLE })).toBeVisible()
 
     // Restore the server-side preference to English so later specs see the English baseline.
-    // Registered before the switch it undoes. It signs in itself: the test is signed out for part of
-    // its run, and a failure there would otherwise leave the shared admin in German.
-    cleanup.defer('restore the server-side English locale preference', async () => {
-      const session = await page.request.post('/api/user/login', { form: { username: 'admin', password: 'admin' } })
-      await expectResponseOk(session, 'sign in to restore the locale')
-      const restored = await page.request.post('/api/user', { form: { locale: 'en' } })
-      await expectResponseOk(restored, 'restore the English locale')
-    })
+    // Registered before the switch it undoes, and after the login that authorises the POST.
+    cleanup.defer('restore the server-side English locale preference', () =>
+      page.request.post('/api/user', { form: { locale: 'en' } }),
+    )
     cleanup.defer('restore the on-device English locale', () =>
       page.evaluate(() => localStorage.setItem('teedy-locale', 'en')),
     )
@@ -49,11 +45,9 @@ test.describe('per-user UI language persistence (#82)', () => {
     await page.getByRole('option', { name: 'Deutsch', exact: true }).click()
     await expect(page.getByRole('heading', { name: DE_ACCOUNT_TITLE })).toBeVisible()
 
-    // 2. Log out from the German UI ("Abmelden").
-    await signOut(page, 'Abmelden')
+    // 2. Log out from the German UI (the header logout aria-label is "Abmelden").
+    await page.getByRole('button', { name: 'Abmelden', exact: true }).click()
     await expect(page).toHaveURL(/#\/login/)
-    // Signing out replaces the document, and the address changes before the new one is there.
-    await expect(page.locator('#login-user')).toBeVisible()
 
     // 3. Simulate a FRESH device: drop the on-device locale choice AND fully reboot the SPA so the
     //    in-memory locale resets to the English default — only the server-side preference can bring

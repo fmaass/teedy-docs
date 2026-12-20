@@ -5,7 +5,6 @@ import {
   ROUTE_ROOT,
   gotoDocumentList,
   gotoRouteReady,
-  listSearch,
 } from './helpers'
 
 // #53 forgiving search + client-side quick filter.
@@ -27,7 +26,7 @@ test('a bare partial term finds a longer compound; the quick-filter box narrows 
   await createDocument(page, otherTitle)
 
   await gotoDocumentList(page)
-  const search = listSearch(page)
+  const search = page.getByPlaceholder('Search')
 
   // Forgiving search: a bare PARTIAL of the compound (not the whole token, no wildcard)
   // finds the compound-titled document. The stock parser would return nothing here.
@@ -77,7 +76,7 @@ test('a partial hyphenated identifier finds the document in a multi-token query'
   const doc = await createDocument(page, title)
 
   await gotoDocumentList(page)
-  const search = listSearch(page)
+  const search = page.getByPlaceholder('Search')
 
   // Drop the last three characters of the identifier: a whole-term match is impossible, only
   // prefix expansion of the post-hyphen fragment can find it.

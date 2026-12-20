@@ -8,10 +8,9 @@ import ConfirmationService from 'primevue/confirmationservice'
 import 'primeicons/primeicons.css'
 import './assets/teedy-tokens.css'
 import './assets/teedy-theme.css'
-import { buildTheme } from './theme/primary'
-import { prepareHouseTheme } from './theme/houseTheme'
+import { buildPreset } from './theme/primary'
+import { DARK_MODE_SELECTOR } from './constants/theme'
 import { getStoredTheme, loadPreset } from './theme/presets'
-import { readDeviceSetting } from './utils/deviceStorage'
 
 import App from './App.vue'
 import { queryClient } from './queryClient'
@@ -25,23 +24,23 @@ import { buildPrimeVueLocale, bindPrimeVueConfig } from './primevueLocale'
 // preset fetch, the router's first navigation, the async auth guard — is covered.
 const replayBootNavigation = armBootNavigationLatch()
 
-const savedLocale = readDeviceSetting('teedy-locale')
+const savedLocale = localStorage.getItem('teedy-locale')
 if (savedLocale && savedLocale !== 'en') {
   setLocale(savedLocale)
 }
-if (readDeviceSetting('teedy-dark-mode') === 'true') {
+if (localStorage.getItem('teedy-dark-mode') === 'true') {
   document.documentElement.classList.add('dark-mode')
 }
 
 // Only the active theme's preset is fetched at startup (its own lazy chunk),
-// keeping the other presets out of the initial bundle; the new shell adds its own.
-const [basePreset] = await Promise.all([loadPreset(getStoredTheme()), prepareHouseTheme()])
+// keeping the other three presets out of the initial bundle.
+const basePreset = await loadPreset(getStoredTheme())
 
-// Built through the shared theme builder, which is the ONE place that knows the brand primary.
+// Built through the shared preset builder, which is the ONE place that knows the brand primary.
 // A custom brand colour (#241) is not known yet at this point — GET /api/theme is deliberately
 // not awaited before mount — so this boots on the stock scale and useThemeBranding swaps in the
 // derived palette once the theme resolves.
-const teedyTheme = buildTheme(basePreset)
+const TeedyPreset = buildPreset(basePreset)
 
 const app = createApp(App)
 
@@ -56,7 +55,16 @@ app.use(PrimeVue, {
   // and bindPrimeVueConfig re-applies once installation completes; the
   // onLocaleChange subscription inside primevueLocale then catches a later resolve.
   locale: buildPrimeVueLocale(),
-  theme: teedyTheme,
+  theme: {
+    preset: TeedyPreset,
+    options: {
+      darkModeSelector: DARK_MODE_SELECTOR,
+      cssLayer: {
+        name: 'primevue',
+        order: 'primevue',
+      },
+    },
+  },
 })
 bindPrimeVueConfig(
   (app.config.globalProperties.$primevue as unknown as { config: { locale: Record<string, unknown> } }).config,

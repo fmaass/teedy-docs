@@ -14,10 +14,9 @@ export function onSessionReset(handler: SessionResetHandler): () => void {
 /**
  * Drop everything the client holds for the account that just left the browser.
  *
- * The document is replaced before another account can sign in, but not at this very moment: until the
- * load happens, and when an account signs in where a session was found still alive, the previous
- * account's cached queries (its tag names, its document list) and its tag selection would otherwise
- * stay in memory and on screen.
+ * Logout is an SPA route change, not a reload, so without this the next account to sign in on the
+ * same tab would be served the previous account's still-fresh queries (its tag names, its document
+ * list) straight from memory, with no request made — and would inherit its tag selection.
  *
  * `sessionStarted`: an account now holds the browser (as opposed to logout, or a session found
  * expired), so what is still on screen may be fetched again for it.

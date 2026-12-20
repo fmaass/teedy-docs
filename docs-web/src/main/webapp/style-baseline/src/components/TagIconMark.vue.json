@@ -1,4 +1,0 @@
-[
-{"rule":"teedy/font-size","violation":".tag-icon-emoji | font-size: 14px","count":1},
-{"rule":"teedy/spacing","violation":".tag-icon | margin-right: 0.25rem","count":1}
-]

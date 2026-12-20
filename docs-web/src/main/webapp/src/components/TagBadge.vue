@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useReadableTagText } from '../composables/useReadableTagText'
 import TagIconMark from './TagIconMark.vue'
 
 const { t } = useI18n()
@@ -31,10 +30,7 @@ const emit = defineEmits<{
   select: []
 }>()
 
-const readableText = useReadableTagText()
 const textColor = computed(() => {
-  const readable = readableText(props.color)
-  if (readable) return readable
   const hex = props.color.replace('#', '')
   if (hex.length < 6) return '#ffffff'
   const r = parseInt(hex.slice(0, 2), 16)
@@ -77,11 +73,6 @@ const textColor = computed(() => {
 }
 .tag-clickable:hover {
   filter: brightness(1.08);
-}
-/* There the text is chosen for exactly this background, which must not change under it. */
-:global(.new-shell .tag-clickable:hover) {
-  filter: none;
-  text-decoration: underline;
 }
 .tag-clickable:focus-visible {
   outline: none;

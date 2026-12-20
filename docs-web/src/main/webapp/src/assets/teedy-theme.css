@@ -1,7 +1,7 @@
 /*
  * Teedy theme — built on PrimeVue Lara tokens.
  * Colors use --p-* variables so dark mode works automatically
- * via the .dark-mode selector configured in theme/primary.ts.
+ * via the .dark-mode selector configured in main.ts.
  */
 
 /* ── Global ── */
@@ -20,28 +20,12 @@ body {
 }
 
 a {
+  color: var(--p-primary-color);
   text-decoration: none;
 }
-/* A button that is a link has a text colour of its own, which this rule would override from outside
-   PrimeVue's layer. Left out in the new shell only, so that nothing changes elsewhere; `:where` keeps
-   the rule as weak as a bare `a` for everything that overrides it. */
-a:where(:not(.new-shell .p-button)) {
-  color: var(--p-primary-color);
-}
-a:where(:not(.new-shell .p-button)):hover {
+a:hover {
   color: var(--p-primary-600);
   text-decoration: underline;
-}
-
-/* PrimeVue's light warning orange is too bright under the white label of a button. `:where`, so that a
-   configured stylesheet can still set the same tokens on :root. */
-:where(.new-shell:not(.dark-mode)) {
-  --p-button-warn-background: var(--teedy-warning-fill);
-  --p-button-warn-border-color: var(--teedy-warning-fill);
-  --p-button-warn-hover-background: var(--teedy-warning-fill-hover);
-  --p-button-warn-hover-border-color: var(--teedy-warning-fill-hover);
-  --p-button-warn-active-background: var(--teedy-warning-fill-active);
-  --p-button-warn-active-border-color: var(--teedy-warning-fill-active);
 }
 
 /* ── Tag badges ── */
@@ -74,14 +58,6 @@ a:where(:not(.new-shell .p-button)):hover {
 .teedy-empty p {
   margin: 0 0 1rem;
   font-size: 0.9375rem;
-}
-
-/* ── Settings page title ──
-   The title of a settings screen is its h1, at the size and spacing a browser gives an h2: that is
-   how these titles have always looked, and a bare h1 would be a third larger. */
-.settings-title {
-  margin: 0.83em 0;
-  font-size: 1.5em;
 }
 
 /* ── Login ── */
@@ -164,7 +140,7 @@ a:where(:not(.new-shell .p-button)):hover {
 /* ── Accessibility: visible keyboard focus (WCAG 2.4.7) ──
    Fallback outline for custom native buttons/links (.back-to-docs, .back-link,
    .related-pill, .pdf-fallback-link, …) that had no focus style. PrimeVue styles
-   live in @layer primevue (see theme/primary.ts); this rule is unlayered, so it would
+   live in @layer primevue (see main.ts); this rule is unlayered, so it would
    otherwise override PrimeVue's own focus rings regardless of :where() — exclude
    any element carrying a PrimeVue `p-*` class so only custom controls are touched. */
 :where(

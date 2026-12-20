@@ -8,7 +8,7 @@ import type { ConflictAction } from '../utils/fileConflicts'
 
 // Presentational name-conflict prompt shown when a manual upload-bar drop collides with
 // an existing file of the current document (#117.2). The orchestration (which files
-// conflict, apply-to-all bookkeeping, the actual uploads) lives in useDocumentUpload;
+// conflict, apply-to-all bookkeeping, the actual uploads) lives in DocumentViewContent;
 // this component only presents ONE conflict and emits the user's choice. `remaining` is
 // the number of conflicts still to decide (including this one) so the apply-to-all
 // affordance appears only for a genuine multi-conflict batch.

@@ -144,13 +144,6 @@
   "disabled": "未激活",
   "create": "创建",
   "ui": {
-    "leave_guard": {
-      "title": "放弃未保存的更改？",
-      "message": "您所做的更改或等待上传的文件尚未保存。如果继续，它们将会丢失。",
-      "message_running": "正在保存。如果继续，尚未发送的文件将不会上传，未保存的更改将会丢失。已发送的内容仍可能被保存。",
-      "discard": "放弃并继续",
-      "keep": "继续编辑"
-    },
     "choose": "选择",
     "documents": "文档",
     "no_documents_match": "没有符合筛选条件的文档",
@@ -160,8 +153,6 @@
     "manage_tags": "管理标签",
     "more_tags": "还有 {count} 个标签",
     "resize_panel": "调整标签面板大小",
-    "resize_navigation": "调整导航面板大小",
-    "skip_to_content": "跳转到内容",
     "back_to_tags": "返回标签",
     "failed_to_load": "加载 {item} 失败",
     "item_document": "文档",
@@ -273,7 +264,6 @@
       "toggle_label": "文件查看模式",
       "untitled": "未命名文件",
       "open_file": "打开 {name}",
-      "more_actions": "{name} 的更多操作",
       "preview_unavailable": "此文件类型无法预览。",
       "fullscreen": "切换全屏",
       "filter_placeholder": "筛选文件…",
@@ -581,10 +571,7 @@
         "disable_failed": "无法停用双重身份验证"
       },
       "tag_icons": "显示标签图标",
-      "tag_icons_hint": "仅适用于此设备。",
-      "new_shell": "新界面（预览版）",
-      "new_shell_hint": "仅适用于此浏览器。页面将重新加载，未保存的内容会丢失。",
-      "new_shell_failed": "无法在此浏览器中保存该选择。未做任何更改。"
+      "tag_icons_hint": "仅适用于此设备。"
     },
     "default_password_banner": {
       "title": "正在使用默认管理员密码",
@@ -1171,7 +1158,6 @@
       "type_content_regex": "内容正则"
     },
     "nav": {
-      "primary": "主导航",
       "settings": "设置",
       "personal": "个人",
       "administration": "管理",
@@ -1230,7 +1216,6 @@
       "class_acl": "权限",
       "class_comment": "评论",
       "class_document": "文档",
-      "class_document_type": "文档类型",
       "class_export": "导出",
       "class_file": "文件",
       "class_group": "用户组",
@@ -1253,14 +1238,6 @@
     "no_text_hint": "未从此文件提取到任何文本。请检查文档语言是否与文件内容匹配，然后尝试重新处理。",
     "dark_mode": "深色模式",
     "menu": "菜单",
-    "top_bar": {
-      "search": "搜索文档",
-      "account_menu": "帐号菜单：{name}",
-      "light": "浅色",
-      "dark": "深色",
-      "system": "跟随系统",
-      "not_stored": "无法将外观保存到您的帐号。其他设备可能显示不同的外观。"
-    },
     "about": {
       "title": "关于",
       "whats_new_title": "{version} 的新功能",

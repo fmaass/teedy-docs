@@ -1,12 +1,5 @@
-import {
-  createRouter,
-  createWebHashHistory,
-  isNavigationFailure,
-  NavigationFailureType,
-  type RouteLocationRaw,
-} from 'vue-router'
+import { createRouter, createWebHashHistory, type RouteLocationRaw } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { isLeavingDocument, replaceDocument } from '../documentReplacement'
 
 // Pure navigation-guard decision, extracted so it can be unit-tested without a
 // router harness. Returns the redirect target, or null to allow navigation.
@@ -37,29 +30,8 @@ export function resolveNavGuard(
 // Document ids are java.util.UUID strings (DocumentDao.create).
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 
-// How far the latest browser navigation moved through the history; undoing one takes as many steps back.
-let lastStep = 1
-
-// An address typed or pasted into the tab, or assigned to `location.hash`, opens a new history entry
-// that vue-router numbers like the one it was opened from. Going back between the two then looks like no
-// move at all, and a page that refuses to be left would be "restored" one entry too far back, outside
-// the app. Counting such an entry as the next one keeps the numbers true. This listener is registered
-// before the router's own, which relies on them.
-function createNumberedHistory() {
-  const history = createWebHashHistory()
-  history.listen((to, _from, { delta }) => {
-    lastStep = delta || 1
-    if (delta !== 0) return
-    history.state.position = Number(history.state.position) + 1
-    history.replace(to)
-  })
-  return history
-}
-
-const history = createNumberedHistory()
-
 const router = createRouter({
-  history,
+  history: createWebHashHistory(),
   routes: [
     {
       path: '/login',
@@ -90,7 +62,7 @@ const router = createRouter({
     },
     {
       path: '/',
-      component: () => import('../views/AppShell.vue'),
+      component: () => import('../views/AppLayout.vue'),
       children: [
         {
           path: '',
@@ -361,61 +333,12 @@ const router = createRouter({
   ],
 })
 
-// The screens where visitors identify themselves. Opening one starts no work for an account, even when
-// the server still knows a session (a sign-out that failed, a reset link opened while signed in).
-const CREDENTIAL_ROUTES: unknown[] = ['login', 'password-reset']
-
-// Whether `to` has to open in a fresh document because an account has been at work in this one.
-// During an outage the login screen asks for no credentials, and a load might not reach the server.
-function needsFreshDocument(
-  to: { name?: unknown },
-  auth: { hostsAccount: boolean; serverUnavailable: boolean },
-): boolean {
-  if (!auth.hostsAccount || !CREDENTIAL_ROUTES.includes(to.name)) return false
-  return to.name !== 'login' || !auth.serverUnavailable
-}
-
-// Suspends a navigation for good. Refusing it instead (returning false) makes vue-router step the
-// browser history back for an address that was typed or set by a 401, which would race the load.
-const suspended = () => new Promise<never>(() => {})
-
-// The import has to stay inside this branch: that is what keeps the gallery out of a production build.
-if (import.meta.env.DEV) {
-  router.addRoute({
-    path: '/__component-gallery',
-    name: 'component-gallery',
-    component: () => import('../dev/component-gallery/ComponentGallery.vue'),
-    meta: { public: true },
-  })
-}
-
 router.beforeEach(async (to) => {
-  if (isLeavingDocument()) return suspended()
   const auth = useAuthStore()
-  // The next account's credentials are never accepted while something of the previous one is still
-  // running. Checked before the session is asked for: after a sign-out the answer could only delay
-  // the load.
-  if (needsFreshDocument(to, auth)) {
-    replaceDocument(router.resolve(to).href)
-    return suspended()
-  }
   if (!auth.initialized) {
     await auth.fetchCurrentUser()
-    if (isLeavingDocument()) return suspended()
   }
-  const redirect = resolveNavGuard(to.meta, auth)
-  if (redirect) return redirect
-  if (!CREDENTIAL_ROUTES.includes(to.name) && !auth.isAnonymous && !auth.serverUnavailable) {
-    auth.hostsAccount = true
-  }
-})
-
-// vue-router puts the address back when a navigation is refused, but not when the address was a redirect:
-// the page would stay on screen under the address it did not go to. Such an entry stays in the history,
-// where it can be reached again from further away.
-router.afterEach((to, from, failure) => {
-  const refused = isNavigationFailure(failure, NavigationFailureType.aborted)
-  if (refused && to.redirectedFrom && history.location !== from.fullPath) history.go(-lastStep, false)
+  return resolveNavGuard(to.meta, auth) ?? undefined
 })
 
 export default router

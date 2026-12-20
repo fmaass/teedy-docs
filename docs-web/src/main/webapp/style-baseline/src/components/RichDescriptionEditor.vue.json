@@ -1,3 +1,0 @@
-[
-{"rule":"teedy/font-size","violation":".rich-description-editor :deep(.ql-editor) | font-size: 0.95rem","count":1}
-]

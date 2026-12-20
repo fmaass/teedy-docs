@@ -71,7 +71,6 @@ vi.mock('../../composables/usePreviewQueue', () => ({
   }),
 }))
 
-import { chooseFileAction, fileActions, openFileMenu } from '../../testing/fileMenu'
 import DocumentViewContent from './DocumentViewContent.vue'
 
 function makeDoc(coverId: string | null): DocumentDetail {
@@ -125,9 +124,11 @@ describe('DocumentViewContent explicit cover', () => {
 
     const cards = wrapper.findAll('.file-preview-card')
     expect(cards.length).toBe(2)
-    expect(fileActions(await openFileMenu(cards[0].element))).toContain('ui.set_as_cover')
+    expect(cards[0].find('[aria-label="ui.set_as_cover"]').exists()).toBe(true)
+    expect(cards[1].find('[aria-label="ui.set_as_cover"]').exists()).toBe(true)
 
-    await chooseFileAction(cards[1].element, 'ui.set_as_cover')
+    await cards[1].get('[aria-label="ui.set_as_cover"]').trigger('click')
+    await flushPromises()
 
     expect(setCoverMock).toHaveBeenCalledTimes(1)
     expect(setCoverMock).toHaveBeenLastCalledWith('doc-1', 'img-b')
@@ -142,12 +143,12 @@ describe('DocumentViewContent explicit cover', () => {
     await flushPromises()
 
     const cards = wrapper.findAll('.file-preview-card')
-    expect(fileActions(await openFileMenu(cards[1].element))).toContain('ui.set_as_cover')
-    const cover = await openFileMenu(cards[0].element)
-    expect(fileActions(cover)).toContain('ui.remove_as_cover')
-    expect(fileActions(cover)).not.toContain('ui.set_as_cover')
+    expect(cards[0].find('[aria-label="ui.remove_as_cover"]').exists()).toBe(true)
+    expect(cards[0].find('[aria-label="ui.set_as_cover"]').exists()).toBe(false)
+    expect(cards[1].find('[aria-label="ui.set_as_cover"]').exists()).toBe(true)
 
-    await chooseFileAction(cards[0].element, 'ui.remove_as_cover')
+    await cards[0].get('[aria-label="ui.remove_as_cover"]').trigger('click')
+    await flushPromises()
 
     expect(clearCoverMock).toHaveBeenCalledTimes(1)
     expect(clearCoverMock).toHaveBeenLastCalledWith('doc-1')
@@ -164,8 +165,7 @@ describe('DocumentViewContent explicit cover', () => {
     const wrapper = mountContent(docRef)
     await flushPromises()
 
-    const labels = fileActions(await openFileMenu(wrapper.findAll('.file-preview-card')[0].element))
-    expect(labels).toContain('ui.versions.title')
+    const labels = wrapper.findAll('button').map((b) => b.attributes('aria-label'))
     expect(labels).not.toContain('ui.set_as_cover')
     expect(labels).not.toContain('ui.remove_as_cover')
   })

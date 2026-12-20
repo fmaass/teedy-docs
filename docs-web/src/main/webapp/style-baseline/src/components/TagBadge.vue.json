@@ -1,4 +1,0 @@
-[
-{"rule":"teedy/font-size","violation":".tag-remove-btn | font-size: 0.625rem","count":1},
-{"rule":"teedy/spacing","violation":".tag-remove-btn | margin-left: 0.25rem","count":1}
-]

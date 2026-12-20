@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 
@@ -22,7 +22,6 @@ vi.mock('../i18n', () => ({ setLocale: vi.fn() }))
 
 import AppHeader from './AppHeader.vue'
 import { useAuthStore } from '../stores/auth'
-import { isLeavingDocument } from '../documentReplacement'
 
 // Stub PrimeVue Button down to a plain button keyed by aria-label, forwarding @click.
 const Button = {
@@ -130,49 +129,5 @@ describe('AppHeader global history entry (#177)', () => {
   it('is hidden for an anonymous visitor along with the rest of the header', () => {
     const wrapper = mountHeader()
     expect(wrapper.find('button[aria-label="ui.history.title"]').exists()).toBe(false)
-  })
-})
-
-describe('AppHeader sign-out', () => {
-  const originalHref = window.location.href
-
-  beforeEach(() => {
-    setActivePinia(createPinia())
-    vi.clearAllMocks()
-    useAuthStore().user = userInfo() as never
-  })
-
-  afterEach(() => {
-    window.history.replaceState(null, '', originalHref)
-    window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
-  })
-
-  async function signOut() {
-    await mountHeader().get('button[aria-label="index.logout"]').trigger('click')
-    await flushPromises()
-  }
-
-  it('ends at the local login form', async () => {
-    apiPost.mockResolvedValue({ data: {} })
-    await signOut()
-    expect(routerPush.mock.calls).toEqual([[{ name: 'login', query: { local: '1' } }]])
-  })
-
-  it('ends at the local login form when the request fails too', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    apiPost.mockRejectedValue(new Error('network down'))
-    await signOut()
-    expect(apiPost.mock.calls.map(([url]) => url)).toEqual(['/user/logout'])
-    expect(routerPush.mock.calls).toEqual([[{ name: 'login', query: { local: '1' } }]])
-  })
-
-  it('hands over to the identity provider, and from then on nothing may take the browser elsewhere', async () => {
-    // A fragment is the one address jsdom can actually go to.
-    apiPost.mockResolvedValue({ data: { logout_url: '#end-session' } })
-    expect(isLeavingDocument()).toBe(false)
-    await signOut()
-    expect(window.location.hash).toBe('#end-session')
-    expect(routerPush).not.toHaveBeenCalled()
-    expect(isLeavingDocument()).toBe(true)
   })
 })

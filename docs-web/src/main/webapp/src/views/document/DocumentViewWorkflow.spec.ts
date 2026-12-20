@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { ref } from 'vue'
 import { mount, flushPromises } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
@@ -27,12 +26,6 @@ vi.mock('../../api/routeModel', async (importOriginal) => {
   return { ...actual, listRouteModels: vi.fn(() => Promise.resolve({ data: { routemodels: [] } })) }
 })
 
-vi.mock('../../api/tag', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../api/tag')>()),
-  listTags: () => Promise.resolve({ data: { tags: [] } }),
-}))
-
-import { useTagFilterStore } from '../../stores/tagFilter'
 import DocumentViewWorkflow from './DocumentViewWorkflow.vue'
 
 // The comment Textarea auto-resizes through ResizeObserver, which jsdom lacks.
@@ -74,49 +67,5 @@ describe('DocumentViewWorkflow — a transition stales every cached tag count (T
 
     expect(vi.mocked(validateRoute)).toHaveBeenCalledWith('doc-1', 'VALIDATED', 'step-1', undefined)
     for (const key of tagCountKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey: key })
-  })
-})
-
-describe('DocumentViewWorkflow — a step that ends the access to the document', () => {
-  it.each([
-    ['new', '/document?search=invoice'],
-    ['old', '/document'],
-  ])('in the %s shell leads to %s', async (shell, expected) => {
-    localStorage.setItem('teedy-shell', shell)
-    try {
-      setActivePinia(createPinia())
-      vi.mocked(validateRoute).mockResolvedValueOnce({ data: { readable: false } } as never)
-      const router = createRouter({
-        history: createMemoryHistory(),
-        routes: [
-          { path: '/', component: { template: '<div />' } },
-          { path: '/document', name: 'documents', component: { template: '<div />' } },
-        ],
-      })
-      await router.push('/')
-      const doc = ref({
-        id: 'doc-1',
-        title: 'Invoice',
-        writable: true,
-        route_step: { id: 'step-1', name: 'Check', type: 'VALIDATE', transitionable: true },
-      })
-      const wrapper = mount(DocumentViewWorkflow, {
-        global: {
-          plugins: [
-            createI18n({ legacy: false, locale: 'en', messages: { en } }),
-            router, PrimeVue, ToastService, ConfirmationService,
-            [VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) }],
-          ],
-          provide: { [DocumentKey as symbol]: doc },
-        },
-      })
-      await flushPromises()
-      wrapper.vm.$.appContext.app.runWithContext(() => useTagFilterStore()).debouncedText = 'invoice'
-      await (wrapper.vm as unknown as { submit: (t: string) => Promise<void> }).submit('VALIDATED')
-      await flushPromises()
-      expect(router.currentRoute.value.fullPath).toBe(expected)
-    } finally {
-      localStorage.removeItem('teedy-shell')
-    }
   })
 })

@@ -9,7 +9,6 @@ import {
   gotoDocumentList,
   gotoRaw,
   gotoRouteReady,
-  SHELL_PARTS,
 } from './helpers'
 
 // Documentation screenshot capture (D3). Runs against the REAL e2e Docker
@@ -143,7 +142,7 @@ test('doc list, tag facets, and the first-login screen', async ({ page, request,
   // Match the first so a duplicate from a retry can't trip strict mode.
   await expect(page.getByText('ACME invoice 2026-0042', { exact: true }).first()).toBeVisible()
   // Ensure the tag filter panel has rendered its tags before shooting.
-  await expect(page.locator(SHELL_PARTS.sidePanel).getByRole('button', { name: /invoice/ }).first()).toBeVisible()
+  await expect(page.locator('.left-panel').getByRole('button', { name: /invoice/ }).first()).toBeVisible()
   await page.waitForLoadState('networkidle')
   await shootViewport(page, 'document-list-facets')
 
@@ -273,7 +272,7 @@ test('saved-filters dropdown in the search bar', async ({ page, request }) => {
   await expect(page.getByText('Saved-filter demo doc', { exact: true }).first()).toBeVisible()
 
   // Build a filter (include the tag) then save it by name.
-  const tagNode = page.locator(SHELL_PARTS.sidePanel).getByRole('button', { name: new RegExp(tag) })
+  const tagNode = page.locator('.left-panel').getByRole('button', { name: new RegExp(tag) })
   await expect(tagNode).toBeVisible()
   await tagNode.click()
   await expect(page).toHaveURL(/[?&]tags=/)

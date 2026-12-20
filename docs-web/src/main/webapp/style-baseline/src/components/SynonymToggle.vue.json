@@ -1,4 +1,0 @@
-[
-{"rule":"teedy/font-size","violation":".synonym-toggle | font-size: 0.75rem","count":1},
-{"rule":"teedy/spacing","violation":".synonym-toggle | gap: 0.5rem","count":1}
-]

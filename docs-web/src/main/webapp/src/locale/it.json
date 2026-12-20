@@ -144,13 +144,6 @@
   "disabled": "Disabilitato",
   "create": "Crea",
   "ui": {
-    "leave_guard": {
-      "title": "Scartare le modifiche non salvate?",
-      "message": "Ci sono modifiche o file in attesa di caricamento non ancora salvati. Se continui, andranno persi.",
-      "message_running": "Il salvataggio è ancora in corso. Se continui, i file non ancora inviati non verranno caricati e le modifiche non salvate andranno perse. Ciò che è già stato inviato potrebbe comunque essere salvato.",
-      "discard": "Scarta e continua",
-      "keep": "Continua a modificare"
-    },
     "choose": "Scegli",
     "documents": "Documenti",
     "no_documents_match": "Nessun documento corrisponde ai tuoi filtri",
@@ -160,8 +153,6 @@
     "manage_tags": "Gestisci i tag",
     "more_tags": "{count} tag in più",
     "resize_panel": "Ridimensiona il pannello dei tag",
-    "resize_navigation": "Ridimensiona il pannello di navigazione",
-    "skip_to_content": "Vai al contenuto",
     "back_to_tags": "Torna ai tag",
     "failed_to_load": "Impossibile caricare {item}",
     "item_document": "documento",
@@ -273,7 +264,6 @@
       "toggle_label": "Modalità di visualizzazione dei file",
       "untitled": "File senza titolo",
       "open_file": "Apri {name}",
-      "more_actions": "Altre azioni per {name}",
       "preview_unavailable": "L'anteprima non è disponibile per questo tipo di file.",
       "fullscreen": "Attiva/disattiva schermo intero",
       "filter_placeholder": "Filtra file…",
@@ -581,10 +571,7 @@
         "disable_failed": "Impossibile disattivare l'autenticazione a due fattori"
       },
       "tag_icons": "Mostra le icone dei tag",
-      "tag_icons_hint": "Vale solo per questo dispositivo.",
-      "new_shell": "Nuova interfaccia (anteprima)",
-      "new_shell_hint": "Vale solo per questo browser. La pagina viene ricaricata e ciò che non è stato salvato va perso.",
-      "new_shell_failed": "Impossibile salvare la scelta in questo browser. Non è cambiato nulla."
+      "tag_icons_hint": "Vale solo per questo dispositivo."
     },
     "default_password_banner": {
       "title": "Password amministratore predefinita in uso",
@@ -1171,7 +1158,6 @@
       "type_content_regex": "Regex del contenuto"
     },
     "nav": {
-      "primary": "Navigazione principale",
       "settings": "Impostazioni",
       "personal": "Personale",
       "administration": "Amministrazione",
@@ -1230,7 +1216,6 @@
       "class_acl": "Permesso",
       "class_comment": "Commento",
       "class_document": "Documento",
-      "class_document_type": "Tipo di documento",
       "class_export": "Esportazione",
       "class_file": "File",
       "class_group": "Gruppo",
@@ -1253,14 +1238,6 @@
     "no_text_hint": "Nessun testo è stato estratto da questo file. Verifica che la lingua del documento corrisponda al contenuto del file e prova a rielaborarlo.",
     "dark_mode": "Modalità scura",
     "menu": "Menu",
-    "top_bar": {
-      "search": "Cerca documenti",
-      "account_menu": "Menu dell’account: {name}",
-      "light": "Chiaro",
-      "dark": "Scuro",
-      "system": "Sistema",
-      "not_stored": "Non è stato possibile salvare l’aspetto nel tuo account. Altri dispositivi potrebbero mostrarne uno diverso."
-    },
     "about": {
       "title": "Informazioni",
       "whats_new_title": "Novità in {version}",

@@ -84,7 +84,7 @@ const operators: { token: string; example: string; descKey: string }[] = [
   white-space: nowrap;
 }
 
-.dark-mode .search-help-table code {
+:global(.dark-mode) .search-help-table code {
   background: var(--p-surface-800);
 }
 </style>

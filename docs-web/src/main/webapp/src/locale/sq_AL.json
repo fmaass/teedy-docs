@@ -144,13 +144,6 @@
   "disabled": "Çaktivizuar",
   "create": "Krijo",
   "ui": {
-    "leave_guard": {
-      "title": "Të hidhen poshtë ndryshimet e paruajtura?",
-      "message": "Ka ndryshime ose skedarë në pritje për ngarkim që nuk janë ruajtur. Nëse vazhdoni, ato do të humbasin.",
-      "message_running": "Ruajtja është ende në vazhdim. Nëse vazhdoni, skedarët që nuk janë dërguar ende nuk do të ngarkohen dhe ndryshimet e paruajtura do të humbasin. Ajo që është dërguar tashmë mund të ruhet gjithsesi.",
-      "discard": "Hidhi poshtë dhe vazhdo",
-      "keep": "Vazhdo redaktimin"
-    },
     "choose": "Zgjidh",
     "documents": "Dokumentet",
     "no_documents_match": "Asnjë dokument nuk përputhet me filtrat tuaj",
@@ -160,8 +153,6 @@
     "manage_tags": "Menaxho etiketat",
     "more_tags": "{count} etiketa të tjera",
     "resize_panel": "Ripërmaso panelin e etiketave",
-    "resize_navigation": "Ripërmaso panelin e navigimit",
-    "skip_to_content": "Kalo te përmbajtja",
     "back_to_tags": "Kthehu te etiketat",
     "failed_to_load": "Ngarkimi i {item} dështoi",
     "item_document": "dokument",
@@ -273,7 +264,6 @@
       "toggle_label": "Mënyra e shikimit të skedarëve",
       "untitled": "Skedar pa titull",
       "open_file": "Hap {name}",
-      "more_actions": "Më shumë veprime për {name}",
       "preview_unavailable": "Paraparja nuk është e disponueshme për këtë lloj skedari.",
       "fullscreen": "Ndërro në ekran të plotë",
       "filter_placeholder": "Filtro skedarët…",
@@ -581,10 +571,7 @@
         "disable_failed": "Nuk u arrit të çaktivizohej autentifikimi me dy faktorë"
       },
       "tag_icons": "Shfaq ikonat e etiketave",
-      "tag_icons_hint": "Vlen vetëm për këtë pajisje.",
-      "new_shell": "Ndërfaqja e re (pamje paraprake)",
-      "new_shell_hint": "Vlen vetëm për këtë shfletues. Faqja ringarkohet dhe gjithçka e paruajtur humbet.",
-      "new_shell_failed": "Zgjedhja nuk u ruajt dot në këtë shfletues. Asgjë nuk ka ndryshuar."
+      "tag_icons_hint": "Vlen vetëm për këtë pajisje."
     },
     "default_password_banner": {
       "title": "Fjalëkalimi i parazgjedhur i administratorit është në përdorim",
@@ -1171,7 +1158,6 @@
       "type_content_regex": "Regex i përmbajtjes"
     },
     "nav": {
-      "primary": "Navigimi kryesor",
       "settings": "Cilësimet",
       "personal": "Personale",
       "administration": "Administrimi",
@@ -1230,7 +1216,6 @@
       "class_acl": "Leje",
       "class_comment": "Koment",
       "class_document": "Dokument",
-      "class_document_type": "Lloji i dokumentit",
       "class_export": "Eksport",
       "class_file": "Skedar",
       "class_group": "Grup",
@@ -1253,14 +1238,6 @@
     "no_text_hint": "Nuk u nxor asnjë tekst nga ky skedar. Kontrolloni që gjuha e dokumentit të përputhet me përmbajtjen e skedarit dhe provoni ta ripërpunoni.",
     "dark_mode": "Modaliteti i errët",
     "menu": "Menyja",
-    "top_bar": {
-      "search": "Kërko dokumente",
-      "account_menu": "Menyja e llogarisë: {name}",
-      "light": "E çelët",
-      "dark": "E errët",
-      "system": "Sistemi",
-      "not_stored": "Pamja nuk mund të ruhej në llogarinë tuaj. Pajisjet e tjera mund të shfaqin një tjetër."
-    },
     "about": {
       "title": "Rreth",
       "whats_new_title": "Çfarë ka të re në {version}",

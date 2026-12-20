@@ -264,7 +264,7 @@ function handleReindex() {
 
 <template>
   <div class="config-settings">
-    <h1 class="settings-title">{{ t('ui.config.title') }}</h1>
+    <h2>{{ t('ui.config.title') }}</h2>
 
     <Card class="mb-4" style="max-width: 520px"><template #content>
       <h3>{{ t('ui.config.general') }}</h3>

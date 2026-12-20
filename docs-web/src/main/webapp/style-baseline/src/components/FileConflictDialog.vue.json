@@ -1,5 +1,0 @@
-[
-{"rule":"teedy/font-size","violation":".conflict-apply-all | font-size: 0.875rem","count":1},
-{"rule":"teedy/spacing","violation":".conflict-apply-all | gap: 0.5rem","count":1},
-{"rule":"teedy/spacing","violation":".conflict-apply-all | margin-top: 1rem","count":1}
-]

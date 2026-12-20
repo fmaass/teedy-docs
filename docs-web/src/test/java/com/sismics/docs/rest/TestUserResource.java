@@ -1729,53 +1729,6 @@ public class TestUserResource extends BaseJerseyTest {
     }
 
     /**
-     * Exactly the empty string clears the stored dark-mode preference: GET omits it again, as if it had
-     * never been set. Nothing that merely strips to empty does, and the rest of the account is untouched.
-     */
-    @Test
-    public void testUserDarkModeCleared() {
-        clientUtil.createUser("darkmode_clear");
-        String token = clientUtil.login("darkmode_clear");
-
-        for (String stored : new String[] { "true", "false" }) {
-            Assertions.assertEquals(Status.OK.getStatusCode(), postDarkMode(token, stored).getStatus());
-            Assertions.assertEquals(Boolean.parseBoolean(stored), getUser(token).getBoolean("dark_mode"));
-
-            // Whitespace is not the empty string: refused, and the stored value stays.
-            for (String blank : new String[] { " ", "\t", "     ", "      " }) {
-                Response refused = postDarkMode(token, blank);
-                Assertions.assertEquals(Status.BAD_REQUEST.getStatusCode(), refused.getStatus());
-                Assertions.assertEquals("ValidationError", refused.readEntity(JsonObject.class).getString("type"));
-                Assertions.assertEquals(Boolean.parseBoolean(stored), getUser(token).getBoolean("dark_mode"));
-            }
-
-            Assertions.assertEquals(Status.OK.getStatusCode(), postDarkMode(token, "").getStatus());
-            JsonObject json = getUser(token);
-            Assertions.assertFalse(json.containsKey("dark_mode"), "cleared after " + stored);
-            Assertions.assertEquals("darkmode_clear@docs.com", json.getString("email"));
-
-            // Clearing what is not set is no error, and an update without the parameter does not set it.
-            Assertions.assertEquals(Status.OK.getStatusCode(), postDarkMode(token, "").getStatus());
-            target().path("/user").request()
-                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
-                    .post(Entity.form(new Form().param("locale", "de")), JsonObject.class);
-            Assertions.assertFalse(getUser(token).containsKey("dark_mode"), "still cleared after another update");
-        }
-    }
-
-    private Response postDarkMode(String token, String value) {
-        return target().path("/user").request()
-                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
-                .post(Entity.form(new Form().param("dark_mode", value)));
-    }
-
-    private JsonObject getUser(String token) {
-        return target().path("/user").request()
-                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
-                .get(JsonObject.class);
-    }
-
-    /**
      * True if a JSON string array contains the given value.
      */
     static boolean containsString(JsonArray array, String value) {

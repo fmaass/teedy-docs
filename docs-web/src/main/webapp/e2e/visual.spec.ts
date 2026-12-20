@@ -1,6 +1,5 @@
 import { test, expect, type Page, type Locator, type APIRequestContext } from './fixtures'
-import { isMobileViewport, ROUTE_ROOT, expectRouteReady, gotoRaw, menuButton, navDrawer, SHELL_PARTS } from './helpers'
-import { SHELL } from './shell'
+import { isMobileViewport, ROUTE_ROOT, expectRouteReady, gotoRaw } from './helpers'
 
 // REAL visual-regression + multi-language (EN/DE) gate over the key screens most
 // prone to layout / overflow, at BOTH viewports (the `desktop` and `mobile`
@@ -144,7 +143,7 @@ async function expectBottomInFrame(page: Page, anchor: Locator, label: string): 
 // lands late reflows the content, so a pre-freeze reading would not be the geometry the
 // screenshot actually takes.
 async function expectSurfaceFitsViewport(page: Page, screen: string): Promise<void> {
-  const box = await page.locator(SHELL_PARTS.scroller).evaluate((el) => ({
+  const box = await page.locator('.app-content').evaluate((el) => ({
     scrollHeight: el.scrollHeight,
     clientHeight: el.clientHeight,
   }))
@@ -376,15 +375,15 @@ test.describe('@visual visual regression — key screens × {desktop,mobile} × 
         await gotoRaw(page, '/#/settings/config')
         await setLocale(page, locale)
         await expectRouteReady(page, '/#/settings/config', ROUTE_ROOT.settingsConfig)
-        // The Config screen renders its title as the h1. Wait on the SMTP/email
+        // The Config screen renders section headings (h2). Wait on the SMTP/email
         // section which is present regardless of env-managed state.
         await expect(page.locator('.settings-config, form, .p-card').first()).toBeVisible()
-        await expect(page.locator('h1').first()).toBeVisible()
+        await expect(page.locator('h2').first()).toBeVisible()
         // The structurally LAST element of the form: the closing hint of the maintenance
         // ("danger zone") card, which is the last child of the last card of
         // SettingsConfig.vue. Class-based, so it is the same anchor in both locales, and
-        // it sits ~1100px below the standard fold. (The page renders exactly ONE h1 — the
-        // title at the very top — so an `h1` locator can never be a bottom anchor here.)
+        // it sits ~1100px below the standard fold. (The page renders exactly ONE h2 — the
+        // title at the very top — so an `h2` locator can never be a bottom anchor here.)
         const lastConfigElement = page.locator('.config-settings .danger-zone .clean-storage-hint')
         await expect(lastConfigElement).toBeVisible()
         await freeze(page)
@@ -457,51 +456,11 @@ test.describe('German layout — no overflow (functional)', () => {
     expect(cb!.x + cb!.width, `${label}: right edge within container`).toBeLessThanOrEqual(pb!.x + pb!.width + 1)
   }
 
-  // The bar of the new shell has other controls, and the rest is in its account menu.
-  async function expectGermanTopBarFits(page: Page): Promise<void> {
-    const bar = page.locator('.top-bar')
-    const add = bar.getByRole('link', { name: 'Dokument hinzufügen', exact: true })
-    const account = bar.getByRole('button', { name: /^Kontomenü: / })
-    const controls: [string, Locator][] = [
-      ...(isMobileViewport(page) ? [['Menü', menuButton(page, 'Menü')] as [string, Locator]] : []),
-      ['Dokumente suchen', bar.getByRole('searchbox', { name: 'Dokumente suchen', exact: true })],
-      ['Dokument hinzufügen', add],
-      ['Kontomenü', account],
-    ]
-    let previousRight = 0
-    for (const [name, control] of controls) {
-      await expect(control, `German bar control "${name}" visible`).toBeVisible()
-      await expectWithinContainer(control, bar, name)
-      const box = (await control.boundingBox())!
-      expect(box.x, `"${name}" does not overlap what is before it`).toBeGreaterThanOrEqual(previousRight - 1)
-      previousRight = box.x + box.width
-    }
-    const barWidth = await bar.evaluate((el) => ({ content: el.scrollWidth, room: el.clientWidth }))
-    expect(barWidth.content, 'nothing sticks out of the bar').toBeLessThanOrEqual(barWidth.room + 1)
-    expect((await bar.boundingBox())!.width, 'the bar is no wider than the window').toBeLessThanOrEqual(
-      page.viewportSize()!.width + 1,
-    )
-
-    await account.click()
-    const menu = page.getByRole('menu')
-    await expect(menu).toBeVisible()
-    await expectWithinContainer(menu, page.locator('body'), 'the account menu')
-    for (const name of ['Benutzerkonto', 'API-Schlüssel', 'Hell', 'Dunkel', 'System', 'Über', 'Abmelden']) {
-      const entry = menu.getByRole(/^(Hell|Dunkel|System)$/.test(name) ? 'menuitemradio' : 'menuitem', { name })
-      await expect(entry, `German menu entry "${name}" visible`).toBeVisible()
-      await expectWithinContainer(entry.getByText(name, { exact: true }), menu, name)
-    }
-  }
-
   test('German header action buttons stay within the viewport width', async ({ page }) => {
     await gotoRaw(page, '/#/document')
     await setLocale(page, 'de')
     await expectRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
     const vw = page.viewportSize()!.width
-    if (SHELL === 'new') {
-      await expectGermanTopBarFits(page)
-      return
-    }
     // The always-visible header actions in German (Aktivitätsverlauf=Activity history,
     // Papierkorb=Trash, Über=About, Abmelden=Logout). Each must render
     // inside the viewport. Every control added to this bar belongs in this list — a 5th icon
@@ -521,14 +480,14 @@ test.describe('German layout — no overflow (functional)', () => {
     await setLocale(page, 'de')
     await expectRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
     // The nav container is the desktop left panel or the mobile Drawer. The shared
-    // openNav() helper assumes the English "Menu" hamburger label, but in German
+    // openNav() helper hardcodes the English "Menu" hamburger label, but in German
     // the app (correctly) localizes it to "Menü" — so open the nav here in a
     // locale-aware way rather than via openNav. The footer nav links (Tags verwalten
     // = "Manage tags", Einstellungen = "Settings") must not overflow that container.
     let nav: Locator
     if (isMobileViewport(page)) {
-      await menuButton(page, 'Menü').click()
-      nav = navDrawer(page)
+      await page.getByRole('button', { name: 'Menü', exact: true }).click()
+      nav = page.getByRole('dialog').filter({ has: page.locator('.mobile-panel-body') })
       await expect(nav).toBeVisible()
       // Wait for the Drawer's slide-in transform to settle to identity before reading
       // geometry — a mid-slide read catches a transiently negative x (the panel still
@@ -543,7 +502,7 @@ test.describe('German layout — no overflow (functional)', () => {
         })
         .toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/)
     } else {
-      nav = page.locator(SHELL_PARTS.sidePanel)
+      nav = page.locator('aside.left-panel')
     }
     for (const name of ['Tags verwalten', 'Einstellungen']) {
       const link = nav.getByRole('link', { name })

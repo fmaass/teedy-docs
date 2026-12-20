@@ -17,15 +17,9 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: string]
   clear: []
-  confirm: []
 }>()
 
 const helpPanel = ref<InstanceType<typeof Popover> | null>(null)
-
-function onEnter(event: KeyboardEvent) {
-  // While a word is being composed, Enter only accepts it.
-  if (!event.isComposing) emit('confirm')
-}
 
 function toggleHelp(event: Event) {
   helpPanel.value?.toggle(event)
@@ -39,7 +33,6 @@ function toggleHelp(event: Event) {
       :placeholder="t('document.search')"
       class="search-input"
       @update:model-value="(value) => emit('update:modelValue', value as string)"
-      @keydown.enter="onEnter"
     />
     <Button
       icon="pi pi-question-circle"

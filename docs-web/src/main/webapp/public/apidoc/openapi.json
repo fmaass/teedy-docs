@@ -3,7 +3,7 @@
   "info": {
     "title": "Teedy API",
     "description": "REST API for Teedy (sismics/docs). All endpoints are under `/api`. Authenticate with a session cookie (obtained via `POST /user/login`) or an API key sent as `Authorization: Bearer tdapi_<hex>`. Mutations use `application/x-www-form-urlencoded` bodies unless noted (file upload uses `multipart/form-data`).",
-    "version": "3.8.11"
+    "version": "3.4.0"
   },
   "servers": [
     {
@@ -32,9 +32,6 @@
     },
     {
       "name": "document"
-    },
-    {
-      "name": "documenttype"
     },
     {
       "name": "favorite"
@@ -317,17 +314,9 @@
         "summary": "Get application information",
         "operationId": "get_app",
         "security": [],
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppInfo"
-                }
-              }
-            }
+            "description": "Success"
           }
         }
       }
@@ -963,7 +952,6 @@
                 "Acl",
                 "Comment",
                 "Document",
-                "DocumentType",
                 "Export",
                 "File",
                 "Group",
@@ -1159,20 +1147,9 @@
             }
           }
         ],
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success. Each entry of the `relations` array carries the LINKED document's own `create_date` (epoch milliseconds) next to `id`, `title` and `source` — the other end's date in both directions — so a client can order the related documents by age without one request per link.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Document"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The document does not exist, or the caller may not read it. The response has no body."
+            "description": "Success. Each entry of the `relations` array carries the LINKED document's own `create_date` (epoch milliseconds) next to `id`, `title` and `source` — the other end's date in both directions — so a client can order the related documents by age without one request per link."
           }
         }
       },
@@ -1255,38 +1232,15 @@
                   },
                   "metadata_reset": {
                     "type": "string"
-                  },
-                  "partial": {
-                    "type": "string",
-                    "enum": [
-                      "true",
-                      "false"
-                    ],
-                    "description": "With true, nothing changes but what the request names: title and language are not required, custom metadata is merged by definition id instead of replaced, and metadata_reset is refused. A submitted value is stored as usual, an empty one included. Absent or false: title and language are required, and submitting any metadata_id clears every custom metadata value that is not submitted. Any other value is refused."
-                  },
-                  "clear": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Only with partial=true, ignored otherwise. Repeat the parameter for each field to clear: description, subject, identifier, publisher, format, source, type, coverage, rights, tags, relations, or metadata:<definition id> for a custom metadata field. An unknown name, or a field that is also submitted, is refused."
                   }
                 }
               }
             }
           }
         },
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentId"
-                }
-              }
-            }
+            "description": "Success"
           }
         }
       },
@@ -1306,17 +1260,9 @@
             }
           }
         ],
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatusResult"
-                }
-              }
-            }
+            "description": "Success"
           }
         }
       }
@@ -1663,17 +1609,9 @@
             }
           }
         ],
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentList"
-                }
-              }
-            }
+            "description": "Success"
           }
         }
       },
@@ -1760,17 +1698,9 @@
             }
           }
         },
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentList"
-                }
-              }
-            }
+            "description": "Success"
           }
         }
       }
@@ -1856,17 +1786,9 @@
             }
           }
         },
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentId"
-                }
-              }
-            }
+            "description": "Success"
           }
         }
       }
@@ -1933,17 +1855,9 @@
             }
           }
         ],
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DocumentTrash"
-                }
-              }
-            }
+            "description": "Success"
           }
         }
       },
@@ -1977,17 +1891,9 @@
             }
           }
         ],
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatusResult"
-                }
-              }
-            }
+            "description": "Success"
           }
         }
       }
@@ -4131,7 +4037,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Success: how many tags were left with no icon. Document types using the icon lose it too, but are not counted"
+            "description": "Success: how many tags were left with no icon"
           },
           "403": {
             "description": "Not authenticated, or not an administrator"
@@ -4550,10 +4456,9 @@
                     "type": "string",
                     "enum": [
                       "true",
-                      "false",
-                      ""
+                      "false"
                     ],
-                    "description": "Persisted per-user dark-mode preference. Absent leaves the stored value unchanged (absent is not false); exactly the empty string clears it, and GET /user omits the field again; any other value, whitespace included, is a validation error"
+                    "description": "Persisted per-user dark-mode preference. Absent leaves the stored value unchanged (absent is not false); any other value is a validation error"
                   }
                 }
               }
@@ -4585,14 +4490,57 @@
         "summary": "Get the current user",
         "operationId": "get_user",
         "security": [],
-        "x-conformance": true,
         "responses": {
           "200": {
             "description": "Current user information",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurrentUser"
+                  "type": "object",
+                  "properties": {
+                    "anonymous": {
+                      "type": "boolean"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "storage_quota": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "storage_current": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "totp_enabled": {
+                      "type": "boolean"
+                    },
+                    "onboarding": {
+                      "type": "boolean"
+                    },
+                    "locale": {
+                      "type": "string",
+                      "description": "Preferred UI locale code; present only when the user has set one (#82)"
+                    },
+                    "base_functions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "is_default_password": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }
@@ -4776,17 +4724,9 @@
             }
           }
         },
-        "x-conformance": true,
         "responses": {
           "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LoginResult"
-                }
-              }
-            }
+            "description": "Success"
           }
         }
       }
@@ -5354,311 +5294,6 @@
         }
       }
     },
-    "/documenttype": {
-      "get": {
-        "tags": [
-          "documenttype"
-        ],
-        "summary": "List document types",
-        "description": "The kinds of document administrators have defined, in their order. They are unrelated to the free-text Dublin Core type of a document.",
-        "operationId": "get_documenttype",
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "document_types"
-                  ],
-                  "properties": {
-                    "document_types": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "id",
-                          "name",
-                          "order",
-                          "metadata"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "icon": {
-                            "type": "string",
-                            "description": "Absent when the type has no icon"
-                          },
-                          "order": {
-                            "type": "integer",
-                            "format": "int32"
-                          },
-                          "metadata": {
-                            "type": "array",
-                            "description": "Metadata definitions of the type, in order",
-                            "items": {
-                              "type": "object",
-                              "required": [
-                                "id",
-                                "required"
-                              ],
-                              "properties": {
-                                "id": {
-                                  "type": "string"
-                                },
-                                "required": {
-                                  "type": "boolean"
-                                }
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not authenticated"
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "documenttype"
-        ],
-        "summary": "Create a document type",
-        "operationId": "put_documenttype",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "name"
-                ],
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 50,
-                    "description": "Unique among the document types, ignoring case and surrounding spaces"
-                  },
-                  "icon": {
-                    "type": "string",
-                    "description": "'emoji:' followed by exactly one emoji, or 'set:' followed by the id of an icon from GET /tag/icon. Omit it for no icon."
-                  },
-                  "order": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0,
-                    "description": "Position in the list of types. Omit it to put the type last; if the last position is already the largest possible number, all types are renumbered in their current order first."
-                  },
-                  "metadata_id": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Ids of the metadata definitions of this type, in order. Repeat the parameter once per definition."
-                  },
-                  "required_metadata_id": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Ids of the definitions that are required. Each must also be in metadata_id. The flag is for the interface; the API does not refuse a document without the value."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success: the id of the document type",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "ValidationError when the name is missing or too long, the order is not a number or is negative, the icon is not exactly one emoji or an icon reference, a metadata definition does not exist or is named twice, or a required definition is not in metadata_id; IconNotFound when the icon is not in the icon set; AlreadyExistingDocumentType when another type has the name"
-          },
-          "403": {
-            "description": "Not authenticated, or not an administrator"
-          }
-        }
-      }
-    },
-    "/documenttype/{id}": {
-      "post": {
-        "tags": [
-          "documenttype"
-        ],
-        "summary": "Update a document type",
-        "operationId": "post_documenttype_id",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "name"
-                ],
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 50,
-                    "description": "Unique among the document types, ignoring case and surrounding spaces"
-                  },
-                  "icon": {
-                    "type": "string",
-                    "description": "'emoji:' followed by exactly one emoji, or 'set:' followed by the id of an icon from GET /tag/icon. Omit it to leave the icon unchanged; send it empty to remove it."
-                  },
-                  "order": {
-                    "type": "integer",
-                    "format": "int32",
-                    "minimum": 0,
-                    "description": "Position in the list of types. Omit it to leave it unchanged."
-                  },
-                  "metadata_id": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Ids of the metadata definitions of this type, in order. Repeat the parameter once per definition. The whole list is replaced: send the parameter once with an empty value to remove them all, and omit it to leave the list and its required flags unchanged."
-                  },
-                  "required_metadata_id": {
-                    "type": "array",
-                    "items": {
-                      "type": "string"
-                    },
-                    "description": "Ids of the definitions that are required. Each must also be in metadata_id. The flag is for the interface; the API does not refuse a document without the value."
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success: the id of the document type",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "id"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "ValidationError when the name is missing or too long, the order is not a number or is negative, the icon is not exactly one emoji or an icon reference, a metadata definition does not exist or is named twice, or a required definition is not in metadata_id; IconNotFound when the icon is not in the icon set; AlreadyExistingDocumentType when another type has the name"
-          },
-          "403": {
-            "description": "Not authenticated, or not an administrator"
-          },
-          "404": {
-            "description": "The document type does not exist"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "documenttype"
-        ],
-        "summary": "Delete a document type",
-        "description": "Deletes a type that no document uses. Documents in the trash count as using it.",
-        "operationId": "delete_documenttype_id",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "DocumentTypeInUse: documents use the type, and nothing was deleted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "type",
-                    "message",
-                    "count"
-                  ],
-                  "properties": {
-                    "type": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "count": {
-                      "type": "integer",
-                      "format": "int64",
-                      "description": "Number of documents using the type, trashed ones included"
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Not authenticated, or not an administrator"
-          },
-          "404": {
-            "description": "The document type does not exist"
-          }
-        }
-      }
-    },
     "/favorite": {
       "get": {
         "tags": [
@@ -5828,960 +5463,6 @@
           }
         },
         "description": "One tag being merged away"
-      },
-      "AppInfo": {
-        "type": "object",
-        "description": "Application information",
-        "required": [
-          "current_version",
-          "min_version",
-          "guest_login",
-          "ocr_enabled",
-          "default_language",
-          "header_authentication_enabled",
-          "oidc_enabled",
-          "queued_tasks",
-          "total_memory",
-          "free_memory",
-          "document_count",
-          "active_user_count",
-          "global_storage_current",
-          "tag_search_mode",
-          "max_upload_size",
-          "trash_retention_days"
-        ],
-        "properties": {
-          "current_version": {
-            "type": "string",
-            "description": "Version of the server"
-          },
-          "min_version": {
-            "type": "string",
-            "description": "Oldest API version a client may speak"
-          },
-          "guest_login": {
-            "type": "boolean",
-            "description": "True if guest login is enabled"
-          },
-          "ocr_enabled": {
-            "type": "boolean",
-            "description": "True if text recognition is enabled"
-          },
-          "default_language": {
-            "type": "string",
-            "description": "Default document language, as a three-letter code"
-          },
-          "header_authentication_enabled": {
-            "type": "boolean",
-            "description": "True if a reverse proxy may authenticate users by request header"
-          },
-          "oidc_enabled": {
-            "type": "boolean",
-            "description": "True if OpenID Connect login is enabled"
-          },
-          "queued_tasks": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Background tasks waiting or running"
-          },
-          "total_memory": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Allocated JVM memory in bytes"
-          },
-          "free_memory": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Free JVM memory in bytes"
-          },
-          "document_count": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Number of documents, without those in the trash"
-          },
-          "active_user_count": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Number of active users"
-          },
-          "global_storage_current": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Storage used by all users in bytes"
-          },
-          "tag_search_mode": {
-            "type": "string",
-            "description": "How a tag: search matches names: PREFIX or EXACT"
-          },
-          "max_upload_size": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Largest accepted upload in bytes"
-          },
-          "trash_retention_days": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Days a document stays in the trash; zero or less means it is never purged automatically"
-          },
-          "capabilities": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Names of the optional features this server offers, sorted; absent on servers older than 3.9, which a client treats as an empty list"
-          },
-          "global_storage_quota": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Storage limit for all users in bytes; absent when there is none"
-          },
-          "footer_links": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FooterLink"
-            },
-            "description": "Links for the page footer; absent when there are none"
-          },
-          "commit_id": {
-            "type": "string",
-            "description": "Source commit of the build; absent when the build did not record one"
-          }
-        }
-      },
-      "FooterLink": {
-        "type": "object",
-        "required": [
-          "label",
-          "url"
-        ],
-        "properties": {
-          "label": {
-            "type": "string",
-            "description": "Link text"
-          },
-          "url": {
-            "type": "string",
-            "description": "http or https address"
-          }
-        }
-      },
-      "CurrentUser": {
-        "type": "object",
-        "description": "The calling user. For an anonymous caller only anonymous is always sent, and is_default_password may be absent. No other property is sent.",
-        "required": [
-          "anonymous"
-        ],
-        "properties": {
-          "anonymous": {
-            "type": "boolean",
-            "description": "True if no user is signed in"
-          },
-          "is_default_password": {
-            "type": "boolean",
-            "description": "True if the administrator still has the default password. For a signed-in user, true only if that user is an administrator with the default password. Absent for an anonymous caller when the built-in administrator account does not exist."
-          },
-          "username": {
-            "type": "string",
-            "description": "Username; signed-in users only"
-          },
-          "email": {
-            "type": "string",
-            "description": "E-mail address; signed-in users only"
-          },
-          "storage_quota": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Storage limit in bytes; signed-in users only"
-          },
-          "storage_current": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Storage used in bytes; signed-in users only"
-          },
-          "totp_enabled": {
-            "type": "boolean",
-            "description": "True if two-factor authentication is enabled; signed-in users only"
-          },
-          "external_origin": {
-            "type": "boolean",
-            "description": "True if an external identity provider (OIDC or LDAP) manages the account; signed-in users only"
-          },
-          "onboarding": {
-            "type": "boolean",
-            "description": "True if the client should show the first-run introduction; signed-in users only"
-          },
-          "locale": {
-            "type": "string",
-            "description": "Preferred user interface language; present only when the user has set one"
-          },
-          "dark_mode": {
-            "type": "boolean",
-            "description": "Preferred dark mode setting; present only when the user has set one"
-          },
-          "base_functions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Base functions granted to the user, such as ADMIN; signed-in users only"
-          },
-          "groups": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Names of the groups the user belongs to, including inherited ones; signed-in users only"
-          }
-        }
-      },
-      "LoginResult": {
-        "type": "object",
-        "description": "An empty object. The session is in the auth_token cookie."
-      },
-      "DocumentId": {
-        "type": "object",
-        "description": "The document the request created or changed",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Document ID"
-          }
-        }
-      },
-      "StatusResult": {
-        "type": "object",
-        "description": "Confirms an operation that returns no data",
-        "required": [
-          "status"
-        ],
-        "properties": {
-          "status": {
-            "type": "string",
-            "description": "Always ok"
-          }
-        }
-      },
-      "DocumentList": {
-        "type": "object",
-        "description": "One page of documents",
-        "required": [
-          "total",
-          "documents",
-          "suggestions"
-        ],
-        "properties": {
-          "total": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Number of matching documents on all pages"
-          },
-          "documents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DocumentListItem"
-            },
-            "description": "Documents of this page"
-          },
-          "suggestions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Words that complete the last word of the search; empty without a search"
-          }
-        }
-      },
-      "DocumentListItem": {
-        "type": "object",
-        "description": "A document as listed",
-        "required": [
-          "id",
-          "title",
-          "description",
-          "language",
-          "create_date",
-          "update_date",
-          "file_id",
-          "file_rotation",
-          "file_count",
-          "shared",
-          "active_route",
-          "current_step_name",
-          "highlight",
-          "favorite",
-          "tags"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Document ID"
-          },
-          "title": {
-            "type": "string",
-            "description": "Title"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true,
-            "description": "Description as sanitized HTML; null when there is none"
-          },
-          "language": {
-            "type": "string",
-            "description": "Language of the document, such as eng"
-          },
-          "create_date": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Creation date as milliseconds since 1970-01-01 UTC"
-          },
-          "update_date": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Date of the last change as milliseconds since 1970-01-01 UTC"
-          },
-          "file_id": {
-            "type": "string",
-            "nullable": true,
-            "description": "ID of the main file, which serves as the cover; null when the document has no files"
-          },
-          "file_rotation": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Clockwise rotation of the main file in degrees: 0, 90, 180 or 270"
-          },
-          "file_count": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Number of files"
-          },
-          "shared": {
-            "type": "boolean",
-            "description": "True if a share link exists"
-          },
-          "active_route": {
-            "type": "boolean",
-            "description": "True if the current step of a running workflow is assigned to the caller"
-          },
-          "current_step_name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Name of that workflow step; null when active_route is false"
-          },
-          "highlight": {
-            "type": "string",
-            "nullable": true,
-            "description": "Passage of a file that matches the search, as HTML with the matches in strong elements; null when there is none"
-          },
-          "favorite": {
-            "type": "boolean",
-            "description": "True if the document is a favorite of the caller"
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DocumentTag"
-            },
-            "description": "Tags the caller can see"
-          },
-          "files": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/File"
-            },
-            "description": "Files in their current version; present only when the request has files=true"
-          }
-        }
-      },
-      "Document": {
-        "type": "object",
-        "description": "A document in full",
-        "required": [
-          "id",
-          "title",
-          "description",
-          "language",
-          "create_date",
-          "update_date",
-          "creator",
-          "subject",
-          "identifier",
-          "publisher",
-          "format",
-          "source",
-          "type",
-          "coverage",
-          "rights",
-          "file_id",
-          "file_id_cover",
-          "file_rotation",
-          "file_count",
-          "shared",
-          "writable",
-          "favorite",
-          "tags",
-          "acls",
-          "contributors",
-          "relations",
-          "metadata"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Document ID"
-          },
-          "title": {
-            "type": "string",
-            "description": "Title"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true,
-            "description": "Description as sanitized HTML; null when there is none"
-          },
-          "language": {
-            "type": "string",
-            "description": "Language of the document, such as eng"
-          },
-          "create_date": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Creation date as milliseconds since 1970-01-01 UTC"
-          },
-          "update_date": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Date of the last change as milliseconds since 1970-01-01 UTC"
-          },
-          "creator": {
-            "type": "string",
-            "description": "Username of the owner"
-          },
-          "subject": {
-            "type": "string",
-            "nullable": true,
-            "description": "Subject; null when not set"
-          },
-          "identifier": {
-            "type": "string",
-            "nullable": true,
-            "description": "Identifier; null when not set"
-          },
-          "publisher": {
-            "type": "string",
-            "nullable": true,
-            "description": "Publisher; null when not set"
-          },
-          "format": {
-            "type": "string",
-            "nullable": true,
-            "description": "Format; null when not set"
-          },
-          "source": {
-            "type": "string",
-            "nullable": true,
-            "description": "Source; null when not set"
-          },
-          "type": {
-            "type": "string",
-            "nullable": true,
-            "description": "Type; null when not set"
-          },
-          "coverage": {
-            "type": "string",
-            "nullable": true,
-            "description": "Coverage; null when not set"
-          },
-          "rights": {
-            "type": "string",
-            "nullable": true,
-            "description": "Rights; null when not set"
-          },
-          "file_id": {
-            "type": "string",
-            "nullable": true,
-            "description": "ID of the main file, which serves as the cover; null when the document has no files"
-          },
-          "file_id_cover": {
-            "type": "string",
-            "nullable": true,
-            "description": "ID of the file a user chose as the cover; null when nobody chose one"
-          },
-          "file_rotation": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Always 0. The document list has the rotation of the main file, and each entry of files has its own."
-          },
-          "file_count": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Number of files"
-          },
-          "shared": {
-            "type": "boolean",
-            "description": "True if a share link exists"
-          },
-          "writable": {
-            "type": "boolean",
-            "description": "True if the caller may change the document"
-          },
-          "favorite": {
-            "type": "boolean",
-            "description": "True if the document is a favorite of the caller"
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DocumentTag"
-            },
-            "description": "Tags the caller can see; empty for an anonymous caller"
-          },
-          "acls": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Acl"
-            },
-            "description": "Permissions set on the document itself"
-          },
-          "inherited_acls": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/InheritedAcl"
-            },
-            "description": "Permissions the document gets from its tags; absent for an anonymous caller"
-          },
-          "contributors": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DocumentContributor"
-            },
-            "description": "Users who created or changed the document"
-          },
-          "relations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DocumentRelation"
-            },
-            "description": "Related documents the caller can read"
-          },
-          "route_step": {
-            "$ref": "#/components/schemas/DocumentRouteStep"
-          },
-          "metadata": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DocumentMetadata"
-            },
-            "description": "Every metadata field of the server, with its value on this document"
-          },
-          "files": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/File"
-            },
-            "description": "Files in their current version; present only when the request has files=true"
-          }
-        }
-      },
-      "DocumentTag": {
-        "type": "object",
-        "description": "A tag as embedded in a document",
-        "required": [
-          "id",
-          "name",
-          "color"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Tag ID"
-          },
-          "name": {
-            "type": "string",
-            "description": "Name"
-          },
-          "color": {
-            "type": "string",
-            "description": "Color, such as #ff0000"
-          },
-          "icon": {
-            "type": "string",
-            "description": "Icon; absent when the tag has none"
-          }
-        }
-      },
-      "File": {
-        "type": "object",
-        "description": "A file",
-        "required": [
-          "id",
-          "name",
-          "mimetype",
-          "size",
-          "version",
-          "create_date",
-          "creator",
-          "document_id",
-          "rotation",
-          "processing"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "File ID"
-          },
-          "name": {
-            "type": "string",
-            "nullable": true,
-            "description": "File name; null when the upload had none"
-          },
-          "mimetype": {
-            "type": "string",
-            "description": "Media type"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Size in bytes"
-          },
-          "version": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Version number, starting at 0"
-          },
-          "create_date": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Upload date of this version as milliseconds since 1970-01-01 UTC"
-          },
-          "creator": {
-            "type": "string",
-            "nullable": true,
-            "description": "Username of the user who uploaded this version; null when unknown"
-          },
-          "document_id": {
-            "type": "string",
-            "nullable": true,
-            "description": "ID of the document the file belongs to; null when it belongs to none"
-          },
-          "rotation": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Clockwise rotation in degrees: 0, 90, 180 or 270"
-          },
-          "processing": {
-            "type": "boolean",
-            "description": "True while the server is still processing the file"
-          }
-        }
-      },
-      "Acl": {
-        "type": "object",
-        "description": "A permission on a document",
-        "required": [
-          "perm",
-          "id",
-          "type",
-          "name"
-        ],
-        "properties": {
-          "perm": {
-            "type": "string",
-            "description": "READ or WRITE"
-          },
-          "id": {
-            "type": "string",
-            "description": "ID of the user, group or share link that has the permission"
-          },
-          "type": {
-            "type": "string",
-            "description": "USER, GROUP or SHARE"
-          },
-          "name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Name of the user, group or share link; null for a share link without a name"
-          }
-        }
-      },
-      "InheritedAcl": {
-        "type": "object",
-        "description": "A permission a document gets from one of its tags",
-        "required": [
-          "perm",
-          "id",
-          "type",
-          "name",
-          "source_id",
-          "source_name",
-          "source_color"
-        ],
-        "properties": {
-          "perm": {
-            "type": "string",
-            "description": "READ or WRITE"
-          },
-          "id": {
-            "type": "string",
-            "description": "ID of the user or group that has the permission"
-          },
-          "type": {
-            "type": "string",
-            "description": "USER or GROUP"
-          },
-          "name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Name of the user or group"
-          },
-          "source_id": {
-            "type": "string",
-            "description": "ID of the tag"
-          },
-          "source_name": {
-            "type": "string",
-            "description": "Name of the tag"
-          },
-          "source_color": {
-            "type": "string",
-            "description": "Color of the tag"
-          }
-        }
-      },
-      "DocumentContributor": {
-        "type": "object",
-        "description": "A user who created or changed a document",
-        "required": [
-          "username",
-          "email"
-        ],
-        "properties": {
-          "username": {
-            "type": "string",
-            "description": "Username"
-          },
-          "email": {
-            "type": "string",
-            "description": "E-mail address"
-          }
-        }
-      },
-      "DocumentRelation": {
-        "type": "object",
-        "description": "A related document",
-        "required": [
-          "id",
-          "title",
-          "create_date",
-          "source"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "ID of the related document"
-          },
-          "title": {
-            "type": "string",
-            "description": "Title of the related document"
-          },
-          "create_date": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true,
-            "description": "Creation date of the related document as milliseconds since 1970-01-01 UTC; null when unknown"
-          },
-          "source": {
-            "type": "boolean",
-            "description": "True if the relation was set on this document, false if it was set on the related one"
-          }
-        }
-      },
-      "DocumentRouteStep": {
-        "type": "object",
-        "description": "The current step of the running workflow; absent when no workflow is running, and for an anonymous caller",
-        "required": [
-          "id",
-          "name",
-          "type",
-          "target",
-          "transitionable",
-          "comment",
-          "end_date",
-          "validator_username",
-          "transition"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Step ID"
-          },
-          "name": {
-            "type": "string",
-            "description": "Name"
-          },
-          "type": {
-            "type": "string",
-            "description": "APPROVE or VALIDATE"
-          },
-          "target": {
-            "$ref": "#/components/schemas/RouteStepTarget"
-          },
-          "transitionable": {
-            "type": "boolean",
-            "description": "True if the caller may complete the step"
-          },
-          "comment": {
-            "type": "string",
-            "nullable": true,
-            "description": "Comment; null until the step ends"
-          },
-          "end_date": {
-            "type": "integer",
-            "format": "int64",
-            "nullable": true,
-            "description": "End date as milliseconds since 1970-01-01 UTC; null until the step ends"
-          },
-          "validator_username": {
-            "type": "string",
-            "nullable": true,
-            "description": "Username of the user who completed the step; null until then"
-          },
-          "transition": {
-            "type": "string",
-            "nullable": true,
-            "description": "APPROVED, REJECTED or VALIDATED; null until the step ends"
-          }
-        }
-      },
-      "RouteStepTarget": {
-        "type": "object",
-        "description": "Who a workflow step is assigned to",
-        "required": [
-          "id",
-          "type",
-          "name"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "ID of the user or group"
-          },
-          "type": {
-            "type": "string",
-            "description": "USER or GROUP"
-          },
-          "name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Name of the user or group"
-          }
-        }
-      },
-      "DocumentMetadata": {
-        "type": "object",
-        "description": "A metadata field and its value on a document",
-        "required": [
-          "id",
-          "name",
-          "type"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "ID of the field"
-          },
-          "name": {
-            "type": "string",
-            "description": "Name of the field"
-          },
-          "type": {
-            "type": "string",
-            "description": "STRING, INTEGER, FLOAT, DATE, BOOLEAN or VOCABULARY"
-          },
-          "vocabulary": {
-            "type": "string",
-            "description": "Name of the vocabulary; present only for the type VOCABULARY"
-          },
-          "value": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean"
-              }
-            ],
-            "description": "The value; absent when not set. A number for INTEGER and FLOAT, milliseconds since 1970-01-01 UTC for DATE, a boolean for BOOLEAN, else a string."
-          }
-        }
-      },
-      "DocumentTrash": {
-        "type": "object",
-        "description": "One page of the trash of the caller",
-        "required": [
-          "total",
-          "documents"
-        ],
-        "properties": {
-          "total": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Number of documents in the trash"
-          },
-          "documents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrashedDocument"
-            },
-            "description": "Documents of this page"
-          }
-        }
-      },
-      "TrashedDocument": {
-        "type": "object",
-        "description": "A document in the trash",
-        "required": [
-          "id",
-          "title",
-          "description",
-          "language",
-          "create_date",
-          "delete_date"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Document ID"
-          },
-          "title": {
-            "type": "string",
-            "description": "Title"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true,
-            "description": "Description as sanitized HTML; null when there is none"
-          },
-          "language": {
-            "type": "string",
-            "description": "Language of the document, such as eng"
-          },
-          "create_date": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Creation date as milliseconds since 1970-01-01 UTC"
-          },
-          "delete_date": {
-            "type": "integer",
-            "format": "int64",
-            "description": "Date the document was moved to the trash as milliseconds since 1970-01-01 UTC"
-          }
-        }
       }
     }
   },

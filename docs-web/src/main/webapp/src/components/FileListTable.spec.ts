@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PrimeVue from 'primevue/config'
 import DataTable from 'primevue/datatable'
-import { chooseFileAction, fileActions, openFileMenu } from '../testing/fileMenu'
 import FileListTable, { type FilePanelFile } from './FileListTable.vue'
 
 // The enriched authenticated file list. t() is stubbed to the key so assertions target
@@ -135,15 +134,16 @@ describe('FileListTable', () => {
     expect(wrapper.find('input.rename-input').exists()).toBe(true)
   })
 
-  it('renames via the action menu', async () => {
+  it('renames via the action-menu pencil', async () => {
     const wrapper = mountTable(twoFiles)
-    await chooseFileAction(wrapper.findAll('tbody tr')[0].element, 'rename')
+    const pencil = wrapper.findAll('button').find((b) => b.attributes('aria-label') === 'rename')!
+    await pencil.trigger('click')
     expect(wrapper.find('input.rename-input').exists()).toBe(true)
   })
 
   it('read-only: no rename/delete affordances; neither double-click nor F2 opens a rename editor', async () => {
     const wrapper = mountTable(twoFiles, false)
-    const ariaLabels = fileActions(await openFileMenu(wrapper.findAll('tbody tr')[0].element))
+    const ariaLabels = wrapper.findAll('button').map((b) => b.attributes('aria-label'))
     expect(ariaLabels).not.toContain('rename')
     expect(ariaLabels).not.toContain('ui.remove_file')
     await wrapper.findAll('.file-name-text')[0].trigger('dblclick')
@@ -304,29 +304,28 @@ describe('FileListTable', () => {
   it('a non-cover row offers set-as-cover (not remove) and forwards setCover with its file', async () => {
     const wrapper = mountTable(twoFiles, true, {}, 'f1')
     const f2Row = wrapper.findAll('tbody tr').find((r) => r.text().includes('beta.pdf'))!
-    const offered = await openFileMenu(f2Row.element)
-    expect(fileActions(offered)).toContain('ui.set_as_cover')
-    expect(fileActions(offered)).not.toContain('ui.remove_as_cover')
+    const f2Set = f2Row.findAll('button').find((b) => b.attributes('aria-label') === 'ui.set_as_cover')!
+    expect(f2Set).toBeTruthy()
+    expect(f2Row.findAll('button').find((b) => b.attributes('aria-label') === 'ui.remove_as_cover')).toBeUndefined()
 
-    await chooseFileAction(f2Row.element, 'ui.set_as_cover')
+    await f2Set.trigger('click')
     expect(wrapper.emitted('setCover')?.[0]).toEqual([twoFiles[1]])
   })
 
   it('the cover row offers remove-as-cover (not set) and forwards clearCover with its file', async () => {
     const wrapper = mountTable(twoFiles, true, {}, 'f1')
     const f1Row = wrapper.findAll('tbody tr').find((r) => r.text().includes('alpha.txt'))!
-    const offered = await openFileMenu(f1Row.element)
-    expect(fileActions(offered)).toContain('ui.remove_as_cover')
-    expect(fileActions(offered)).not.toContain('ui.set_as_cover')
+    const f1Remove = f1Row.findAll('button').find((b) => b.attributes('aria-label') === 'ui.remove_as_cover')!
+    expect(f1Remove).toBeTruthy()
+    expect(f1Row.findAll('button').find((b) => b.attributes('aria-label') === 'ui.set_as_cover')).toBeUndefined()
 
-    await chooseFileAction(f1Row.element, 'ui.remove_as_cover')
+    await f1Remove.trigger('click')
     expect(wrapper.emitted('clearCover')?.[0]).toEqual([twoFiles[0]])
   })
 
-  it('read-only: no cover badge action even on the cover row', async () => {
+  it('read-only: no cover badge action even on the cover row', () => {
     const wrapper = mountTable(twoFiles, false, {}, 'f1')
-    const labels = fileActions(await openFileMenu(wrapper.findAll('tbody tr')[0].element))
-    expect(labels).toContain('ui.versions.title')
+    const labels = wrapper.findAll('button').map((b) => b.attributes('aria-label'))
     expect(labels).not.toContain('ui.set_as_cover')
     expect(labels).not.toContain('ui.remove_as_cover')
     // The read-only badge itself still renders (it is a passive indicator, not an action).

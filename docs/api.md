@@ -98,50 +98,6 @@ Check the running version:
 curl https://teedy.example.com/api/app
 ```
 
-## Optional features
-
-`GET /api/app` lists the optional features of the server in `capabilities`, an array of names. Check for
-a name there before you use the feature, instead of comparing version numbers. Servers older than 3.9 do
-not send the array; treat that as an empty list. Ignore names you do not know.
-
-Some features depend on the server's configuration. Their names are listed only while the feature is
-available.
-
-| Name | Meaning |
-|------|---------|
-| `typed-api` | The server's own API document, `/apidoc/openapi.json`, marks the operations whose responses it describes in full. See [Typed responses](#typed-responses). |
-
-## Typed responses
-
-An operation in `docs-web/src/main/webapp/public/apidoc/openapi.json` is *typed* when the
-document describes its response bodies and a test compares real responses with that description.
-Typed operations carry the extension `x-conformance: true`. For all others, the document lists the
-parameters, and any response it shows is unchecked.
-
-The test fails when a response has a property the schema does not declare, at any depth, when a
-`required` property is missing, and when a type, content type or status differs. Clients should still
-ignore properties they do not know, because a later version may add some.
-
-To type an operation:
-
-1. Read the resource code and describe the response under `components.schemas`. List a property as
-   `required` only if the server always sends it, and say in the `description` of the others when they
-   are there. Leave `additionalProperties` out, unless the object is a map with free keys.
-2. Refer to the schema from the operation's response and add `"x-conformance": true` to the operation.
-3. Add a case per response shape to
-   `docs-web/src/test/java/com/sismics/docs/rest/TestOpenApiConformance.java`. Name the optional
-   properties the case is there for with `showing(...)`.
-
-For the document operations, the test also demands that the cases together show each optional property
-present and absent, and each nullable one with and without a value. A state the server cannot produce is
-listed in the test with the reason.
-
-Run the test from the repository root:
-
-```bash
-./mvnw -pl docs-web -am test -Dtest='TestOpenApi*' -Dsurefire.failIfNoSpecifiedTests=false
-```
-
 ## See also
 
 - [Workflows](workflows.md#api-reference) — route and route-model endpoints

@@ -6,33 +6,6 @@ and clean up after themselves so reruns never collide. Auth: a persisted admin
 `storageState` (see `global-setup.ts`); login-form / anonymous / guest specs opt out
 of it per-test.
 
-## Two application shells: `E2E_SHELL`
-
-The app has two shells, and a browser picks its own from localStorage (`teedy-shell`; only the exact value
-`new` selects the new one). `E2E_SHELL=new` runs the suite in the new shell; unset or `old` is the default
-shell, and any other value stops the run. CI runs both, as the jobs `e2e` and `e2e-new`.
-
-- **Every context carries it.** `e2e/shell.ts` prepares the `browser` object itself, so the default `page`,
-  `browser.newContext()`, cleared or own `storageState`, popups and the sign-in of `global-setup.ts` all get
-  it without doing anything. The choice is written once per context and not on every load, so a test can
-  change it. Lint refuses a spec that launches a browser of its own or imports `test` from Playwright
-  (`shell-contexts.check.ts` proves that it does), and Playwright collects `*.spec.ts` only, the files lint
-  covers.
-- **Every page is checked**, raw navigations and popups included. Each page reports the shell it renders. A
-  test fails when one shows the wrong shell, a signed-in screen without a shell, or a shell around a public
-  screen (`src/views/shellObserver.spec.ts` runs this check on the real app). `login()` and `expectRouteReady()`
-  also wait for the expected shell, or for none on login, password reset and share links. A spec that
-  signs in by hand calls `expectShell(page)`; `expectNoShell(page)` is its opposite.
-- **A spec about the new shell only** calls `enterNewShell(context)` before its first page, so it runs in both jobs.
-- **A test about the choice itself** says what it expects from then on with
-  `expectShellFromNowOn(context, shell)`.
-- **Selectors of the frame** around the screens come from `SHELL_PARTS`, `menuButton()` and `navDrawer()` in
-  `helpers.ts`, which know the markup of both shells. `.tag-tree` is not one of them: the tag management
-  screen has a tree of that name.
-- **The single buttons of the old header** are entries of the account menu or of the panel in the new shell. Use
-  `signOut()`, `openAbout()`, `setDarkMode()` and `openHistory()`, and `sessionButton()` for "somebody is
-  signed in". `listSearch()` is the search of the list, next to the one in the new top bar.
-
 ## Two viewports: `desktop` + `mobile` projects
 
 `playwright.config.ts` defines **two** projects, both driving the SAME booted app and
@@ -42,7 +15,7 @@ the SAME admin `storageState`:
   original behaviour; the project was renamed from `chromium`). Ignores only the
   mobile-only `responsive.spec.ts`.
 - **`mobile`** — Playwright's `Pixel 5` device descriptor (393×851, touch, DPR 2.75),
-  so the shells' `matchMedia('(max-width: 1024px)')` branch renders the PrimeVue
+  so AppLayout's `matchMedia('(max-width: 1024px)')` branch renders the PrimeVue
   Drawer + hamburger instead of the desktop side-panel. Re-runs the ENTIRE spec set
   at the mobile viewport as a **regression suite against app-wide mobile CSS
   glitches**, plus the dedicated `responsive.spec.ts`.
@@ -229,22 +202,17 @@ run is split by a `@visual` grep tag (on the pixel-comparison `describe` in
   runner but appends `--grep-invert @visual`, so the deterministic functional specs —
   including the three German-overflow checks in `visual.spec.ts` — run at both viewports
   as before; the pixel specs do NOT run on the mismatched-font host. This is the `e2e`
-  job, and `e2e-new` with `E2E_SHELL=new`.
+  job.
 - **Visual gate** — a dedicated `e2e-visual` CI job boots the SAME RC image and runs
   `scripts/e2e-run.sh` with `E2E_VISUAL_ONLY=1`, which runs ONLY the `@visual` specs
   INSIDE the pinned jammy container (image tag derived from `package-lock.json`), joined
   to the app's netns at `http://localhost:8080` — the exact OS/font environment the
   committed baselines match. A visual diff fails this job, and the image-publish
   (`docker`) job gates on it. Default-on, real gate, no macOS/Noble baseline mismatch.
-  The baselines show the default shell, so the script refuses `E2E_SHELL=new` here.
 
 | Spec | Feature proven |
 | --- | --- |
 | `smoke.spec.ts` | App boots and the authenticated shell renders. |
-| `shell.spec.ts` | The switch between the two shells in both directions, across a reload and a sign-out; no shell on login, both password-reset addresses and share links, signed in or not; an ordinary user is sent away from an administrator address opened cold; the app works with localStorage blocked. |
-| `navigation-panel.spec.ts` | **The navigation of the new shell** (skipped in the old one; desktop panel and phone drawer): an administrator and an ordinary user get exactly the fixed list, also on a direct link and after being sent away from an administrator address (`guest.spec.ts` does the same for a guest); the settings sections open on every settings address and follow the back button; Documents leads back to the list as it was left, assignment and favorites included, while a saved filter, the brand and the back and forward buttons show what their address says (all look at what the list asks the server for and not only at the address); Manage tags leads to the only tag tree of its screen; a saved filter opens from a settings screen and is marked as current; the keyboard reaches everything, and the focus returns to the menu button when the drawer closes; resizing by mouse, arrow keys, Home and End, remembered across a reload, with the double-click reset (desktop only); a custom logo that cannot be loaded leaves the configured name. |
-| `link-buttons.spec.ts` | In the new shell, light and dark: the action of the default-password banner has a measured text contrast of at least 4.5:1 at rest, hovered and focused; the download links of a document and the way back from an unknown address keep the colours of the button they are; a plain link keeps its own. |
-| `top-bar.spec.ts` | The top bar of the new shell: `/` focuses the search unless text is being entered or a dialog is open; the bar and the document list share one search text, and Enter on another screen opens a fresh search for exactly the text typed; Add for a user and a guest; the account menu by keyboard with the focus returned; **appearance** — "System" removes the device key and clears the account value (API read-back), follows the operating system live, survives a sign-out and a second device, while a device with a choice of its own keeps it, and a guest's choice stays on the device; a sign-out hands over to the identity provider (the real sign-out, answered with an intercepted `logout_url`); brand colour, bar colour and stylesheet survive a change of theme family, of appearance and a reload; the login screen looks the same in a browser with either shell, before and after; black text on a light tag colour; a long user name at both widths. |
 | `auth.spec.ts` | Native form login: success, bad-credentials error, logout; **TOTP login (v3.2.2 A)** — a TOTP-enabled account is challenged (OTP field revealed), a computed valid RFC-6238 code completes login, a wrong code shows the invalid-code error, and editing the username retracts the challenge. |
 | `documents.spec.ts` | Document create / view / delete; **document-list UX (v3.2.2 D)** — double-click a row opens the full view, a >3-tag document shows a focusable `+N` overflow whose popover reveals the hidden tags, and admin/settings pages render at the wider width. |
 | `admin-guards.spec.ts` | Non-admin routes/redirects are guarded; **disabled-user enforcement (v3.2.2 B)** — an admin disables a user (native login then denied), re-enabling restores it, and the toggle is hidden for the guest+admin rows; **delete affordance (#325)** — those same rows carry no delete control (the backend refuses both outright) while a normal user row does. |
@@ -258,8 +226,7 @@ run is split by a `@visual` grep tag (on the pixel-comparison `describe` in
 | `comments.spec.ts` | Add + delete a document comment. |
 | `comment-editing.spec.ts` | **Editing your own comment (#285)**: admin creates a second account, grants it READ on a document, and both accounts comment. The author edits their own comment (draft seeded with the current text, Save), the wording changes and an "edited" marker appears carrying the edit time in its `title`; the SECOND account then sees both the new wording and the marker on a comment it still has no "Edit comment" control for, while it does have one on its own comment — and editing it works, so the right is authorship, not admin. A cancelled edit is discarded, confirmed after a reload. |
 | `access-counters.spec.ts` | **Access counters and their privacy line (#300)**: the spec seeds its own two accounts, its own document and its own file, and grants each account READ. Every "open" is a full reload, because the SPA caches a document detail for 30s and a soft navigation inside that window reaches no server — so it is neither recorded nor an access. The first account's header badge counts ITS OWN opens (1, 2, then 4 after a later one) while the second account independently reaches 3, and the first account's page contains neither that count nor the other username; the aggregate screen is not merely hidden from it, the route bounces a non-admin to the document list. The file panel's per-file badge stays at **0** across those opens (the seeded file is plain text, whose grid card is an icon — rendering the panel fetches none of its bytes), which is the anti-double-count property. The ADMIN then sees the same document ranked on Settings › Statistics with a total spanning both users and a per-user breakdown naming each with their own number. |
-| `account-switch.spec.ts` | **An account change on one tab starts clean**: the spec seeds two accounts and gives each its own tag. The first signs in through the form and sees its private tag in the tag tree, logs out through the header, and the second signs in on the SAME tab inside the tag list's one-minute cache window; the login form belongs to a new document (a window marker is gone). The tree then shows the second account's own tag, the first account's tag name is never painted (a MutationObserver over the body from logout on), and the second account's tag list is a fresh, successful `GET /api/tag/list` carrying its own tag and not the first account's — not the previous session's cached answer. Two more tests hold back the answer to the first account's duplicate request (the copy is really made) while that account signs out, or has its session expire: its document is gone before the form accepts credentials, and once the second account is in and the answer is let go, the tab is never taken to the copy and shows no message. Another test signs out of a filtered list, signs in again on the same tab and reopens that exact URL while the tag list is still loading (held with `page.route`): the filter is applied (the tag node is pressed) and stays in the URL. In the new shell only, the first account leaves a document with a picture and a saved filter behind, and the second account's answers are held back: every new document is watched from its first line, attributes included, and nothing of the first account is in it at any moment or asked for; a planted trace proves the watch. |
-| `leave-guard.spec.ts` | **Leaving the document form with unsaved work asks first**: a changed field (stay by button and by Escape, then leave: the stored title is unchanged), a queued file, browser back and forward including back pressed twice and back followed by forward (the history is not off by one afterwards), a switch to another document in the same form while the editor has the focus, a tag chosen in the tree and then not followed, reload with and without something to lose (the browser's own prompt), and a sign-out with both answers on a throwaway account. A clean form, also one whose changes were undone in the rich text editor, is left without a question. |
+| `account-switch.spec.ts` | **An account change on one tab starts clean**: the spec seeds two accounts and gives each its own tag. The first signs in through the form and sees its private tag in the tag tree, logs out through the header, and the second signs in on the SAME tab with no reload (a window marker proves it) inside the tag list's one-minute cache window. The tree then shows the second account's own tag, the first account's tag name is never painted (a MutationObserver over the body from logout on), and the second account's tag list is a fresh, successful `GET /api/tag/list` carrying its own tag and not the first account's — not the previous session's cached answer. A second test signs out of a filtered list, signs in again on the same tab and reopens that exact URL while the tag list is still loading (held with `page.route`): the filter is applied (the tag node is pressed) and stays in the URL. |
 | `share.spec.ts` | Public share-link create -> anonymous read-only view -> revoke (server-side write denial asserted). |
 | `trash.spec.ts` | Soft-delete to trash, restore, purge. |
 | `settings-branding.spec.ts` | **Settings › Branding (#57 + #241)**: the section is reachable from the hub and the settings sidebar; an admin sets the app name (tab title follows) and replaces/resets the favicon from the UI alone; a brand colour derives the interface palette and SURVIVES a preset-family switch and a dark-mode toggle; custom CSS actually styles the page and custom JavaScript is loaded as an external script and actually executes. Resets the instance-wide theme over the API in a deferred cleanup. |
@@ -328,17 +295,6 @@ post-redirect URL, because `expectRouteReady` pins the FINAL hash.
 not the identifier `page`, so secondary page objects (`anon`, `userPage`, `viewer`,
 `departingPage`, …) are covered too. `npm run lint` fails on a new bare goto; `helpers.ts`
 and `global-setup.ts` are not spec files and stay exempt.
-
-## Component gallery — `component-gallery/gallery.pw.ts` (own configuration)
-
-`npm run gallery` opens every shared component in its named states at `/#/__component-gallery`, on made-up
-data and without a backend. `npm run test:gallery` checks that page in a browser: each example renders in
-the light and the dark theme, text reaches 4.5:1, and the interactive states work. It has its own
-configuration (`playwright.gallery.config.ts`) and Vite server, so the projects above never collect it.
-
-A new file in `src/components` needs an entry in `src/dev/component-gallery/registry.ts`, either with states
-or with the reason it is left out; a unit test fails until it has one. The gallery is not part of a
-production build, which `scripts/check-gallery-excluded.mjs` verifies after the build in CI.
 
 ## Not covered by Playwright (by design)
 

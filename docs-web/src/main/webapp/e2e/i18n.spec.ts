@@ -8,7 +8,6 @@ import {
   gotoRouteReady,
   unique,
 } from './helpers'
-import { SHELL } from './shell'
 
 // UI language switch (vue-i18n) via the REAL Settings → Account language control.
 // Proves the whole loop: selecting Deutsch swaps rendered strings to German, the
@@ -19,7 +18,7 @@ import { SHELL } from './shell'
 // key would fail this test — it is not asserting against itself.
 //
 // The account page is the switch's own screen, so its labels are the most direct
-// evidence the active locale changed. We assert the h1 heading and the two unique
+// evidence the active locale changed. We assert the h2 heading and the two unique
 // section labels (the "Change password" string appears twice on this page — the section
 // title AND the default-password banner CTA — so we avoid it). We restore English at the
 // end (and in a deferred cleanup step) so the shared admin storageState does not leak
@@ -49,7 +48,7 @@ test('switching the UI language to German and back updates and persists rendered
     page.evaluate(() => localStorage.setItem('teedy-locale', 'en')),
   )
 
-  // Baseline: English renders (h1 heading + the Appearance section title).
+  // Baseline: English renders (h2 heading + the Appearance section title).
   await expect(page.getByRole('heading', { name: EN.title })).toBeVisible()
   await expect(appearanceTitle(page)).toHaveText(EN.appearance)
 
@@ -109,6 +108,5 @@ test('the German UI shows document dates and language names in German (TEEDY-240
   await expectRouteReady(page, viewUrl, ROUTE_ROOT.documentContent)
   await expect(page.locator('.lang-badge')).toHaveText('Englisch')
   await expect(page.locator('.doc-header-meta')).toContainText('10. September 2026')
-  const ownWords = SHELL === 'new' ? /^Kontomenü: / : /^Abmelden$/
-  await expect(page.getByRole('button', { name: ownWords })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Abmelden', exact: true })).toBeVisible()
 })

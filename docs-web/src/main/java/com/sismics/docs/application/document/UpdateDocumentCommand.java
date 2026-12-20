@@ -2,7 +2,6 @@ package com.sismics.docs.application.document;
 
 import java.util.Date;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Input to {@link UpdateDocumentHandler}: the validated, partial-update instructions for
@@ -17,11 +16,6 @@ import java.util.Set;
  * the metadata branch. {@code writeTargetIds} is the caller's full ACL target set (user + groups),
  * used both for the WRITE authorization and for tag visibility during the tag replacement — the
  * legacy resource used {@code getTargetIdList(null)} for both.</p>
- *
- * <p>{@code partial} means that nothing may change but what the command names: a null title or
- * language is then also "preserve", and metadata is merged instead of replaced. {@code clearedFields}
- * (by form parameter name; cleared links also arrive as an empty list to apply) and
- * {@code clearedMetadataIds} are only ever filled for a partial save.</p>
  */
 public record UpdateDocumentCommand(
         String id,
@@ -47,8 +41,5 @@ public record UpdateDocumentCommand(
         boolean metadataIdPresent,
         List<String> metadataIdList,
         List<String> metadataValueList,
-        boolean metadataReset,
-        boolean partial,
-        Set<String> clearedFields,
-        Set<String> clearedMetadataIds) {
+        boolean metadataReset) {
 }

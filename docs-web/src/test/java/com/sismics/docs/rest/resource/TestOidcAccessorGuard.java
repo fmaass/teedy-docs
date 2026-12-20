@@ -34,7 +34,7 @@ import java.util.stream.Stream;
  *       System.getProperty(} / {@code System.getenv(} call outside the whitelisted accessor location
  *       is a violation REGARDLESS of its argument, EXCEPT an explicit allowlist of known non-OIDC
  *       keys read there ({@code docs.logout_url}, {@code docs.header_authentication};
- *       {@code Constants.GLOBAL_QUOTA_ENV}, the SMTP env constants).
+ *       {@code DOCS_MAX_UPLOAD_SIZE}, {@code Constants.GLOBAL_QUOTA_ENV}, the SMTP env constants).
  *       This catches a read laundered through a neutrally-named local
  *       ({@code String k = "docs.oidc_issuer"; System.getProperty(k)}, or the {@code DOCS_OIDC_*}
  *       equivalent) without any data-flow analysis.</li>
@@ -85,13 +85,13 @@ public class TestOidcAccessorGuard {
      * Known NON-OIDC environment variables read directly in the auth classes — the mirror of
      * {@link #AUTH_CLASS_ALLOWLISTED_KEYS} for {@code System.getenv}. Enumerated from the current
      * tree: the global-quota variable ({@code AppResource} app info, {@code OidcResource}
-     * provisioning) and the SMTP settings the {@code /app} endpoint reports as
+     * provisioning), the upload cap, and the SMTP settings the {@code /app} endpoint reports as
      * configured. Each entry is accepted either as a bare constant reference (the form the tree
      * uses, e.g. {@code Constants.GLOBAL_QUOTA_ENV}) or as a quoted string literal of the same
      * text — anything else read in an auth class is a violation.
      */
     private static final List<String> AUTH_CLASS_ALLOWLISTED_ENV_KEYS =
-            List.of("Constants.GLOBAL_QUOTA_ENV",
+            List.of("Constants.GLOBAL_QUOTA_ENV", "DOCS_MAX_UPLOAD_SIZE",
                     "Constants.SMTP_HOSTNAME_ENV", "Constants.SMTP_PORT_ENV",
                     "Constants.SMTP_USERNAME_ENV");
 
@@ -388,7 +388,7 @@ public class TestOidcAccessorGuard {
 
     /**
      * True when the argument is a known non-OIDC allowlisted key, either as a string literal
-     * ({@code "docs.logout_url"}) or — only for an entry shaped
+     * ({@code "docs.logout_url"}, {@code "DOCS_MAX_UPLOAD_SIZE"}) or — only for an entry shaped
      * like a qualified constant reference — as the bare reference the tree actually writes
      * ({@code Constants.GLOBAL_QUOTA_ENV}). Restricting the bare form to that shape keeps a
      * neutrally-named LOCAL from ever matching an allowlist entry and laundering a read.

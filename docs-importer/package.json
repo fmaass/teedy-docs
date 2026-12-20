@@ -27,7 +27,7 @@
     "minimist": "^1.2.8",
     "ora": "^5.4.1",
     "preferences": "^1.0.2",
-    "qs": "^6.17.2",
+    "qs": "^6.15.3",
     "recursive-readdir": "^2.2.3",
     "minimatch": "^10.2.5",
     "underscore": "^1.13.8"

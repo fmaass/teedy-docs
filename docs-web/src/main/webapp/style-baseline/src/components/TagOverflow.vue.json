@@ -1,6 +1,0 @@
-[
-{"rule":"teedy/font-size","violation":".tag-overflow | font-size: 0.6875rem","count":1},
-{"rule":"teedy/radius","violation":".tag-overflow | border-radius: 4px","count":1},
-{"rule":"teedy/spacing","violation":".tag-overflow | padding: 0 0.15rem","count":1},
-{"rule":"teedy/spacing","violation":".tag-overflow-panel | gap: 0.2rem","count":1}
-]

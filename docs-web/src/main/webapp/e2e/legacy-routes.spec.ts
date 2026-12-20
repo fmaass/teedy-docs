@@ -5,8 +5,6 @@ import {
   gotoRaw,
   expectRouteReady,
   ROUTE_ROOT,
-  expectShell,
-  expectNoShell,
 } from './helpers'
 
 // Addresses the SPA does not route itself used to render an empty shell: no view, no error,
@@ -42,7 +40,7 @@ test('an unknown address shows a not-found page that leads back to the documents
   await expect(notFound).toBeVisible()
   await expect(notFound.getByRole('heading', { name: 'Page not found' })).toBeVisible()
   // The app shell stays mounted, so the user keeps the navigation as well as the link below.
-  await expectShell(page)
+  await expect(page.locator('.app-layout')).toBeVisible()
 
   await notFound.getByRole('link', { name: 'Back to documents' }).click()
   await expectRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
@@ -55,7 +53,6 @@ test.describe('signed out', () => {
     // raw: a nav-guard bounce — the landing route is deliberately not the requested one.
     await gotoRaw(page, '/#/no-such-page')
     await expect(page.locator(ROUTE_ROOT.login)).toBeVisible()
-    await expectNoShell(page)
     await expect(page.locator('.not-found-page')).toHaveCount(0)
   })
 
@@ -67,6 +64,5 @@ test.describe('signed out', () => {
       .toBe('#/password-reset/not-a-real-key')
     await expect(page.locator('.teedy-login-brand').getByText('Set new password')).toBeVisible()
     await expect(page.locator('#reset-pass')).toBeVisible()
-    await expectNoShell(page)
   })
 })

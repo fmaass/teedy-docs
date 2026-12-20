@@ -2,7 +2,7 @@ import { test, expect } from './fixtures'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { unique, createDocument, openFileList, deleteDocApi, ROUTE_ROOT, gotoRouteReady, confirmDanger, chooseFileAction } from './helpers'
+import { unique, createDocument, openFileList, deleteDocApi, ROUTE_ROOT, gotoRouteReady, confirmDanger } from './helpers'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const v1 = resolve(here, 'fixtures/sample.txt')
@@ -28,7 +28,7 @@ test('the version-history dialog opens and lists the current version', async ({ 
   await openFileList(page)
   await expect(page.locator('.file-list-section .file-name-text', { hasText: 'sample.txt' })).toBeVisible()
 
-  await chooseFileAction(page.locator('.file-data-table tbody tr', { hasText: 'sample.txt' }), 'Version history')
+  await page.locator('.file-list-section').getByRole('button', { name: 'Version history' }).click()
 
   const dialog = page.getByRole('dialog', { name: /Version history/ })
   await expect(dialog).toBeVisible()
@@ -58,7 +58,7 @@ test('an older version can be deleted from the version-history dialog', async ({
   await page.locator('.p-fileupload-advanced input[type="file"]').setInputFiles(v1)
   await expect(page.getByText('Files uploaded').first()).toBeVisible()
   await openFileList(page)
-  await chooseFileAction(page.locator('.file-data-table tbody tr', { hasText: 'sample.txt' }), 'Version history')
+  await page.locator('.file-list-section').getByRole('button', { name: 'Version history' }).click()
   const dialog = page.getByRole('dialog', { name: /Version history/ })
   await expect(dialog).toBeVisible()
 

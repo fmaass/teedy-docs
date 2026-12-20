@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext, type Page } from './fixtures'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { unique, openFileList, deleteDocApi, ROUTE_ROOT, gotoRouteReady, chooseFileAction } from './helpers'
+import { unique, openFileList, deleteDocApi, ROUTE_ROOT, gotoRouteReady } from './helpers'
 
 // #117 — the file-revision upload UI:
 //   117.1  a per-file "Upload new version" action (FileExtraActions, in every file
@@ -47,10 +47,12 @@ async function dropOnUploadBar(page: Page, named: Array<{ name: string; from: st
   )
 }
 
-// Open the version-history dialog from the menu of one file, or of the only one.
+// Open the version-history dialog from the file list section's action menu (first row).
 async function openVersions(page: Page, rowText?: string) {
-  const rows = page.locator('.file-data-table tbody tr')
-  await chooseFileAction(rowText ? rows.filter({ hasText: rowText }) : rows, 'Version history')
+  const scope = rowText
+    ? page.locator('.file-data-table tbody tr', { hasText: rowText })
+    : page.locator('.file-list-section')
+  await scope.getByRole('button', { name: 'Version history' }).click()
   const dialog = page.getByRole('dialog', { name: /Version history/ })
   await expect(dialog).toBeVisible()
   return dialog
@@ -66,12 +68,9 @@ test('uploading a new version of a file creates v2, not a second file', async ({
   await openFileList(page)
   await expect(page.locator('.file-data-table tbody tr')).toHaveCount(1)
 
-  // Drive the per-file "Upload new version" action (same NAME → stable row identity). The picker it opens
-  // is answered after the menu has closed, as it always is for a user.
+  // Drive the per-file "Upload new version" input (same NAME → stable row identity).
   const row = page.locator('.file-data-table tbody tr', { hasText: 'report.txt' })
-  const picker = page.waitForEvent('filechooser')
-  await chooseFileAction(row, 'Upload new version')
-  await (await picker).setFiles({
+  await row.locator('input.upload-version-input').setInputFiles({
     name: 'report.txt', mimeType: 'text/plain', buffer: readFileSync(txtV2),
   })
   await expect(page.getByText('New version uploaded').first()).toBeVisible()

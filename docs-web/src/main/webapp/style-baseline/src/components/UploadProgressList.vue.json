@@ -1,6 +1,0 @@
-[
-{"rule":"teedy/font-size","violation":".upload-progress-name | font-size: 0.75rem","count":1},
-{"rule":"teedy/spacing","violation":".upload-progress-item | gap: 0.25rem","count":1},
-{"rule":"teedy/spacing","violation":".upload-progress-list | gap: 0.5rem","count":1},
-{"rule":"teedy/spacing","violation":".upload-progress-list | margin-top: 0.75rem","count":1}
-]

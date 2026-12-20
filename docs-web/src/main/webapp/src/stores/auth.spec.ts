@@ -466,9 +466,9 @@ describe('auth store', () => {
     })
 
     // #147 follow-up: the server's dark-mode preference is applied as a live class on <html> and is
-    // deliberately NOT written to localStorage. The session ends before the document is replaced (or
-    // the identity provider answers), so unless logout resets the class what is still on screen keeps
-    // the departed user's theme. The reset must use the same rule main.ts boots with
+    // deliberately NOT written to localStorage. Logout is an SPA route change with no page reload, so
+    // unless logout resets the class it survives into the next session — on a shared browser the next
+    // account inherits the previous user's theme. The reset must use the same rule main.ts boots with
     // (dark only when the stored value is the string 'true').
     describe('dark-mode class on logout', () => {
       it('clears a server-seeded dark mode so it cannot leak to the next account', async () => {

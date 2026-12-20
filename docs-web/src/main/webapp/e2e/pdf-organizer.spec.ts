@@ -10,11 +10,9 @@ import {
   deleteUserApi,
   ROUTE_ROOT,
   gotoRouteReady,
-  chooseFileAction,
-  openFileMenu,
 } from './helpers'
 
-// #73 — the PDF page organizer: an "Edit pages" action in the menu of a file that opens a
+// #73 — the PDF page organizer: an "Edit pages" launcher in the #58 file panel that opens a
 // client-rendered (pdf.js) thumbnail grid; reorder / rotate / delete pages, then save as a new
 // version by posting the v1 page-operations manifest with the expected base version. Runs under both
 // the desktop and mobile Playwright projects.
@@ -51,15 +49,15 @@ test('Edit pages launches a populated organizer for a PDF; a non-PDF file has no
   await gotoRouteReady(page, `/#/document/view/${id}/content`, ROUTE_ROOT.documentContent)
   await openFileList(page)
 
-  // The menu of the .txt file has no "Edit pages"; the one of the PDF does.
-  const rows = page.locator('.file-data-table tbody tr')
-  const txtMenu = await openFileMenu(rows.filter({ hasText: 'notes.txt' }))
-  await expect(txtMenu.getByRole('menuitem', { name: 'Version history' })).toBeVisible()
-  await expect(txtMenu.getByRole('menuitem', { name: 'Edit pages' })).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await expect(txtMenu).toBeHidden()
+  // Exactly one "Edit pages" control: the PDF row has it, the .txt row does not.
+  const editPages = page.getByRole('button', { name: 'Edit pages' })
+  await expect(editPages).toHaveCount(1)
+  await expect(
+    page.getByRole('row', { name: /notes\.txt/ }).getByRole('button', { name: 'Edit pages' }),
+  ).toHaveCount(0)
 
-  await chooseFileAction(rows.filter({ hasText: 'multipage.pdf' }), 'Edit pages')
+  await editPages.scrollIntoViewIfNeeded()
+  await editPages.click()
 
   // The organizer opens and renders one card per source page (the 3-page fixture).
   const dialog = page.getByRole('dialog', { name: /Edit pages/ })
@@ -83,7 +81,9 @@ test('reorder + rotate + delete saves a new version and preserves the original',
     await route.continue()
   })
 
-  await chooseFileAction(page.locator('.file-data-table tbody tr'), 'Edit pages')
+  const edit = page.getByRole('button', { name: 'Edit pages' })
+  await edit.scrollIntoViewIfNeeded()
+  await edit.click()
   const dialog = page.getByRole('dialog', { name: /Edit pages/ })
   await expect(dialog.locator('.pdf-page-card')).toHaveCount(3)
 
@@ -114,7 +114,7 @@ test('reorder + rotate + delete saves a new version and preserves the original',
   // The save produced a real new version; the original is preserved in history (v1 + v2).
   await page.reload()
   await openFileList(page)
-  await chooseFileAction(page.locator('.file-data-table tbody tr'), 'Version history')
+  await page.getByRole('button', { name: 'Version history' }).click()
   const versions = page.getByRole('dialog', { name: /Version history/ })
   await expect(versions.getByText('v1')).toBeVisible()
   await expect(versions.getByText('v2')).toBeVisible()
@@ -136,7 +136,9 @@ test('a stale base is surfaced distinctly and keeps the organizer open', async (
     }),
   )
 
-  await chooseFileAction(page.locator('.file-data-table tbody tr'), 'Edit pages')
+  const edit = page.getByRole('button', { name: 'Edit pages' })
+  await edit.scrollIntoViewIfNeeded()
+  await edit.click()
   const dialog = page.getByRole('dialog', { name: /Edit pages/ })
   await expect(dialog.locator('.pdf-page-card')).toHaveCount(3)
 
@@ -182,9 +184,8 @@ test('a read-only viewer has no Edit pages control', async ({ page, browser, cle
   await openFileList(viewer)
 
   // Version history (read-only affordance) is present, but Edit pages (a write action) is not.
-  const menu = await openFileMenu(viewer.locator('.file-data-table tbody tr'))
-  await expect(menu.getByRole('menuitem', { name: 'Version history' })).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: 'Edit pages' })).toHaveCount(0)
+  await expect(viewer.getByRole('button', { name: 'Version history' })).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'Edit pages' })).toHaveCount(0)
 
   await ctx.close()
 })

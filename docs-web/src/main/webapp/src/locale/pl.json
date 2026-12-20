@@ -144,13 +144,6 @@
   "disabled": "Wyłączony",
   "create": "Utwórz",
   "ui": {
-    "leave_guard": {
-      "title": "Odrzucić niezapisane zmiany?",
-      "message": "Zmiany lub pliki oczekujące na przesłanie nie zostały zapisane. Jeśli przejdziesz dalej, zostaną utracone.",
-      "message_running": "Zapisywanie jeszcze trwa. Jeśli przejdziesz dalej, pliki, które nie zostały jeszcze wysłane, nie zostaną przesłane, a niezapisane zmiany zostaną utracone. To, co już wysłano, może mimo to zostać zapisane.",
-      "discard": "Odrzuć i przejdź dalej",
-      "keep": "Kontynuuj edycję"
-    },
     "choose": "Wybierz",
     "documents": "Dokumenty",
     "no_documents_match": "Żaden dokument nie pasuje do filtrów",
@@ -160,8 +153,6 @@
     "manage_tags": "Zarządzaj etykietami",
     "more_tags": "{count} więcej etykiet",
     "resize_panel": "Zmień rozmiar panelu etykiet",
-    "resize_navigation": "Zmień rozmiar panelu nawigacji",
-    "skip_to_content": "Przejdź do treści",
     "back_to_tags": "Powrót do etykiet",
     "failed_to_load": "Nie udało się załadować {item}",
     "item_document": "dokument",
@@ -273,7 +264,6 @@
       "toggle_label": "Tryb widoku plików",
       "untitled": "Plik bez nazwy",
       "open_file": "Otwórz {name}",
-      "more_actions": "Więcej akcji dla {name}",
       "preview_unavailable": "Podgląd nie jest dostępny dla tego typu pliku.",
       "fullscreen": "Przełącz tryb pełnoekranowy",
       "filter_placeholder": "Filtruj pliki…",
@@ -581,10 +571,7 @@
         "disable_failed": "Nie udało się wyłączyć uwierzytelniania dwuskładnikowego"
       },
       "tag_icons": "Pokazuj ikony tagów",
-      "tag_icons_hint": "Dotyczy tylko tego urządzenia.",
-      "new_shell": "Nowy interfejs (wersja zapoznawcza)",
-      "new_shell_hint": "Dotyczy tylko tej przeglądarki. Strona zostanie przeładowana, a niezapisane dane przepadną.",
-      "new_shell_failed": "Nie udało się zapisać wyboru w tej przeglądarce. Nic się nie zmieniło."
+      "tag_icons_hint": "Dotyczy tylko tego urządzenia."
     },
     "default_password_banner": {
       "title": "Używane jest domyślne hasło administratora",
@@ -1171,7 +1158,6 @@
       "type_content_regex": "Regex treści"
     },
     "nav": {
-      "primary": "Główna nawigacja",
       "settings": "Ustawienia",
       "personal": "Osobiste",
       "administration": "Administracja",
@@ -1230,7 +1216,6 @@
       "class_acl": "Uprawnienie",
       "class_comment": "Komentarz",
       "class_document": "Dokument",
-      "class_document_type": "Typ dokumentu",
       "class_export": "Eksport",
       "class_file": "Plik",
       "class_group": "Grupa",
@@ -1253,14 +1238,6 @@
     "no_text_hint": "Z tego pliku nie wyodrębniono tekstu. Sprawdź, czy język dokumentu pasuje do zawartości pliku, i spróbuj przetworzyć ponownie.",
     "dark_mode": "Tryb ciemny",
     "menu": "Menu",
-    "top_bar": {
-      "search": "Szukaj dokumentów",
-      "account_menu": "Menu konta: {name}",
-      "light": "Jasny",
-      "dark": "Ciemny",
-      "system": "Systemowy",
-      "not_stored": "Nie udało się zapisać wyglądu na Twoim koncie. Inne urządzenia mogą wyświetlać inny."
-    },
     "about": {
       "title": "Informacje",
       "whats_new_title": "Co nowego w {version}",

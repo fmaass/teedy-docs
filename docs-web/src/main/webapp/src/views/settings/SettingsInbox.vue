@@ -111,7 +111,7 @@ async function onSaveAndTest() {
 
 <template>
   <div class="inbox-settings">
-    <h1 class="settings-title">{{ t('ui.inbox.title') }}</h1>
+    <h2>{{ t('ui.inbox.title') }}</h2>
     <p class="section-hint">{{ t('ui.inbox.description') }}</p>
 
     <Card class="mb-4" style="max-width: 560px"><template #content>

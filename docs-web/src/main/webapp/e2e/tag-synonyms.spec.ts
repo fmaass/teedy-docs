@@ -15,7 +15,6 @@ import {
   openNav,
   closeNav,
   isMobileViewport,
-  listSearch,
 } from './helpers'
 
 // #280 — a tag can carry synonyms, and a synonym is a second name FOR THAT TAG: it finds the
@@ -211,7 +210,7 @@ test('a synonym offers and finds its canonical tag, and never crosses a permissi
 
   // --- Admin: searching the synonym finds the document the canonical tag is on ---
   await freshGoto(page, '/#/document', ROUTE_ROOT.documentList)
-  const search = listSearch(page)
+  const search = page.getByPlaceholder('Search')
   await search.fill(`tag:${synonym}`)
   await expect(page.getByText(docTitle, { exact: true })).toBeVisible()
   // ...and so does the canonical name, which the synonym has not replaced.
@@ -239,7 +238,7 @@ test('a synonym offers and finds its canonical tag, and never crosses a permissi
   // document — the account cannot see. (An unresolvable tag term returns no documents at all,
   // which is what makes the absence of the title meaningful rather than merely unfiltered.)
   await freshGoto(userPage, '/#/document', ROUTE_ROOT.documentList)
-  await listSearch(userPage).fill(`tag:${synonym}`)
+  await userPage.getByPlaceholder('Search').fill(`tag:${synonym}`)
   await expect(userPage.getByText(docTitle, { exact: true })).toHaveCount(0)
   await expect(userPage.getByText(tagName, { exact: true })).toHaveCount(0)
 })
@@ -350,7 +349,7 @@ test('a synonym can be made the main name, and the demoted name keeps finding th
   // And the document tagged before the swap is still the tag's document, under either word: the
   // swap renamed the tag it already carried rather than moving it to another one.
   await freshGoto(page, '/#/document', ROUTE_ROOT.documentList)
-  const search = listSearch(page)
+  const search = page.getByPlaceholder('Search')
   await search.fill(`tag:${tagName}`)
   await expect(page.getByText(docTitle, { exact: true })).toBeVisible()
   await search.fill(`tag:${synonym}`)
@@ -432,7 +431,7 @@ test('a synonym can be split into its own tag, and the documents stay on the ori
   // The document stayed where it was. The split word still RESOLVES — to the new tag — so the
   // empty result is the new tag's own emptiness rather than an unresolvable search term.
   await freshGoto(page, '/#/document', ROUTE_ROOT.documentList)
-  const search = listSearch(page)
+  const search = page.getByPlaceholder('Search')
   await search.fill(`tag:${tagName}`)
   await expect(page.getByText(docTitle, { exact: true })).toBeVisible()
   await search.fill(`tag:${synonym}`)
@@ -517,10 +516,10 @@ test('synonyms are shown in both tag trees, found by the tree filter, and explai
   expect((await hint.boundingBox())?.height ?? 0).toBe(0)
   // ...and cancels its share of the bar's 0.5rem row gap.
   expect(await hint.evaluate((el) => getComputedStyle(el).marginTop)).toBe('-8px')
-  await listSearch(page).fill(`tag:${synA}`)
+  await page.getByPlaceholder('Search').fill(`tag:${synA}`)
   await expect(page.getByText(docTitle, { exact: true })).toBeVisible()
   await expect(hint).toHaveText(`tag:${synA} searches for the tag “${tagName}” (a synonym)`)
-  await listSearch(page).fill('')
+  await page.getByPlaceholder('Search').fill('')
   await expect(hint).toHaveText('')
 
   // The switch is remembered across a reload, in both trees, in both directions. ON first, as

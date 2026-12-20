@@ -41,24 +41,4 @@ public class TestFileResourceMaxUpload {
             System.clearProperty(PROP);
         }
     }
-
-    @Test
-    public void blankPropertyMeansTheDefault() {
-        try {
-            System.setProperty(PROP, " ");
-            Assertions.assertEquals(DEFAULT, FileResource.resolveMaxUploadSize());
-        } finally {
-            System.clearProperty(PROP);
-        }
-    }
-
-    @Test
-    public void negativeValueIsKept() {
-        try {
-            System.setProperty(PROP, "-1");
-            Assertions.assertEquals(-1L, FileResource.resolveMaxUploadSize());
-        } finally {
-            System.clearProperty(PROP);
-        }
-    }
 }

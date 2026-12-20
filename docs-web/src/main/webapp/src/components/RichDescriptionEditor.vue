@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type Quill from 'quill'
-import Editor, { type EditorLoadEvent } from 'primevue/editor'
+import Editor from 'primevue/editor'
 import 'quill/dist/quill.snow.css'
 
 // The rich description editor: a PrimeVue Editor (Quill 2) restricted to the exact format
@@ -39,31 +38,6 @@ const value = computed({
   get: () => props.modelValue,
   set: (v: string) => emit('update:modelValue', v ?? ''),
 })
-
-let quill: Quill | null = null
-function onLoad(event: EditorLoadEvent) {
-  quill = event.instance as Quill
-}
-
-let lastRewrite = { html: '', rewritten: '' }
-
-/**
- * The text as this editor hands it back once the user has typed in it. Quill writes its own HTML
- * (hard spaces, link attributes, a paragraph for nothing at all), so an edit that was undone still
- * differs from the stored text, and only Quill itself can tell that it says the same.
- */
-function asRewritten(html: string): string {
-  if (!quill) return html
-  if (lastRewrite.html !== html || !lastRewrite.rewritten) {
-    const Scratch = quill.constructor as typeof Quill
-    const scratch = new Scratch(document.createElement('div'), { formats: ALLOWED_FORMATS })
-    scratch.setContents(scratch.clipboard.convert({ html }))
-    lastRewrite = { html, rewritten: scratch.getSemanticHTML() }
-  }
-  return lastRewrite.rewritten
-}
-
-defineExpose({ asRewritten })
 </script>
 
 <template>
@@ -74,7 +48,6 @@ defineExpose({ asRewritten })
     :aria-label="ariaLabel"
     editorStyle="min-height: 8rem"
     class="rich-description-editor"
-    @load="onLoad"
   >
     <template #toolbar>
       <span class="ql-formats">
@@ -130,84 +103,45 @@ defineExpose({ asRewritten })
 }
 
 /* The Quill "snow" theme hardcodes light-theme colours (#444 icons, #fff
-   popovers, #06c links and chosen items). Map the toolbar, its overlays and the
-   content onto the app's semantic tokens so the editor stays legible in dark
-   mode. Quill's rules are unlayered, so they also beat the tokens PrimeVue
-   assigns, and every state they colour needs its own rule here. */
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow),
-.dark-mode .rich-description-editor :deep(.ql-container.ql-snow) {
+   popovers). Map the toolbar and its overlays onto the app's semantic tokens
+   so the editor stays legible in dark mode. */
+:global(.dark-mode) .rich-description-editor :deep(.ql-toolbar.ql-snow),
+:global(.dark-mode) .rich-description-editor :deep(.ql-container.ql-snow) {
   border-color: var(--p-content-border-color);
 }
-.dark-mode .rich-description-editor :deep(.ql-snow .ql-stroke) {
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow .ql-stroke) {
   stroke: var(--p-text-color);
 }
-.dark-mode .rich-description-editor :deep(.ql-snow .ql-fill) {
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow .ql-fill) {
   fill: var(--p-text-color);
 }
-.dark-mode .rich-description-editor :deep(.ql-snow .ql-picker) {
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow .ql-picker) {
   color: var(--p-text-color);
 }
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow .ql-picker .ql-picker-options) {
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow .ql-picker-options) {
   background-color: var(--p-content-background);
   border-color: var(--p-content-border-color);
 }
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow .ql-expanded .ql-picker-label) {
-  color: var(--p-text-muted-color);
-  border-color: var(--p-content-border-color);
-}
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow .ql-expanded .ql-picker-label .ql-stroke) {
-  stroke: var(--p-text-muted-color);
-}
-/* Has to stay below the opened label: an opened label can be hovered too. */
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow .ql-picker-label:hover),
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow .ql-picker .ql-picker-label.ql-active),
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow .ql-picker-item:hover),
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow .ql-picker-item.ql-selected) {
-  color: var(--p-primary-color);
-}
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow button:is(:hover, :focus, .ql-active) .ql-stroke),
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow .ql-picker-label:is(:hover, .ql-active) .ql-stroke) {
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow.ql-toolbar button:hover .ql-stroke),
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow.ql-toolbar button.ql-active .ql-stroke) {
   stroke: var(--p-primary-color);
 }
-.dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow button:is(:hover, :focus, .ql-active) .ql-fill) {
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow.ql-toolbar button:hover .ql-fill),
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow.ql-toolbar button.ql-active .ql-fill) {
   fill: var(--p-primary-color);
 }
-/* A touch screen keeps the last tapped button hovered. Quill takes the colour
-   back there, or a format that was just switched off would still look on. */
-@media (pointer: coarse) {
-  .dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow button:hover:not(.ql-active) .ql-stroke) {
-    stroke: var(--p-text-color);
-  }
-  .dark-mode .rich-description-editor :deep(.ql-toolbar.ql-snow button:hover:not(.ql-active) .ql-fill) {
-    fill: var(--p-text-color);
-  }
-}
-.dark-mode .rich-description-editor :deep(.ql-snow a) {
-  color: var(--p-primary-color);
-}
-.dark-mode .rich-description-editor :deep(.ql-snow .ql-tooltip) {
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow .ql-tooltip) {
   background-color: var(--p-content-background);
   border-color: var(--p-content-border-color);
   color: var(--p-text-color);
   box-shadow: none;
 }
-.dark-mode .rich-description-editor :deep(.ql-snow .ql-tooltip input[type='text']) {
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow .ql-tooltip input[type='text']) {
   background-color: var(--p-content-background);
   border-color: var(--p-content-border-color);
   color: var(--p-text-color);
 }
-.dark-mode .rich-description-editor :deep(.ql-snow .ql-tooltip input[type='text']::placeholder) {
-  color: var(--p-text-muted-color);
-}
-.dark-mode .rich-description-editor :deep(.ql-snow .ql-tooltip a.ql-action::after) {
-  border-right-color: var(--p-content-border-color);
-}
-.dark-mode .rich-description-editor :deep(.ql-snow .ql-editor blockquote) {
+:global(.dark-mode) .rich-description-editor :deep(.ql-snow .ql-editor blockquote) {
   border-left-color: var(--p-content-border-color);
-}
-/* Check lists have no button, but typing "[ ] " starts one. */
-.dark-mode .rich-description-editor :deep(.ql-editor li[data-list='checked'] > .ql-ui),
-.dark-mode .rich-description-editor :deep(.ql-editor li[data-list='unchecked'] > .ql-ui) {
-  color: var(--p-text-muted-color);
 }
 </style>

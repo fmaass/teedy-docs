@@ -5,7 +5,6 @@ import {
   confirmDanger,
   deleteDocApi,
   ROUTE_ROOT,
-  gotoRaw,
   gotoRouteReady,
 } from './helpers'
 
@@ -174,9 +173,6 @@ test('a vocabulary value backs the document Type dropdown', async ({ page, clean
   // built-in namespace permanently. There is no API teardown path for a single entry of a
   // built-in namespace, so this stays the admin UI the test itself drives.
   cleanup.defer('remove the added `type` vocabulary value', async () => {
-    // The body ends on a document form with an unsaved value. Within the app every way off it asks first,
-    // so the form is dropped together with its page.
-    await gotoRaw(page, 'about:blank')
     await gotoRouteReady(page, '/#/settings/vocabulary', ROUTE_ROOT.settingsVocabulary)
     await page.locator('#vocabulary-name').click()
     await page.getByRole('option', { name: 'type', exact: true }).click()

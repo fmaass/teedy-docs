@@ -7,155 +7,16 @@ import {
   type Page,
 } from '@playwright/test'
 import { createHmac } from 'node:crypto'
-import { expectedShell, SHELL, type ShellName } from './shell'
 
 // Shared e2e helpers. Kept selector-light and user-facing to match the harness
 // style (getByRole/getByLabel/getByText; the reused #edit-title id for the doc
 // form). Every helper here produces UNIQUE titles/names per run so specs are
 // idempotent — a re-run never collides with leftovers from a prior run.
 
-// --- The application shell ---------------------------------------------------
-// Everything the suite has to know about the markup of the frame around the screens. A spec takes its
-// selectors from SHELL_PARTS and not from a class name of its own, so a redesigned part of one shell is a
-// change here and not in every spec. (`.tag-tree` is not listed: the tag management screen has a tree of
-// the same name, which belongs to no shell.)
-const OLD_SHELL_PARTS = {
-  /** The navigation on a wide screen, and the body of the drawer that replaces it on a narrow one. */
-  sidePanel: 'aside.left-panel',
-  drawerBody: '.mobile-panel-body',
-  /** Inside either of them: the part that depends on the screen, and the links pinned below it. */
-  navMiddle: '.panel-middle',
-  navFooter: '.panel-footer',
-  navFooterLink: '.footer-link',
-  appVersion: '.panel-footer-version',
-  tagTreeScroller: '.panel-tree',
-  settingsNav: '.admin-nav',
-  settingsNavSection: '.admin-nav-section',
-  settingsNavLink: '.admin-nav-link',
-  brand: '.panel-brand',
-  brandName: '.panel-brand-name',
-  brandLogo: '.panel-brand-logo',
-  /** The element that scrolls the routed screen. */
-  scroller: '.app-content',
-  userName: '.user-name',
-}
-const PARTS: Record<ShellName, typeof OLD_SHELL_PARTS> = {
-  old: OLD_SHELL_PARTS,
-  // Still assembled from the same parts; what gets replaced is overridden here.
-  new: {
-    ...OLD_SHELL_PARTS,
-    userName: '.account-name',
-    // The one navigation opens the settings sections in place instead of exchanging its middle.
-    settingsNav: '.panel-settings',
-    settingsNavSection: '.panel-heading',
-    settingsNavLink: '.panel-link',
-  },
-}
-export const SHELL_PARTS = PARTS[SHELL]
-
-/** The signed-in page shows exactly the shell this run, or this test, is about. */
-export async function expectShell(page: Page): Promise<void> {
-  const shell = expectedShell(page.context())
-  await expect(page.locator('[data-shell]'), `the page shows the ${shell} shell`).toHaveAttribute('data-shell', shell)
-}
-
-/** A public screen has no shell around it, also for a visitor who is signed in. */
-export async function expectNoShell(page: Page): Promise<void> {
-  await expect(page.locator('[data-shell]'), 'a public screen shows no shell').toHaveCount(0)
-}
-
-// The development-only component gallery opens its page with these helpers too.
-const PUBLIC_ADDRESS = /^#\/(login|password-?reset|share|__component-gallery)([/?]|$)/
-
-/** The button that opens the navigation on a narrow screen; `name` for a run in another language. */
-export function menuButton(page: Page, name = 'Menu'): Locator {
-  return page.getByRole('button', { name, exact: true })
-}
-
-const PANEL_LINKS = ['Documents', 'Manage tags', 'Trash', 'Activity history', 'Settings']
-const PERSONAL_LINKS = ['User account', 'API Keys']
-const ADMINISTRATION_LINKS = [
-  'Users', 'Groups', 'LDAP authentication', 'OIDC authentication',
-  'Custom metadata', 'Vocabularies', 'Auto-tagging rules', 'Workflows',
-  'Configuration', 'Branding', 'Inbox scanning', 'Webhooks', 'Statistics', 'Monitoring',
-]
-
-/**
- * The destinations the new shell offers on this screen, in order and nothing else. The list is written
- * out and not read from the app, so that a destination cannot come or go unnoticed. Saved filters are
- * the account's own and not part of it.
- */
-export async function expectPanelLinks(page: Page, settings: 'closed' | 'personal' | 'all'): Promise<void> {
-  const expected = [
-    ...PANEL_LINKS,
-    ...(settings === 'closed' ? [] : PERSONAL_LINKS),
-    ...(settings === 'all' ? ADMINISTRATION_LINKS : []),
-  ]
-  const nav = (await openNav(page)).getByRole('navigation', { name: 'Main navigation' })
-  await expect(nav.locator('a:not(.panel-filter a)')).toHaveText(expected)
-  await closeNav(page)
-}
-
-/** The drawer itself, whether it is open or not. */
-export function navDrawer(page: Page): Locator {
-  return page.getByRole('dialog').filter({ has: page.locator(SHELL_PARTS.drawerBody) })
-}
-
-// --- What the old shell has as single buttons in its header, the new one has in its account menu ---
-
-const inNewShell = (page: Page) => expectedShell(page.context()) === 'new'
-/** The button that opens the account menu of the new shell. */
-export const accountButton = (page: Page): Locator => page.locator('.account-button')
-
-/** Opens the account menu of the new shell. */
-export async function openAccountMenu(page: Page): Promise<Locator> {
-  await accountButton(page).click()
-  const menu = page.getByRole('menu')
-  await expect(menu).toBeVisible()
-  return menu
-}
-
-/** On screen at every width whenever somebody is signed in, and never otherwise. */
-export function sessionButton(page: Page): Locator {
-  return inNewShell(page) ? accountButton(page) : page.getByRole('button', { name: 'Logout' })
-}
-
-/** Starts a sign-out; `name` for a run in another language. */
-export async function signOut(page: Page, name = 'Logout'): Promise<void> {
-  if (inNewShell(page)) await (await openAccountMenu(page)).getByRole('menuitem', { name, exact: true }).click()
-  else await page.getByRole('button', { name, exact: true }).click()
-}
-
-export async function openAbout(page: Page): Promise<void> {
-  if (inNewShell(page)) await (await openAccountMenu(page)).getByRole('menuitem', { name: 'About', exact: true }).click()
-  else await page.getByRole('button', { name: 'About', exact: true }).click()
-}
-
-/** Changes the appearance the way a user does. The old shell can only toggle it. */
-export async function setDarkMode(page: Page, dark: boolean): Promise<void> {
-  if (inNewShell(page)) {
-    await (await openAccountMenu(page)).getByRole('menuitemradio', { name: dark ? 'Dark' : 'Light' }).click()
-  } else {
-    await page.getByRole('button', { name: 'Dark mode' }).click()
-  }
-}
-
-/** Opens the activity history: a button in the old header, an entry of the new navigation panel. */
-export async function openHistory(page: Page): Promise<void> {
-  const name = 'Activity history'
-  if (inNewShell(page)) await (await openNav(page)).getByRole('link', { name, exact: true }).click()
-  else await page.getByRole('button', { name, exact: true }).click()
-}
-
-/** The search field of the document list; the top bar of the new shell has one as well. */
-export function listSearch(page: Page): Locator {
-  return page.locator(SHELL_PARTS.scroller).getByPlaceholder('Search')
-}
-
 // --- Viewport-aware navigation (desktop panel vs mobile Drawer) --------------
 // The SAME spec set runs under two Playwright projects: `desktop` (Desktop Chrome,
-// 1280px) and `mobile` (Pixel 5, 393px). The shells switch on
-// `matchMedia('(max-width: 1024px)')` (composables/useShell.ts): on desktop the left
+// 1280px) and `mobile` (Pixel 5, 393px). AppLayout switches on
+// `matchMedia('(max-width: 1024px)')` (AppLayout.vue:49): on desktop the left
 // `aside.left-panel` is always mounted; on mobile it is REPLACED by a PrimeVue
 // Drawer (a role=dialog) that is CLOSED by default and opened via the header
 // hamburger. The tag tree (TagTreePanel, `.tag-tree`) and the footer nav links
@@ -178,10 +39,10 @@ export function isMobileViewport(page: Page): boolean {
 // Idempotent: clicking the hamburger toggles, so we only click when the Drawer is
 // absent. Returns the Drawer dialog locator on mobile, or the desktop aside.
 export async function openNav(page: Page): Promise<Locator> {
-  if (!isMobileViewport(page)) return page.locator(SHELL_PARTS.sidePanel)
-  const drawer = navDrawer(page)
+  if (!isMobileViewport(page)) return page.locator('aside.left-panel')
+  const drawer = page.getByRole('dialog').filter({ has: page.locator('.mobile-panel-body') })
   if (!(await drawer.isVisible().catch(() => false))) {
-    await menuButton(page).click()
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
     await expect(drawer).toBeVisible()
   }
   return drawer
@@ -194,7 +55,7 @@ export async function openNav(page: Page): Promise<Locator> {
 // open the Drawer to READ state must close it again so they leave a clean page.
 export async function closeNav(page: Page): Promise<void> {
   if (!isMobileViewport(page)) return
-  const drawer = navDrawer(page)
+  const drawer = page.getByRole('dialog').filter({ has: page.locator('.mobile-panel-body') })
   if (await drawer.isVisible().catch(() => false)) {
     // PrimeVue Drawer closes on an Escape press or a mask click; Escape is the most
     // robust (no geometry needed) and is what a keyboard user would do.
@@ -227,7 +88,7 @@ export async function toggleTagFilter(page: Page, tagName: string | RegExp): Pro
   // starts from a clean closed state instead of racing the close animation and
   // reading the stale, mid-close tree.
   if (isMobileViewport(page)) {
-    const drawer = navDrawer(page)
+    const drawer = page.getByRole('dialog').filter({ has: page.locator('.mobile-panel-body') })
     await expect(drawer).toBeHidden()
   }
 }
@@ -536,7 +397,6 @@ export async function expectRouteReady(page: Page, url: string, routeRoot: strin
     `the "${expectedHash}" route mounted its own root "${routeRoot}" ` +
       `(vue-router finalized this navigation and now listens for the next one)`,
   ).toBeVisible()
-  await (PUBLIC_ADDRESS.test(expectedHash) ? expectNoShell(page) : expectShell(page))
 }
 
 /**
@@ -593,36 +453,12 @@ export async function openFileList(page: Page): Promise<void> {
   await expect(page.locator('.file-data-table')).toBeVisible()
 }
 
-// Open the menu of ONE file, the row or card `file`. A locator for more than one file fails here instead of
-// opening the menu of the wrong one. The menu is rendered at the end of the page, so its button leads to it.
-export async function openFileMenu(file: Locator): Promise<Locator> {
-  const button = file.getByRole('button', { name: /^More actions for / })
-  // A scroll closes the menu. While the button is out of view or something covers it, `click` scrolls, tries
-  // again, and then clicks before the browser has reported the last scroll. So let a trial do the scrolling.
-  await button.click({ trial: true })
-  await button.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-  await button.click()
-  await expect(button, 'the button reports its menu as open').toHaveAttribute('aria-expanded', 'true')
-  const menu = file.page().locator(`[id="${await button.getAttribute('aria-controls')}"]`)
-  await expect(menu).toBeVisible()
-  return menu
-}
-
-// Choose one action from the menu of ONE file, by its full label.
-export async function chooseFileAction(file: Locator, action: string): Promise<void> {
-  const menu = await openFileMenu(file)
-  await menu.getByRole('menuitem', { name: action, exact: true }).click()
-  await expect(menu, 'the menu closes after a choice').toBeHidden()
-}
-
 // Delete a document (currently on its full view) via the header Delete button +
 // the danger confirm dialog. Lands back on the documents list.
 export async function deleteCurrentDocument(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await confirmDanger(page)
-  // The new shell returns to the list as it was left, with its filter in the address.
-  const list = inNewShell(page) ? /#\/document(\?|$)/ : /#\/document$/
-  await expect(page).toHaveURL(list)
+  await expect(page).toHaveURL(/#\/document$/)
 }
 
 
@@ -675,11 +511,9 @@ export async function deleteUser(page: Page, username: string, reassignTo = 'adm
 export async function login(page: Page, user: string, pass: string): Promise<void> {
   await page.goto('/#/login')
   await page.getByLabel('Username').fill(user)
-  await expectNoShell(page)
   await page.locator('#login-pass').fill(pass)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/#\/document$/)
-  await expectShell(page)
 }
 
 // --- TOTP (behavior A) -------------------------------------------------------

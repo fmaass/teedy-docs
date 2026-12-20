@@ -428,32 +428,17 @@ rich_ok = (int(rich_put or 0) == 200) and inert and legit and bool(quill_present
 results["rich_description_sanitized"] = (rich_ok, f"put={rich_put} inert={inert} legit={legit} quill={quill_present} stored={stored[:160]!r}")
 
 # --- Check 22 (#73): PDF page organizer renders a populated thumbnail grid ----
-# Open the organizer on the seeded 3-page PDF ("Edit pages" is in the menu of the file, which
-# is the only one of this document) and assert pdf.js actually rasterized one non-empty
+# Open the organizer on the seeded 3-page PDF (grid is the default file view, so the "Edit
+# pages" action is on the PDF tile) and assert pdf.js actually rasterized one non-empty
 # <canvas> thumbnail per source page — the client-side render is the #73 known-unknown.
 goto_url(base + "/#/document/view/" + org_doc_id + "/content"); time.sleep(2.5); wait_for_load()
-menu_opened = js("""
-  return (() => {
+js("""
+  (() => {
     const b = [...document.querySelectorAll('button')]
-      .find(x => /^more actions for /i.test(x.getAttribute('aria-label') || ''));
+      .find(x => /edit pages/i.test(x.getAttribute('aria-label') || ''));
     if (b) b.click();
-    return !!b;
   })();
 """)
-item_chosen = False
-for _ in range(20):
-    time.sleep(0.25)
-    item_chosen = js("""
-      return (() => {
-        const item = [...document.querySelectorAll('[role="menuitem"]')]
-          .find(x => /^edit pages$/i.test((x.getAttribute('aria-label') || x.textContent).trim()));
-        if (!item) return false;
-        (item.querySelector('a, button, .p-menu-item-content') || item).click();
-        return true;
-      })();
-    """)
-    if item_chosen:
-        break
 time.sleep(3.5); wait_for_load()
 org = js("""
   return (() => {
@@ -466,7 +451,7 @@ org = js("""
 """)
 shot("22-pdf-organizer")
 org_ok = bool(org.get("open")) and int(org.get("cards") or 0) == 3 and int(org.get("painted") or 0) >= 1
-results["pdf_organizer"] = (org_ok, f"menu={menu_opened} item={item_chosen} open={org.get('open')} cards={org.get('cards')} painted_canvases={org.get('painted')}")
+results["pdf_organizer"] = (org_ok, f"open={org.get('open')} cards={org.get('cards')} painted_canvases={org.get('painted')}")
 
 print("BH_RESULTS " + json.dumps(results))
 PY

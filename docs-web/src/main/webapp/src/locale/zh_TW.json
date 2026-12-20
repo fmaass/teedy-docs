@@ -144,13 +144,6 @@
   "disabled": "未激活",
   "create": "建立",
   "ui": {
-    "leave_guard": {
-      "title": "捨棄未儲存的變更？",
-      "message": "您所做的變更或等待上傳的檔案尚未儲存。如果繼續，它們將會遺失。",
-      "message_running": "正在儲存。如果繼續，尚未傳送的檔案將不會上傳，未儲存的變更將會遺失。已傳送的內容仍可能被儲存。",
-      "discard": "捨棄並繼續",
-      "keep": "繼續編輯"
-    },
     "choose": "選擇",
     "documents": "文件",
     "no_documents_match": "沒有符合篩選條件的文件",
@@ -160,8 +153,6 @@
     "manage_tags": "管理標籤",
     "more_tags": "還有 {count} 個標籤",
     "resize_panel": "調整標籤面板大小",
-    "resize_navigation": "調整導覽面板大小",
-    "skip_to_content": "跳至內容",
     "back_to_tags": "返回標籤",
     "failed_to_load": "無法載入 {item}",
     "item_document": "文件",
@@ -273,7 +264,6 @@
       "toggle_label": "檔案檢視模式",
       "untitled": "未命名檔案",
       "open_file": "開啟 {name}",
-      "more_actions": "{name} 的更多動作",
       "preview_unavailable": "此檔案類型無法預覽。",
       "fullscreen": "切換全螢幕",
       "filter_placeholder": "篩選檔案…",
@@ -581,10 +571,7 @@
         "disable_failed": "無法停用雙重身份驗證"
       },
       "tag_icons": "顯示標籤圖示",
-      "tag_icons_hint": "僅適用於此裝置。",
-      "new_shell": "新介面（預覽版）",
-      "new_shell_hint": "僅適用於此瀏覽器。頁面將重新載入，未儲存的內容會遺失。",
-      "new_shell_failed": "無法在此瀏覽器中儲存該選擇。未做任何變更。"
+      "tag_icons_hint": "僅適用於此裝置。"
     },
     "default_password_banner": {
       "title": "正在使用預設的管理員密碼",
@@ -1171,7 +1158,6 @@
       "type_content_regex": "內容正規表示式"
     },
     "nav": {
-      "primary": "主導覽",
       "settings": "設定",
       "personal": "個人",
       "administration": "管理",
@@ -1230,7 +1216,6 @@
       "class_acl": "權限",
       "class_comment": "留言",
       "class_document": "文件",
-      "class_document_type": "文件類型",
       "class_export": "匯出",
       "class_file": "檔案",
       "class_group": "群組",
@@ -1253,14 +1238,6 @@
     "no_text_hint": "沒有從此檔案擷取到文字。請確認文件語言與檔案內容相符，然後嘗試重新處理。",
     "dark_mode": "深色模式",
     "menu": "選單",
-    "top_bar": {
-      "search": "搜尋文件",
-      "account_menu": "帳號選單：{name}",
-      "light": "淺色",
-      "dark": "深色",
-      "system": "跟隨系統",
-      "not_stored": "無法將外觀儲存到您的帳號。其他裝置可能會顯示不同的外觀。"
-    },
     "about": {
       "title": "關於",
       "whats_new_title": "{version} 的新功能",

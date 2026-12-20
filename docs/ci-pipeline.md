@@ -27,10 +27,9 @@ docs-importer ─┘        (uploads WAR)  (builds amd64  │                 �
                                         OCI once,     ├──> sbom ────────┤
                                         records       │                 │
                                         digest)       ├──> e2e ─────────┤
-                                                      ├──> e2e-new ─────┤
                                                       ├──> e2e-visual ──┤
                                                       │      │          │
-                                                      │      └──> smoke ┤ (needs build,e2e,e2e-new,e2e-visual)
+                                                      │      └──> smoke ┤ (needs build,e2e,e2e-visual)
                                                       │                 │
                                                       └──> e2e-harness  │  (NON-GATING — not in publish needs)
                                                                         │
@@ -45,25 +44,21 @@ trivy-fs ───────────(source-level, no candidate)───�
 - **`build`** needs `[test, test-postgres, test-web-postgres, docs-importer]` and uploads the
   production WAR (`docs-web.war` artifact). `build` also runs the frontend gates: version
   consistency (tags only), OpenAPI `/apidoc` parity, `npm ci`, i18n key parity
-  (`npm run i18n:check`), lint (i18n no-raw-text), the style token lint
-  (`npm run lint:tokens`), and Vitest unit tests.
+  (`npm run i18n:check`), lint (i18n no-raw-text), and Vitest unit tests.
 - **`candidate-image`** needs `[build]`, downloads the WAR, builds a single `linux/amd64` image as
   an OCI archive (`type=oci`, `push: false`, `provenance: false`), records its digest, and uploads
   `candidate-image-oci` (tar + digest).
 - **Consumers of the candidate** (`needs: [candidate-image]`): `trivy-image`, `sbom`, `e2e`,
-  `e2e-new`, `e2e-visual`, `e2e-harness`. Each loads the **exact** archive (via `skopeo copy` or `tar -x`), so
+  `e2e-visual`, `e2e-harness`. Each loads the **exact** archive (via `skopeo copy` or `tar -x`), so
   every gate scans/exercises the identical bytes that will ship.
-- **`e2e`** and **`e2e-new`** run the same functional suite, in the default application shell and in the
-  new one (`E2E_SHELL=new`). `e2e` also checks the component gallery, which has no shell. `e2e-visual`
-  compares the default shell only.
-- **`smoke`** needs `[build, e2e, e2e-new, e2e-visual]` and boots the candidate under embedded H2.
+- **`smoke`** needs `[build, e2e, e2e-visual]` and boots the candidate under embedded H2.
 - **`codeql`** and **`trivy-fs`** are source-level jobs with no `needs` — they analyze the checked-out
   source, not the candidate image, and run in parallel from the start.
 - **`e2e-harness` is intentionally NON-GATING**: it runs on every push but is **not** in the
   `publish` job's `needs`, so a red harness run does not block publish. Promotion to a gate is
   tracked in GitHub #76.
 - **`publish`** needs `[smoke, codeql, trivy-fs, trivy-image, sbom]`. Because `smoke` needs
-  `e2e`/`e2e-new`/`e2e-visual`, those are transitive publish gates too. `e2e-harness` is the only e2e-family
+  `e2e`/`e2e-visual`, those are transitive publish gates too. `e2e-harness` is the only e2e-family
   job outside the gate set.
 
 ## 2. Publish policy (`publish` → `Resolve publish policy`, step id `cfg`)
@@ -82,33 +77,30 @@ the job, the `cfg` step resolves per-ref behavior:
 ```bash
 tag="${GITHUB_REF#refs/tags/}"
 if [[ "${GITHUB_REF}" == refs/tags/v* && "${tag}" == *-* ]]; then
-  # Pre-release tag (vX.Y.Z-rc.N / -beta.N / -alpha.N): amd64-only, GitHub pre-release.
-  publish=true; platforms=linux/amd64; prerelease=true
+  # Pre-release tag (vX.Y.Z-rc.N / -beta.N / -alpha.N): amd64-only, GitHub pre-release, no latest.
+  publish=true; platforms=linux/amd64; prerelease=true; latest=false
 elif [[ "${GITHUB_REF}" == refs/tags/v* || "${GITHUB_REF}" == refs/heads/main ]]; then
-  # Final release tag or main: multi-arch.
+  # Final release tag or main: multi-arch. `latest` only on main.
   publish=true; platforms=linux/amd64,linux/arm64; prerelease=false
+  latest = (ref == refs/heads/main) ? true : false
 else
   # release/**, fix/**: smoke-boot only, never published.
-  publish=false; platforms=linux/amd64; prerelease=false
+  publish=false; platforms=linux/amd64; prerelease=false; latest=false
 fi
 ```
 
 Summary:
 
-| Ref | Publishes? | Platforms | Tags set | GitHub pre-release |
+| Ref | Publishes? | Platforms | `latest` | GitHub pre-release |
 |---|---|---|---|---|
 | PR (any) | No (job skipped) | — | — | — |
 | `release/**`, `fix/**` | No (job skipped) | — | — | — |
-| Pre-release tag `vX.Y.Z-rc.N` (any `-` suffix) | Yes | amd64 only | `vX.Y.Z-rc.N` | Yes |
-| Final tag `vX.Y.Z` | Yes | amd64 + arm64 | `vX.Y.Z`, then `latest` if it is the highest final version | No |
-| `main` | Yes | amd64 + arm64 | `edge` | No |
+| Pre-release tag `vX.Y.Z-rc.N` (any `-` suffix) | Yes | amd64 only | No | Yes |
+| Final tag `vX.Y.Z` | Yes | amd64 + arm64 | No | No |
+| `main` | Yes | amd64 + arm64 | **Yes** | No |
 
-The tags are decided by `scripts/resolve-image-tags.sh` in the final tag step, from the tag list of
-the remote at that moment. `latest` follows the highest final version, compared as numbers, so a
-later fix on an older line does not move it backwards. If the list cannot be read, or if a final
-release finds it empty or without its own version, the step fails before it sets any tag.
-
-The `else` (publish=false) branch is effectively dead code kept for documentation, because
+The published tag (`target` step) is `latest` on `main`, otherwise `${GITHUB_REF_NAME}` (the tag
+name). The `else` (publish=false) branch is effectively dead code kept for documentation, because
 the job-level `if` already excludes those refs.
 
 ## 3. Exact-digest promotion (stage → sign → verify → tag)
@@ -140,10 +132,9 @@ Promotion staging (`Stage exact archives and construct release digest`, step id 
    cosign verify-attestation --type slsaprovenance ...
    ```
 
-6. **Only then** (`Assign verified human-facing tag`) is `vX.Y.Z[-rc.N]` or `edge` assigned to the
+6. **Only then** (`Assign verified human-facing tag`) is `vX.Y.Z[-rc.N]` / `latest` assigned to the
    verified digest via `crane tag`, and the published digests are re-asserted equal to the staged
-   ones. `latest`, if due, follows in the same way after the version tag. This is the first
-   operation that exposes a human-facing tag.
+   ones. This is the first operation that exposes a human-facing tag.
 7. **Staging cleanup** (`if: always()`) repoints all `staging-*` tags at one disposable empty
    manifest and deletes it; the verified release/index and child digests are never deleted.
 

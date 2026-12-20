@@ -5,13 +5,11 @@ import { VueQueryPlugin, QueryObserver } from '@tanstack/vue-query'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import { flushPromises } from '@vue/test-utils'
 
-// The document is replaced when the account changes, but until that load happens (or where an account
-// signs in over a session found still alive) whatever the client cached for the previous account is
-// in memory. The real app QueryClient, Pinia, router, auth store and tag-filter store run here; only
-// the network and the document load, which jsdom does not have, are stubbed.
+// Logout is an SPA route change, so whatever the client cached for one account is still in memory
+// when the next account signs in on the same tab. The real app QueryClient, Pinia, router, auth
+// store and tag-filter store run here; only the network is stubbed.
 vi.mock('../api/user', () => ({ getCurrentUser: vi.fn(), login: vi.fn(), logout: vi.fn() }))
 vi.mock('../i18n', () => ({ setLocale: vi.fn() }))
-vi.mock('../loadDocument', () => ({ loadDocument: vi.fn() }))
 vi.mock('../api/tag', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/tag')>()),
   listTags: vi.fn(),

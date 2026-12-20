@@ -10,7 +10,6 @@ import {
   ROUTE_ROOT,
   gotoRaw,
   gotoRouteReady,
-  chooseFileAction,
 } from './helpers'
 
 // #192 — a shareable link to ONE file of a document, driven against the running app.
@@ -62,7 +61,7 @@ test('copying a file link and following it opens the preview on that exact file 
   // control ignored its row and always linked the document's leading file.
   const row = page.locator('.file-data-table tbody tr', { hasText: 'beta.txt' })
   await expect(row).toHaveCount(1)
-  await chooseFileAction(row, 'Copy link to file')
+  await row.getByRole('button', { name: 'Copy link to file' }).click()
   await expect(page.getByText('File link copied to clipboard')).toBeVisible()
 
   const copied = await page.evaluate(() => navigator.clipboard.readText())

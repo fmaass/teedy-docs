@@ -9,7 +9,6 @@ import {
   ROUTE_ROOT,
   gotoDocumentList,
   gotoRouteReady,
-  SHELL_PARTS,
 } from './helpers'
 
 // v3.6.0 UI bundle e2e (#57 title/favicon, #61 settings regroup, #52 items-per-page,
@@ -41,13 +40,13 @@ test('settings admin nav shows three labelled groups (#61)', async ({ page }) =>
   // The admin nav renders in the desktop side panel OR the mobile Drawer — openNav
   // opens the Drawer on mobile so the same assertions hold at both viewports.
   const container = await openNav(page)
-  const nav = container.locator(SHELL_PARTS.settingsNav)
+  const nav = container.locator('.admin-nav')
   await expect(nav).toBeVisible()
   // The personal section header was renamed "Settings" -> "Personal".
-  await expect(nav.locator(SHELL_PARTS.settingsNavSection, { hasText: 'Personal' })).toBeVisible()
+  await expect(nav.locator('.admin-nav-section', { hasText: 'Personal' })).toBeVisible()
   // The three admin group headers are present.
   for (const label of ['Access & Users', 'Content Model', 'System']) {
-    await expect(nav.locator(SHELL_PARTS.settingsNavSection, { hasText: label })).toBeVisible()
+    await expect(nav.locator('.admin-nav-section', { hasText: label })).toBeVisible()
   }
   // Membership spot-check: Users sits under "Access & Users", Config under "System".
   await expect(nav.getByRole('link', { name: 'Users' })).toBeVisible()

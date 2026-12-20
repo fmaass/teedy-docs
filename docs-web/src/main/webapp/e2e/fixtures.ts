@@ -3,12 +3,10 @@ import {
   expect,
   request as pwRequest,
   type APIRequestContext,
-  type Browser,
   type TestInfo,
 } from '@playwright/test'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { carryShell, takeShellViolations } from './shell'
 
 // Re-export every other named/type export (request, type Page, type Locator,
 // type APIRequestContext, type ConsoleMessage, type Request, …) so specs can import
@@ -251,34 +249,7 @@ function baselineViolation(prefs: AdminPreferences): string | null {
   return problems.length ? problems.join('; ') : null
 }
 
-export const test = base.extend<
-  { cleanup: CleanupFixture; adminBaseline: void; shellGuard: void },
-  // Overrides the built-in worker fixture, so whatever a test opens comes from the prepared browser.
-  { browser: Browser }
->({
-  browser: [
-    async ({ browser }, use) => {
-      await use(carryShell(browser))
-    },
-    { scope: 'worker' },
-  ],
-
-  // Automatic, like adminBaseline below: it covers the pages of every context, also in specs that never
-  // look at the shell themselves (see e2e/shell.ts).
-  shellGuard: [
-    async ({}, use, testInfo) => {
-      takeShellViolations()
-      await use()
-      const violations = takeShellViolations()
-      if (!violations.length) return
-      const message = `Pages with the wrong application shell:\n  ${[...new Set(violations)].join('\n  ')}`
-      // Reported beside the failure of a test that already failed, never instead of it.
-      if (!bodyAlreadyFailed(testInfo)) throw new Error(message)
-      await testInfo.attach('wrong-shell', { body: message, contentType: 'text/plain' })
-    },
-    { auto: true },
-  ],
-
+export const test = base.extend<{ cleanup: CleanupFixture; adminBaseline: void }>({
   // Automatic: it must guard specs that never ask for it, which is all of them.
   adminBaseline: [
     async ({ baseURL }, use, testInfo) => {

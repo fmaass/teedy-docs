@@ -10,9 +10,6 @@ import {
   expectRouteReady,
   gotoRouteReady,
   openNav,
-  SHELL_PARTS,
-  openAbout,
-  setDarkMode,
 } from './helpers'
 
 // #57 + #241 — the Branding settings section.
@@ -37,7 +34,7 @@ const BRAND_COLOR = '#ff5722'
 // Targets an element the Branding screen itself renders, and only through `outline-color` — a
 // property nothing in the app sets, so a match cannot come from anywhere but the custom CSS, and
 // no layout shifts.
-const PROBE_CSS = '.branding-settings h1 { outline-color: rgb(1, 2, 3); }'
+const PROBE_CSS = '.branding-settings h2 { outline-color: rgb(1, 2, 3); }'
 const PROBE_JS = "window.__teedyBrandingProbe = 'executed';"
 
 /**
@@ -157,11 +154,12 @@ test.describe('Settings › Branding', () => {
     await expect.poll(() => primary500(page)).toBe(BRAND_COLOR)
 
     // Dark mode shares the same semantic primary scale, so it must survive that too.
-    await setDarkMode(page, true)
+    const darkToggle = page.getByRole('button', { name: 'Dark mode' })
+    await darkToggle.click()
     await expect(page.locator('html')).toHaveClass(/dark-mode/)
     await expect.poll(() => primary500(page)).toBe(BRAND_COLOR)
 
-    await setDarkMode(page, false)
+    await darkToggle.click()
     await expect(page.locator('html')).not.toHaveClass(/dark-mode/)
     await expect.poll(() => primary500(page)).toBe(BRAND_COLOR)
 
@@ -188,7 +186,7 @@ test.describe('Settings › Branding', () => {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const heading = document.querySelector('.branding-settings h1')
+          const heading = document.querySelector('.branding-settings h2')
           return heading ? getComputedStyle(heading).outlineColor : ''
         }),
       )
@@ -213,7 +211,7 @@ test.describe('Settings › Branding', () => {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const heading = document.querySelector('.branding-settings h1')
+          const heading = document.querySelector('.branding-settings h2')
           return heading ? getComputedStyle(heading).outlineColor : ''
         }),
       )
@@ -245,7 +243,7 @@ const LONG_APP_NAME = 'Northwind Traders Document Hub'
 
 /** The brand link inside whichever navigation container this viewport renders. */
 async function navBrand(page: Page): Promise<Locator> {
-  return (await openNav(page)).locator(SHELL_PARTS.brand)
+  return (await openNav(page)).locator('.panel-brand')
 }
 
 /**
@@ -305,7 +303,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
     // The About dialog no longer follows the brand override (#282): it shows the product
     // identity ("Teedy") regardless of the operator's rename, so a bug reporter always sees
     // which product and build they are on. The nav and drawer stay branded (asserted above).
-    await openAbout(page)
+    await page.getByRole('button', { name: 'About', exact: true }).click()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await expect(dialog.locator('.about-name')).toHaveText('Teedy')
@@ -349,7 +347,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
     await gotoRouteReady(page, '/#/document', ROUTE_ROOT.documentList)
 
     const nav = await openNav(page)
-    const brand = nav.locator(SHELL_PARTS.brand)
+    const brand = nav.locator('.panel-brand')
     await expect(brand).toHaveText(LONG_APP_NAME)
 
     // The brand must stay inside its container rather than pushing the row wider — the same
@@ -363,7 +361,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
       'long brand right edge stays within the nav container',
     ).toBeLessThanOrEqual(navBox!.x + navBox!.width + 1)
     // Ellipsized, not wrapped to a second line: the row keeps its single-line height.
-    const name = brand.locator(SHELL_PARTS.brandName)
+    const name = brand.locator('.panel-brand-name')
     await expect(name).toHaveCSS('text-overflow', 'ellipsis')
     await expect(name).toHaveCSS('white-space', 'nowrap')
     await closeNav(page)
@@ -377,7 +375,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
 
     // No custom logo: the brand stays text-only. The BUNDLED default logo is a Teedy asset, so
     // rendering it here would give every unbranded instance a logo it never chose.
-    await expect((await openNav(page)).locator(SHELL_PARTS.brandLogo)).toHaveCount(0)
+    await expect((await openNav(page)).locator('.panel-brand-logo')).toHaveCount(0)
     await closeNav(page)
 
     await expectResponseOk(
@@ -394,7 +392,7 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
     )
     await reloadDocumentList(page)
 
-    const logo = (await openNav(page)).locator(SHELL_PARTS.brandLogo)
+    const logo = (await openNav(page)).locator('.panel-brand-logo')
     await expect(logo).toBeVisible()
     // Carries the image's own cache-bust token, so a replaced logo is not served stale for the
     // 15 days the image response is cached for. v=0 means "no custom logo" and must not appear.
@@ -404,13 +402,13 @@ test.describe('Settings › Branding › the brand shown inside the app', () => 
       .poll(() => logo.evaluate((el) => (el as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0)
     // The name stays beside it, so the brand keeps an accessible text name.
-    await expect((await openNav(page)).locator(SHELL_PARTS.brandName)).toHaveText('Teedy')
+    await expect((await openNav(page)).locator('.panel-brand-name')).toHaveText('Teedy')
     await closeNav(page)
 
     // Resetting the logo returns the instance to the text-only brand.
     await expectResponseOk(await request.delete('/api/theme/image/logo'), 'reset the logo')
     await reloadDocumentList(page)
-    await expect((await openNav(page)).locator(SHELL_PARTS.brandLogo)).toHaveCount(0)
+    await expect((await openNav(page)).locator('.panel-brand-logo')).toHaveCount(0)
     await closeNav(page)
   })
 

@@ -90,7 +90,7 @@ function formatDate(ts?: number) {
   <div class="apikeys-settings">
     <div class="section-header">
       <div>
-        <h1>{{ t('ui.apikeys.title') }}</h1>
+        <h2>{{ t('ui.apikeys.title') }}</h2>
         <p class="section-desc">{{ t('ui.apikeys.description', { brand: brandName }) }}</p>
       </div>
       <Button :label="t('ui.apikeys.create_key')" icon="pi pi-plus" size="small" @click="showCreateDialog = true" />
@@ -168,7 +168,7 @@ function formatDate(ts?: number) {
   align-items: flex-start;
   margin-bottom: 1.25rem;
 }
-.section-header h1 {
+.section-header h2 {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;

@@ -5,7 +5,7 @@ import en from '../locale/en.json'
 
 import AdminNavPanel from './AdminNavPanel.vue'
 
-// Unit under test: the settings admin nav (#61) renders the admin items grouped
+// Unit under test: the settings admin nav (#61) renders the 13 admin items grouped
 // into THREE labelled sections (Access & Users / Content Model / System) with the
 // correct membership, plus the renamed personal header ("Personal"). ROUTES are
 // unchanged — this asserts the presentation regroup only. (The running app version
@@ -13,17 +13,59 @@ import AdminNavPanel from './AdminNavPanel.vue'
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en } })
 
-function mountPanel(isAdmin = true, mode: 'settings' | 'tag' = 'settings') {
+// Mirrors AppLayout's settingsAdminGroups data so the spec pins the exact grouping
+// AND membership the component must render.
+const settingsAdminGroups = [
+  {
+    label: en.ui.nav.group_access,
+    items: [
+      { label: 'Users', icon: 'pi pi-users', to: '/settings/users', name: 'settings-users' },
+      { label: 'Groups', icon: 'pi pi-sitemap', to: '/settings/groups', name: 'settings-groups' },
+      { label: 'LDAP', icon: 'pi pi-server', to: '/settings/ldap', name: 'settings-ldap' },
+      { label: 'OIDC', icon: 'pi pi-id-card', to: '/settings/oidc', name: 'settings-oidc' },
+    ],
+  },
+  {
+    label: en.ui.nav.group_content,
+    items: [
+      { label: 'Metadata', icon: 'pi pi-tags', to: '/settings/metadata', name: 'settings-metadata' },
+      { label: 'Vocabulary', icon: 'pi pi-list', to: '/settings/vocabulary', name: 'settings-vocabulary' },
+      { label: 'Tag rules', icon: 'pi pi-bolt', to: '/settings/tag-rules', name: 'settings-tag-rules' },
+      { label: 'Workflow', icon: 'pi pi-sitemap', to: '/settings/workflow', name: 'settings-workflow' },
+    ],
+  },
+  {
+    label: en.ui.nav.group_system,
+    items: [
+      { label: 'Config', icon: 'pi pi-cog', to: '/settings/config', name: 'settings-config' },
+      { label: 'Branding', icon: 'pi pi-palette', to: '/settings/branding', name: 'settings-branding' },
+      { label: 'Inbox', icon: 'pi pi-inbox', to: '/settings/inbox', name: 'settings-inbox' },
+      { label: 'Webhooks', icon: 'pi pi-link', to: '/settings/webhooks', name: 'settings-webhooks' },
+      { label: 'Stats', icon: 'pi pi-chart-bar', to: '/settings/stats', name: 'settings-stats' },
+      { label: 'Monitoring', icon: 'pi pi-chart-line', to: '/settings/monitoring', name: 'settings-monitoring' },
+    ],
+  },
+]
+
+const settingsNavItems = [
+  { label: 'Account', icon: 'pi pi-user', to: '/settings/account', name: 'settings-account' },
+  { label: 'API keys', icon: 'pi pi-key', to: '/settings/api-keys', name: 'settings-api-keys' },
+]
+
+function mountPanel(isAdmin = true) {
   return mount(AdminNavPanel, {
     props: {
-      mode,
+      mode: 'settings' as const,
       isAdmin,
       currentRouteName: 'settings-account',
+      settingsNavItems,
+      settingsAdminGroups,
+      tagManageItems: [],
     },
     global: {
       plugins: [i18n],
       stubs: {
-        'router-link': { template: '<a :data-route="to.name"><slot /></a>', props: ['to'] },
+        'router-link': { template: '<a :href="to"><slot /></a>', props: ['to'] },
       },
     },
   })
@@ -61,37 +103,13 @@ describe('AdminNavPanel — settings nav regroup (#61)', () => {
         grouped[current].push(n.text())
       }
     }
-    const { ui } = en
-    expect(grouped['Access & Users']).toEqual([ui.users.title, ui.groups.title, ui.ldap.title, ui.oidc.title])
-    expect(grouped['Content Model']).toEqual([
-      ui.metadata.title,
-      ui.vocabulary.title,
-      ui.tag_rules.title,
-      ui.workflow_admin.title,
-    ])
-    expect(grouped['System']).toEqual([
-      ui.config.title,
-      ui.branding.title,
-      ui.inbox.title,
-      ui.webhooks.title,
-      ui.stats.title,
-      ui.monitoring.title,
-    ])
+    expect(grouped['Access & Users']).toEqual(['Users', 'Groups', 'LDAP', 'OIDC'])
+    expect(grouped['Content Model']).toEqual(['Metadata', 'Vocabulary', 'Tag rules', 'Workflow'])
+    expect(grouped['System']).toEqual(['Config', 'Branding', 'Inbox', 'Webhooks', 'Stats', 'Monitoring'])
   })
 
   it('renders no admin group sections for a non-admin', () => {
     const sections = mountPanel(false).findAll('.admin-nav-section').map((s) => s.text())
     expect(sections).toEqual(['Personal'])
-  })
-
-  it('in tag mode shows the tags link alone under its own heading', () => {
-    const wrapper = mountPanel(true, 'tag')
-    expect(wrapper.findAll('.admin-nav-section').map((s) => s.text())).toEqual([en.ui.tags_page.title])
-    expect(wrapper.findAll('.admin-nav-link').map((l) => l.attributes('data-route'))).toEqual(['tags'])
-  })
-
-  it('highlights only the link of the current route', () => {
-    const active = mountPanel().findAll('.admin-nav-link.active')
-    expect(active.map((l) => l.attributes('data-route'))).toEqual(['settings-account'])
   })
 })

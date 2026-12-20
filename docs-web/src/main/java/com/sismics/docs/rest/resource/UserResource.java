@@ -152,7 +152,7 @@ public class UserResource extends BaseResource {
      * @apiParam {String{8..50}} password Password
      * @apiParam {String{1..100}} email E-mail
      * @apiParam {String} locale Preferred UI locale code (e.g. de, zh_CN); must be a supported SPA locale
-     * @apiParam {String} dark_mode Preferred dark-mode flag; must be "true" or "false", or exactly the empty string to clear the stored preference
+     * @apiParam {String} dark_mode Preferred dark-mode flag; must be exactly "true" or "false"
      * @apiSuccess {String} status Status OK
      * @apiError (client) ForbiddenError Access denied or connected as guest
      * @apiError (client) ValidationError Validation error
@@ -162,7 +162,7 @@ public class UserResource extends BaseResource {
      * @param password Password
      * @param email E-Mail
      * @param locale Preferred UI locale code
-     * @param darkMode Preferred dark-mode flag ("true"/"false", empty to clear it)
+     * @param darkMode Preferred dark-mode flag ("true"/"false")
      * @return Response
      */
     @POST
@@ -186,13 +186,10 @@ public class UserResource extends BaseResource {
             throw new ClientException("ValidationError", "'locale' is not a supported locale");
         }
         // #147: optional preferred dark-mode flag. Absent leaves the stored value unchanged (null stays
-        // distinguishable from a stored false) and exactly the empty string clears it, which is how a client
-        // goes back to following the device. Compared before the validation strips whitespace, so that a
-        // blank value stays an error. Any other value must be "true" or "false" and is rejected 400 rather
-        // than silently coerced by Boolean.parseBoolean.
-        boolean clearDarkMode = "".equals(darkMode);
+        // distinguishable from a stored false); a provided value must be exactly "true" or "false" — any
+        // other value is rejected 400 rather than silently coerced by Boolean.parseBoolean.
         darkMode = ValidationUtil.validateLength(darkMode, "dark_mode", 1, 5, true);
-        if (darkMode != null && !clearDarkMode && !"true".equals(darkMode) && !"false".equals(darkMode)) {
+        if (darkMode != null && !"true".equals(darkMode) && !"false".equals(darkMode)) {
             throw new ClientException("ValidationError", "'dark_mode' must be 'true' or 'false'");
         }
 
@@ -219,9 +216,7 @@ public class UserResource extends BaseResource {
         if (locale != null) {
             user.setLocale(locale);
         }
-        if (clearDarkMode) {
-            user.setDarkMode(null);
-        } else if (darkMode != null) {
+        if (darkMode != null) {
             user.setDarkMode(Boolean.parseBoolean(darkMode));
         }
         user = userDao.update(user, principal.getId());

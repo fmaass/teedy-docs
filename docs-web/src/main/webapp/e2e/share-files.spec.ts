@@ -56,7 +56,8 @@ test('anonymous share view renders files read-only and grid-only', async ({ page
 
   // READ-ONLY: none of the authenticated write affordances exist.
   await expect(anon.locator('input[type="file"]')).toHaveCount(0)
-  await expect(anon.getByRole('button', { name: /^More actions for / })).toHaveCount(0)
+  await expect(anon.getByRole('button', { name: 'Rename' })).toHaveCount(0)
+  await expect(anon.getByRole('button', { name: 'Remove file' })).toHaveCount(0)
   await expect(anon.getByRole('button', { name: 'Edit' })).toHaveCount(0)
 
   // Each card is a button that opens the in-app preview — NOT a link to the original

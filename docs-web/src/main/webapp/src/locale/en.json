@@ -144,13 +144,6 @@
   "disabled": "Disabled",
   "create": "Create",
   "ui": {
-    "leave_guard": {
-      "title": "Discard unsaved changes?",
-      "message": "Changes you made here, or files waiting to be uploaded, have not been saved. If you continue, they will be lost.",
-      "message_running": "Saving is still in progress. If you continue, files that have not been sent yet will not be uploaded, and changes that have not been saved will be lost. What has already been sent may still be saved.",
-      "discard": "Discard and continue",
-      "keep": "Keep editing"
-    },
     "choose": "Choose",
     "documents": "Documents",
     "no_documents_match": "No documents match your filters",
@@ -160,8 +153,6 @@
     "manage_tags": "Manage tags",
     "more_tags": "{count} more tags",
     "resize_panel": "Resize tag panel",
-    "resize_navigation": "Resize navigation panel",
-    "skip_to_content": "Skip to content",
     "back_to_tags": "Back to tags",
     "failed_to_load": "Failed to load {item}",
     "item_document": "document",
@@ -273,7 +264,6 @@
       "toggle_label": "File view mode",
       "untitled": "Untitled file",
       "open_file": "Open {name}",
-      "more_actions": "More actions for {name}",
       "preview_unavailable": "Preview isn't available for this file type.",
       "fullscreen": "Toggle full screen",
       "filter_placeholder": "Filter files…",
@@ -581,10 +571,7 @@
         "disable_failed": "Could not disable two-factor authentication"
       },
       "tag_icons": "Show tag icons",
-      "tag_icons_hint": "Applies to this device only.",
-      "new_shell": "New interface (preview)",
-      "new_shell_hint": "Applies to this browser only. The page reloads, and anything not yet saved is lost.",
-      "new_shell_failed": "The choice could not be saved in this browser. Nothing has changed."
+      "tag_icons_hint": "Applies to this device only."
     },
     "default_password_banner": {
       "title": "Default admin password in use",
@@ -1171,7 +1158,6 @@
       "type_content_regex": "Content regex"
     },
     "nav": {
-      "primary": "Main navigation",
       "settings": "Settings",
       "personal": "Personal",
       "administration": "Administration",
@@ -1230,7 +1216,6 @@
       "class_acl": "Permission",
       "class_comment": "Comment",
       "class_document": "Document",
-      "class_document_type": "Document type",
       "class_export": "Export",
       "class_file": "File",
       "class_group": "Group",
@@ -1253,14 +1238,6 @@
     "no_text_hint": "No text was extracted from this file. Check that the document language matches the file content and try reprocessing.",
     "dark_mode": "Dark mode",
     "menu": "Menu",
-    "top_bar": {
-      "search": "Search documents",
-      "account_menu": "Account menu: {name}",
-      "light": "Light",
-      "dark": "Dark",
-      "system": "System",
-      "not_stored": "The appearance could not be stored for your account. Other devices may show a different one."
-    },
     "about": {
       "title": "About",
       "whats_new_title": "What's new in {version}",

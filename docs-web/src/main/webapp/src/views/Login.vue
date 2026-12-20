@@ -4,7 +4,6 @@ import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthStore } from '../stores/auth'
-import { replaceDocument } from '../documentReplacement'
 import { useBrand } from '../composables/useThemeBranding'
 import { requestPasswordReset } from '../api/user'
 import { getAppInfo, type FooterLink } from '../api/app'
@@ -118,34 +117,14 @@ onMounted(async () => {
   // replace the outage surface with an SSO round-trip that comes back to a still-broken /api/user —
   // i.e. the outage would be invisible, and a provider that keeps its own session would bounce
   // straight back here and start the loop again.
-  // Nor from a document an account has worked in: an outage may have opened this screen there, and
-  // what follows it is up to Retry.
-  if (oidcEnabled.value && !route.query.local && !auth.serverUnavailable && !auth.hostsAccount) {
+  if (oidcEnabled.value && !route.query.local && !auth.serverUnavailable) {
     handleOidcLogin()
   }
 })
 
-// The documents view is fetched on demand, so going there takes time and can fail. An account is
-// signed in from here on and the form must not come back for another one, whatever becomes of it.
-const opening = ref(false)
-const openingFailed = ref(false)
-
-async function openDocuments() {
-  opening.value = true
-  try {
-    await router.push({ name: 'documents' })
-  } catch (e) {
-    console.warn('The documents view did not load', e)
-    openingFailed.value = true
-  } finally {
-    opening.value = false
-  }
-}
-
 // #245 Retry: re-ask the server who the current user is. A recovered server with a live session
 // lands on the documents list (the navigation the outage interrupted); a recovered server with no
-// session clears the outage flag, and the ordinary credential form renders in place of this surface
-// (not before: the store clears the flag while it is still asking).
+// session clears the outage flag, and the ordinary credential form renders in place of this surface.
 const availabilityRetrying = ref(false)
 
 async function handleAvailabilityRetry() {
@@ -153,16 +132,8 @@ async function handleAvailabilityRetry() {
   availabilityRetrying.value = true
   try {
     await auth.fetchCurrentUser()
-    if (auth.serverUnavailable) return
-    if (!auth.isAnonymous) {
-      // A view that did not load once may be gone for this document (the server was upgraded), so
-      // trying again takes a full load.
-      if (openingFailed.value) replaceDocument(router.resolve({ name: 'documents' }).href)
-      else void openDocuments()
-    } else if (auth.hostsAccount) {
-      // Credentials are needed now, where an account had been at work: passing the guard again loads
-      // this screen afresh.
-      void router.replace({ name: 'login', query: route.query, force: true })
+    if (!auth.serverUnavailable && !auth.isAnonymous) {
+      router.push({ name: 'documents' })
     }
   } finally {
     availabilityRetrying.value = false
@@ -179,7 +150,7 @@ async function handleLogin() {
       remember.value,
       totpRequired.value ? validationCode.value : undefined,
     )
-    void openDocuments()
+    router.push({ name: 'documents' })
   } catch (loginError: unknown) {
     if (isValidationCodeRequired(loginError)) {
       // TOTP-enabled account: reveal the code field and let the user re-submit.
@@ -218,7 +189,7 @@ async function handleGuestLogin() {
   guestLoading.value = true
   try {
     await auth.login('guest', '', false)
-    void openDocuments()
+    router.push({ name: 'documents' })
   } catch (loginError: unknown) {
     error.value = extractLoginErrorMessage(loginError, 'Guest login failed')
   } finally {
@@ -264,16 +235,8 @@ async function handleForgot() {
         would be a lie — it invites a sign-in that cannot succeed, and it is indistinguishable from
         having been logged out. The shared ErrorState (icon + message + Retry) says the honest thing
         instead, and the form comes back the moment the server answers again.
-
-        Where an account has worked in this document the form never comes back: whatever of it is
-        still running would reach the next account. Only the way onward, or Retry, is offered.
       -->
-      <p v-if="auth.hostsAccount && opening" class="text-muted" role="status">{{ t('loading') }}</p>
-      <ErrorState
-        v-else-if="auth.serverUnavailable || availabilityRetrying || auth.hostsAccount"
-        class="login-unavailable"
-        @retry="handleAvailabilityRetry"
-      />
+      <ErrorState v-if="auth.serverUnavailable" class="login-unavailable" @retry="handleAvailabilityRetry" />
 
       <template v-else>
         <Message v-if="oidcError" severity="warn" :closable="false" class="mb-4">{{ t('ui.sso_failed') }}</Message>
@@ -380,7 +343,7 @@ async function handleForgot() {
     </div>
 
     <!-- Forgot password dialog -->
-    <Dialog v-if="!auth.hostsAccount" v-model:visible="showForgot" :header="t('ui.forgot_password.title')" :style="{ width: '360px' }" modal>
+    <Dialog v-model:visible="showForgot" :header="t('ui.forgot_password.title')" :style="{ width: '360px' }" modal>
       <p class="text-sm text-muted mb-3">
         {{ t('ui.forgot_password.message') }}
       </p>

@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext } from './fixtures'
 import { fileURLToPath } from 'node:url'
 import { dirname, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { unique, openFileList, deleteDocApi, ROUTE_ROOT, gotoRouteReady, chooseFileAction } from './helpers'
+import { unique, openFileList, deleteDocApi, ROUTE_ROOT, gotoRouteReady } from './helpers'
 
 // #175 — move a file to another document. The moved file leaves the source's file list and appears in
 // the target; a source cover that pointed at the moved file falls back, and a previously empty target
@@ -65,7 +65,8 @@ test('move a file to another document: it leaves the source, the source cover fa
   // Pin the file we are about to move as the source's explicit cover, so the move must fall the cover back.
   await gotoRouteReady(page, `/#/document/view/${sourceId}/content`, ROUTE_ROOT.documentContent)
   await openFileList(page)
-  await chooseFileAction(page.locator('.file-data-table tbody tr', { hasText: 'moved.png' }), 'Set as cover')
+  await page.locator('.file-data-table tbody tr', { hasText: 'moved.png' })
+    .getByRole('button', { name: 'Set as cover' }).click()
   await expect.poll(() => coverFileId(page.request, sourceId)).toBe(ids['moved.png'])
 
   // The picker SEARCHES for its target, it does not list documents, and a document reaches the
@@ -85,7 +86,7 @@ test('move a file to another document: it leaves the source, the source cover fa
 
   // Move it via the file-list action + document picker.
   const movedRow = page.locator('.file-data-table tbody tr', { hasText: 'moved.png' })
-  await chooseFileAction(movedRow, 'Move to document…')
+  await movedRow.getByRole('button', { name: /Move to document/ }).click()
   const dialog = page.getByRole('dialog', { name: /Move to document/ })
   await dialog.getByRole('combobox').fill(targetTitle)
   await page.getByRole('option', { name: targetTitle }).click()

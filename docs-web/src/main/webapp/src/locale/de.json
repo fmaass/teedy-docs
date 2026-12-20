@@ -144,13 +144,6 @@
   "disabled": "Deaktiviert",
   "create": "Erstellen",
   "ui": {
-    "leave_guard": {
-      "title": "Ungespeicherte Änderungen verwerfen?",
-      "message": "Deine Änderungen oder zum Hochladen ausgewählte Dateien wurden noch nicht gespeichert. Wenn du fortfährst, gehen sie verloren.",
-      "message_running": "Der Speichervorgang läuft noch. Wenn du fortfährst, werden noch nicht gesendete Dateien nicht hochgeladen, und nicht gespeicherte Änderungen gehen verloren. Bereits Gesendetes wird möglicherweise trotzdem gespeichert.",
-      "discard": "Verwerfen und fortfahren",
-      "keep": "Weiter bearbeiten"
-    },
     "choose": "Auswählen",
     "documents": "Dokumente",
     "no_documents_match": "Keine Dokumente entsprechen deinen Filtern",
@@ -160,8 +153,6 @@
     "manage_tags": "Tags verwalten",
     "more_tags": "{count} weitere Tags",
     "resize_panel": "Tag-Leiste anpassen",
-    "resize_navigation": "Breite der Navigationsleiste anpassen",
-    "skip_to_content": "Zum Inhalt springen",
     "back_to_tags": "Zurück zu den Tags",
     "failed_to_load": "{item} konnte nicht geladen werden",
     "item_document": "Dokument",
@@ -273,7 +264,6 @@
       "toggle_label": "Dateiansicht",
       "untitled": "Unbenannte Datei",
       "open_file": "{name} öffnen",
-      "more_actions": "Weitere Aktionen für {name}",
       "preview_unavailable": "Für diesen Dateityp ist keine Vorschau verfügbar.",
       "fullscreen": "Vollbild umschalten",
       "filter_placeholder": "Dateien filtern…",
@@ -581,10 +571,7 @@
         "disable_failed": "Die Zwei-Faktor-Authentifizierung konnte nicht deaktiviert werden"
       },
       "tag_icons": "Tag-Symbole anzeigen",
-      "tag_icons_hint": "Gilt nur für dieses Gerät.",
-      "new_shell": "Neue Oberfläche (Vorschau)",
-      "new_shell_hint": "Gilt nur für diesen Browser. Die Seite wird neu geladen, nicht Gespeichertes geht verloren.",
-      "new_shell_failed": "Die Auswahl konnte in diesem Browser nicht gespeichert werden. Es hat sich nichts geändert."
+      "tag_icons_hint": "Gilt nur für dieses Gerät."
     },
     "default_password_banner": {
       "title": "Standard-Administratorpasswort in Verwendung",
@@ -1171,7 +1158,6 @@
       "type_content_regex": "Inhalt-Regex"
     },
     "nav": {
-      "primary": "Hauptnavigation",
       "settings": "Einstellungen",
       "personal": "Persönlich",
       "administration": "Administration",
@@ -1230,7 +1216,6 @@
       "class_acl": "Berechtigung",
       "class_comment": "Kommentar",
       "class_document": "Dokument",
-      "class_document_type": "Dokumenttyp",
       "class_export": "Export",
       "class_file": "Datei",
       "class_group": "Gruppe",
@@ -1253,14 +1238,6 @@
     "no_text_hint": "Aus dieser Datei wurde kein Text extrahiert. Prüfe, ob die Dokumentsprache zum Dateiinhalt passt, und verarbeite die Datei erneut.",
     "dark_mode": "Dunkelmodus",
     "menu": "Menü",
-    "top_bar": {
-      "search": "Dokumente suchen",
-      "account_menu": "Kontomenü: {name}",
-      "light": "Hell",
-      "dark": "Dunkel",
-      "system": "System",
-      "not_stored": "Die Darstellung konnte nicht in deinem Konto gespeichert werden. Andere Geräte zeigen möglicherweise eine andere."
-    },
     "about": {
       "title": "Über",
       "whats_new_title": "Neu in {version}",

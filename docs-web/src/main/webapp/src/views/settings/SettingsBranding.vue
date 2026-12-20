@@ -257,7 +257,7 @@ async function resetImage(type: ThemeImageType) {
 
 <template>
   <div class="branding-settings">
-    <h1 class="settings-title">{{ t('ui.branding.title') }}</h1>
+    <h2>{{ t('ui.branding.title') }}</h2>
     <p class="section-hint">{{ t('ui.branding.intro') }}</p>
 
     <Card class="mb-4" style="max-width: 520px"><template #content>

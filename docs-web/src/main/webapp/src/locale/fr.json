@@ -144,13 +144,6 @@
   "disabled": "Désactivé",
   "create": "Créer",
   "ui": {
-    "leave_guard": {
-      "title": "Abandonner les modifications non enregistrées ?",
-      "message": "Des modifications ou des fichiers en attente de téléversement n'ont pas été enregistrés. Si vous continuez, ils seront perdus.",
-      "message_running": "L'enregistrement est en cours. Si vous continuez, les fichiers qui n'ont pas encore été envoyés ne seront pas téléversés et les modifications non enregistrées seront perdues. Ce qui a déjà été envoyé peut tout de même être enregistré.",
-      "discard": "Abandonner et continuer",
-      "keep": "Poursuivre la modification"
-    },
     "choose": "Choisir",
     "documents": "Documents",
     "no_documents_match": "Aucun document ne correspond à vos filtres",
@@ -160,8 +153,6 @@
     "manage_tags": "Gérer les tags",
     "more_tags": "{count} tags supplémentaires",
     "resize_panel": "Redimensionner le panneau des tags",
-    "resize_navigation": "Redimensionner le panneau de navigation",
-    "skip_to_content": "Aller au contenu",
     "back_to_tags": "Retour aux tags",
     "failed_to_load": "Échec du chargement de {item}",
     "item_document": "document",
@@ -273,7 +264,6 @@
       "toggle_label": "Mode d'affichage des fichiers",
       "untitled": "Fichier sans titre",
       "open_file": "Ouvrir {name}",
-      "more_actions": "Autres actions pour {name}",
       "preview_unavailable": "L'aperçu n'est pas disponible pour ce type de fichier.",
       "fullscreen": "Basculer en plein écran",
       "filter_placeholder": "Filtrer les fichiers…",
@@ -581,10 +571,7 @@
         "disable_failed": "Impossible de désactiver l'authentification en deux étapes"
       },
       "tag_icons": "Afficher les icônes des étiquettes",
-      "tag_icons_hint": "Ne s’applique qu’à cet appareil.",
-      "new_shell": "Nouvelle interface (aperçu)",
-      "new_shell_hint": "Ne s’applique qu’à ce navigateur. La page est rechargée et ce qui n’est pas enregistré est perdu.",
-      "new_shell_failed": "Le choix n’a pas pu être enregistré dans ce navigateur. Rien n’a changé."
+      "tag_icons_hint": "Ne s’applique qu’à cet appareil."
     },
     "default_password_banner": {
       "title": "Mot de passe administrateur par défaut utilisé",
@@ -1171,7 +1158,6 @@
       "type_content_regex": "Regex sur le contenu"
     },
     "nav": {
-      "primary": "Navigation principale",
       "settings": "Paramètres",
       "personal": "Personnel",
       "administration": "Administration",
@@ -1230,7 +1216,6 @@
       "class_acl": "Permission",
       "class_comment": "Commentaire",
       "class_document": "Document",
-      "class_document_type": "Type de document",
       "class_export": "Export",
       "class_file": "Fichier",
       "class_group": "Groupe",
@@ -1253,14 +1238,6 @@
     "no_text_hint": "Aucun texte n'a été extrait de ce fichier. Vérifiez que la langue du document correspond au contenu du fichier et réessayez le retraitement.",
     "dark_mode": "Mode sombre",
     "menu": "Menu",
-    "top_bar": {
-      "search": "Rechercher des documents",
-      "account_menu": "Menu du compte : {name}",
-      "light": "Claire",
-      "dark": "Sombre",
-      "system": "Système",
-      "not_stored": "L’apparence n’a pas pu être enregistrée dans votre compte. D’autres appareils peuvent en afficher une autre."
-    },
     "about": {
       "title": "À propos",
       "whats_new_title": "Nouveautés de {version}",

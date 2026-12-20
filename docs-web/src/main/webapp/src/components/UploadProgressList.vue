@@ -2,7 +2,7 @@
 import ProgressBar from 'primevue/progressbar'
 
 // Shared per-file upload progress list: one named row with a real-bytes progress
-// bar per file in flight. Both DocumentEdit and DocumentFileUpload render this
+// bar per file in flight. Both DocumentEdit and DocumentViewContent render this
 // while an upload batch runs; the parent owns the queue and the progress record.
 
 defineProps<{

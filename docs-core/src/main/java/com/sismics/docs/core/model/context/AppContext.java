@@ -17,16 +17,13 @@ import com.sismics.docs.core.service.InboxService;
 import com.sismics.docs.core.service.OidcStatePurgeService;
 import com.sismics.docs.core.service.TrashPurgeService;
 import com.sismics.docs.core.util.ContentMacUtil;
-import com.sismics.docs.core.util.MetadataNumberBackfillUtil;
 import com.sismics.docs.core.util.PdfUtil;
 import com.sismics.docs.core.util.RouteModelTargetRepairUtil;
-import com.sismics.docs.core.util.TransactionUtil;
 import com.sismics.docs.core.util.async.RetryingSubscriberExceptionHandler;
 import com.sismics.docs.core.util.indexing.IndexingHandler;
 import com.sismics.util.ClasspathScanner;
 import com.sismics.util.ConcurrencySizing;
 import com.sismics.util.EnvironmentUtil;
-import com.sismics.util.context.ThreadLocalContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -152,11 +149,8 @@ public class AppContext {
 
     /**
      * Start the application context.
-     *
-     * @param ownsTransaction True when the surrounding transaction was opened for this startup alone, so a
-     *                        step may commit it; false when it may hold somebody else's unfinished work
      */
-    private void startUp(boolean ownsTransaction) {
+    private void startUp() {
         resetEventBus();
 
         // Test-only seam mirroring the Lucene recovery path, which calls AppContext.getInstance() on this
@@ -298,26 +292,6 @@ public class AppContext {
         } catch (RuntimeException e) {
             log.error("Error repairing route model step blobs naming a renamed group by its id", e);
         }
-
-        // One-shot backfill of the comparable number on metadata values stored before that column existed.
-        // It stays LAST: it commits the startup transaction, and anything written before it is safe from
-        // its failure only because of that. For the same reason it needs a transaction of our own: a
-        // request that boots the context after a failed warm-up would have its half-finished work committed.
-        // Skipping or failing leaves some old values out of number and date searches until the next start,
-        // which is no reason to refuse to start.
-        if (ownsTransaction) {
-            try {
-                int filledCount = MetadataNumberBackfillUtil.backfillNumbers();
-                if (filledCount > 0) {
-                    log.info("Stored the comparable number of {} existing metadata value(s)", filledCount);
-                }
-            } catch (RuntimeException e) {
-                log.error("Error storing the comparable number of existing metadata values", e);
-            }
-        } else {
-            log.info("Not storing missing comparable numbers of metadata values now, because the application"
-                    + " context was not started by the normal startup; the next normal start does it");
-        }
     }
 
     /**
@@ -358,26 +332,11 @@ public class AppContext {
     }
 
     /**
-     * Starts the application context in a transaction of its own. This is the normal startup, called once
-     * before the first request. Only this path runs the startup steps that commit; a context that
-     * {@link #getInstance()} has to build later, in the middle of other work, leaves them to the next start.
-     */
-    public static void warmUp() {
-        // With an entity manager already on the thread, handle() may join the caller's transaction.
-        boolean ownsTransaction = ThreadLocalContext.get().peekEntityManager() == null;
-        TransactionUtil.handle(() -> getOrStart(ownsTransaction));
-    }
-
-    /**
      * Returns a single instance of the application context.
      *
      * @return Application context
      */
     public static AppContext getInstance() {
-        return getOrStart(false);
-    }
-
-    private static AppContext getOrStart(boolean ownsTransaction) {
         // Double-checked locking: the hot path (already initialized) is a single volatile read; only the
         // first initialization takes the lock. Serializing initialization is required because a
         // concurrent burst of first-requests (e.g. after a transient warm-up failure left instance null)
@@ -397,7 +356,7 @@ public class AppContext {
                     }
                     constructing = new AppContext();
                     try {
-                        constructing.startUp(ownsTransaction);
+                        constructing.startUp();
                         // Publish the singleton only AFTER a successful startUp(): a half-initialized
                         // context must never be cached (the field being non-null would stop any retry).
                         instance = constructing;

@@ -8,8 +8,6 @@
 # mirroring scripts/e2e-run.sh's container lifecycle.
 #
 # What it does:
-#   0. Refuses to start (exit 2) unless the installed browser-harness is the version pinned in
-#      scripts/requirements-browser-harness.txt.
 #   1. Boots the production Docker image standalone (embedded H2, default admin/admin) on
 #      port 8080 and waits for /api/app to serve.
 #   2. Launches the runner's real Google Chrome HEADLESS with a dedicated (non-default)
@@ -41,33 +39,6 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-
-# --- 0. Require the pinned browser-harness -----------------------------------
-# Another version can time out on screenshots, which looks like a Teedy failure. This has to
-# stay ahead of the temporary log and the exit trap: the trap calls browser-harness and Docker,
-# and a refusal must not touch either.
-harness_pin_file="${repo_root}/scripts/requirements-browser-harness.txt"
-harness_pin=""
-if [ -r "${harness_pin_file}" ]; then
-  harness_pin="$(cat "${harness_pin_file}")"
-fi
-if [[ ! "${harness_pin}" =~ ^browser-harness==([0-9][0-9A-Za-z.]*)$ ]]; then
-  echo "FATAL: ${harness_pin_file} is missing or is not a single browser-harness==<version> line." >&2
-  exit 2
-fi
-harness_required="${BASH_REMATCH[1]}"
-harness_found="none"
-if command -v browser-harness >/dev/null 2>&1; then
-  harness_found="$(browser-harness --version </dev/null)" || harness_found=""
-  harness_found="${harness_found:-unknown}"
-fi
-if [ "${harness_found}" != "${harness_required}" ]; then
-  echo "FATAL: browser-harness: found ${harness_found}, required ${harness_required}. Install it with:" >&2
-  echo "  uv tool install --force '${harness_pin}'" >&2
-  echo "or, in an active Python environment:" >&2
-  echo "  python -m pip install --upgrade -r '${harness_pin_file}'" >&2
-  exit 2
-fi
 
 image="${E2E_IMAGE:-}"
 host_port="${E2E_PORT:-8080}"

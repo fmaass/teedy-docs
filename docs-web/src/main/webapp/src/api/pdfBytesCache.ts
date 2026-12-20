@@ -5,7 +5,7 @@ import { onSessionReset } from '../sessionReset'
 // the (multi-MB) bytes for the SPA's lifetime once the load has settled.
 //
 // The document view can mount two PdfViewer instances for one file simultaneously — the
-// file-grid tile (DocumentFileGrid) and the preview dialog (FilePreviewDialog) — with a
+// file-grid tile (DocumentViewContent) and the preview dialog (FilePreviewDialog) — with a
 // byte-identical `src`. Left to pdf.js each would run its own getDocument({url}) GET of the
 // same large body, and the two responses race the browser's disk cache: one aborts with
 // ERR_CACHE_WRITE_FAILURE (observed on a 6.7 MB file, #247). Sharing ONE in-flight fetch removes

@@ -29,7 +29,6 @@
 # Usage:
 #   scripts/e2e-run.sh                          # build image, run FUNCTIONAL suite on host
 #   E2E_IMAGE=teedy:local scripts/e2e-run.sh    # reuse an already-built image
-#   E2E_SHELL=new scripts/e2e-run.sh            # FUNCTIONAL suite in the new application shell
 #   E2E_VISUAL_ONLY=1 E2E_IMAGE=teedy:local scripts/e2e-run.sh   # visual gate in jammy container
 #
 # Env:
@@ -38,9 +37,6 @@
 #   E2E_TIMEOUT   seconds to wait for /api/user readiness (default 180)
 #   E2E_ALLOW_STALE_WAR   set to 1 to skip the reused-WAR/pom version match check
 #   E2E_VISUAL_ONLY       set to 1 to run ONLY the @visual pixel specs in the jammy container
-#   E2E_SHELL     application shell the functional suite runs in: old (default) or new. Any other
-#                   value stops the run, and so does new together with E2E_VISUAL_ONLY=1,
-#                   whose baselines show the old shell.
 #   E2E_CPUSET      value for the app container's `--cpuset-cpus` (e.g. "0,1"). Pin the
 #                   Playwright runner to the SAME cores with `taskset -c 0,1 scripts/e2e-run.sh`
 #                   to reproduce a contended, low-core environment (#186 flake repro).
@@ -53,22 +49,6 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 webapp="${repo_root}/docs-web/src/main/webapp"
-
-# Checked before anything is built or started: a misspelt value must not cost a container, let alone
-# end in a green run of the other shell. e2e/shell.ts holds the same rule for a direct Playwright run.
-case "${E2E_SHELL-old}" in
-  old) ;;
-  new)
-    if [ "${E2E_VISUAL_ONLY:-}" = "1" ]; then
-      echo "FAIL: the visual baselines show the old shell; E2E_VISUAL_ONLY=1 cannot run with E2E_SHELL=new." >&2
-      exit 1
-    fi
-    ;;
-  *)
-    echo "FAIL: E2E_SHELL must be \"old\" or \"new\", not \"${E2E_SHELL}\"." >&2
-    exit 1
-    ;;
-esac
 
 image="${E2E_IMAGE:-}"
 host_port="${E2E_PORT:-8080}"
@@ -247,7 +227,7 @@ else
     grep_invert="@visual|@flaky"
   fi
   export PLAYWRIGHT_BASE_URL="http://localhost:${host_port}"
-  echo "Running Playwright FUNCTIONAL e2e suite in the ${E2E_SHELL-old} shell (excluding ${grep_invert}) against ${PLAYWRIGHT_BASE_URL}..."
+  echo "Running Playwright FUNCTIONAL e2e suite (excluding ${grep_invert}) against ${PLAYWRIGHT_BASE_URL}..."
   cd "${webapp}"
   npx playwright test --grep-invert "${grep_invert}" "$@"
 

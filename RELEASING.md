@@ -10,7 +10,6 @@ Read by the `/release` skill (Step 0). Facts only; procedure lives in the skill.
 | Child pom parents | `docs-core/pom.xml`, `docs-web/pom.xml`, `docs-web-common/pom.xml` — `<parent><version>` |
 | Webapp | `docs-web/src/main/webapp/package.json` (+ `package-lock.json` version fields) |
 | About dialog | `docs-web/src/main/webapp/src/components/aboutHighlights.ts` `HIGHLIGHTS_VERSION` (guard-tested against root pom) |
-| API spec | `docs-web/src/main/webapp/public/apidoc/openapi.json` `info.version` (checked against the root pom by `scripts/check-openapi-parity.mjs`) |
 | README | image-pin examples + "Latest stable version" line |
 | db.version | `config.properties` in docs-core **and** docs-web dev + prod overlays (3 files, only when a migration ships) |
 
@@ -22,13 +21,13 @@ Check scripts: `scripts/check-version-consistency.sh vX.Y.Z` (tag vs poms vs pac
 Authoritative workflow: **`.github/workflows/build-deploy.yml`** ("Build and Publish").
 Required jobs, each present and successful for the exact release SHA:
 `test`, `test-postgres`, `test-web-postgres`, `docs-importer`, `build`, `codeql`, `trivy-fs`,
-`candidate-image`, `trivy-image`, `sbom`, `e2e`, `e2e-new`, `e2e-visual`, `smoke`, and — on a publishing ref —
+`candidate-image`, `trivy-image`, `sbom`, `e2e`, `e2e-visual`, `smoke`, and — on a publishing ref —
 `publish`. The `build` job runs, in order: the checker self-tests
 (`run-checker-self-tests.sh`), version consistency (`check-version-consistency.sh`),
 **OpenAPI spec parity** (`check-openapi-parity.mjs`), i18n key parity (`npm run i18n:check`),
-frontend lint, the style token lint (`npm run lint:tokens`, after its self-test), the e2e typecheck
-(`npm run typecheck:e2e`), frontend unit tests, then the `-Pprod` Maven build; `e2e`/`e2e-new`/`e2e-visual`
-run Playwright against the single candidate image, `e2e-new` in the new application shell; `smoke` boots that image; `codeql`/`trivy-fs`/
+frontend lint, the e2e typecheck (`npm run typecheck:e2e`), frontend unit tests, then the
+`-Pprod` Maven build; `e2e`/`e2e-visual` run
+Playwright against the single candidate image; `smoke` boots that image; `codeql`/`trivy-fs`/
 `trivy-image`/`sbom` are the security gates. The `publish` job (tag/main only) needs
 `smoke` + every security gate and promotes the exact signed+verified candidate digest to the release
 tag. `e2e-harness` runs but is **non-gating** (#76). Full pipeline runbook: **`docs/ci-pipeline.md`**.
@@ -73,12 +72,6 @@ the version-consistency gate; without it that one gate is skipped and the other 
 Enable the hook once per clone — `scripts/dev_setup.sh` does it, or
 `git config core.hooksPath .githooks`. Deliberate override: `SKIP_RELEASE_MIRRORS=1`.
 
-The hook then runs the **style token lint** as a separate step, under the same override. It needs
-the frontend dependencies, so run `npm ci` in `docs-web/src/main/webapp` first. The lint rejects
-new hard-coded colours, font sizes, spacing, radii and breakpoints. The ones that predate it are
-listed in `docs-web/src/main/webapp/style-baseline/`, and that list may only shrink: after removing
-one from the code, run `npm run lint:tokens:prune` and commit the result.
-
 Before tagging, run the issue-close-comment gate: every issue closed by this release must already
 carry its close comment. It takes its candidates from GitHub rather than from commit trailers — every
 issue closed between the previous release tag and the head ref, plus every issue the delta's commit
@@ -94,14 +87,11 @@ scripts/check-issue-close-comments.sh <prev-release-tag>
 
 ## Pre-tag regression (standing rule)
 
-Every rc/version closeout runs, in addition to CI: the Playwright suites — the functional one in both
-application shells (`E2E_SHELL=old` and `E2E_SHELL=new`) — AND the
+Every rc/version closeout runs, in addition to CI: the Playwright suites AND the
 browser-harness regression (`scripts/e2e-browser-harness.sh`, via `scripts/e2e-harness-run.sh`)
 against a locally-running build. The script is one suite — the CI `e2e-harness` job runs the same
 checks but is non-gating and does not satisfy this rule; what this rule adds is a LOCAL, gating,
 evidence-recorded run.
-The wrapper starts only with the browser-harness version pinned in
-`scripts/requirements-browser-harness.txt`; on a mismatch it prints the install command.
 Record the harness scenario counts and the script's exit code in the release evidence before
 requesting the tag go.
 
@@ -134,9 +124,7 @@ before shipping.
 ## Deploy target
 
 - Publish trigger: **tags `v*` only** publish the versioned multi-arch (amd64+arm64) image to
-  `ghcr.io/fmaass/teedy-docs`; `release/**` is smoke-boot only, no push.
-  A final tag also moves `latest` to the same digest, unless a higher final version tag exists.
-  `main` publishes `edge`, never `latest`.
+  `ghcr.io/fmaass/teedy-docs`; `main` publishes `latest`; `release/**` is smoke-boot only, no push.
 - **Host, stack path, hostnames and addresses are deployment-specific and deliberately not recorded
   here** — this file is public. Operators keep them in their own private notes; for this fork's
   maintainer they live in the untracked project context file.
@@ -153,8 +141,7 @@ before shipping.
 ## Acceptance probes
 
 1. Running container digest == published manifest digest (`docker inspect` RepoDigests vs
-   `docker buildx imagetools inspect`). On the registry, `latest` has the same index digest as
-   `vX.Y.Z` (exception: a fix on an older line, where `latest` stays on the highest version).
+   `docker buildx imagetools inspect`).
 2. `docker exec teedy curl -s http://localhost:8080/api/app` → `current_version` == release version.
 3. `DB_VERSION` row == expected level and document row count intact. The database is not a container on the app host: run the client inside the app container's network namespace, sourcing the stack `.env` silently — `docker run --rm --network container:teedy -e PGPASSWORD="$DB_PASSWORD" postgres:17 psql -h <db-host> -p <db-port> -U "$DB_USER" -d teedy -tAc "select cfg_value_c from t_config where cfg_id_c='DB_VERSION'"` (run `\d t_config` first).
 4. Representative real route: `/apidoc/` 200 with correct title, plus one authenticated API read

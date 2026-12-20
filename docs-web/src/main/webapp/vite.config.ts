@@ -2,7 +2,6 @@ import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve, join } from 'path'
 import { readdirSync, readFileSync } from 'fs'
-import { answerFixture } from './src/dev/component-gallery/fixtureApi'
 import { PDFJS_WASM_DIR, PDFJS_STANDARD_FONTS_DIR } from './src/utils/pdfjsAssets'
 
 // pdf.js fetches these at render time instead of bundling them (see src/utils/pdfjsAssets.ts),
@@ -63,26 +62,8 @@ function pdfjsRuntimeAssets(): Plugin {
   }
 }
 
-/** `npm run gallery`: answers the component gallery's API calls from fixtures and refuses all others. */
-function galleryFixtureApi(): Plugin {
-  return {
-    name: 'teedy-gallery-fixture-api',
-    apply: (_config, { command, mode }) => command === 'serve' && mode === 'gallery',
-    configureServer(server) {
-      // Registered before Vite's own proxy, so no call reaches a real backend.
-      server.middlewares.use('/api', (req, res) => {
-        const answer = answerFixture(req.method ?? 'GET', req.url ?? '/')
-        if (!answer) server.config.logger.error(`No gallery fixture for ${req.method} /api${req.url}`)
-        res.statusCode = answer?.status ?? 501
-        res.setHeader('Content-Type', answer?.type ?? 'application/json')
-        res.end(answer?.body ?? '{"type":"NoGalleryFixture"}')
-      })
-    },
-  }
-}
-
 export default defineConfig({
-  plugins: [vue(), pdfjsRuntimeAssets(), galleryFixtureApi()],
+  plugins: [vue(), pdfjsRuntimeAssets()],
   base: './',
   resolve: {
     alias: {

@@ -270,27 +270,18 @@ public class JpaDocumentRepository implements DocumentRepository {
     @Override
     public void update(UpdateDocumentCommand command) {
         DocumentDao documentDao = new DocumentDao();
-        // The whole row is written back below, so a partial save reads it under a lock: otherwise it
-        // would also write back the old values of fields that an overlapping save has just changed.
-        Document document = command.partial()
-                ? documentDao.getActiveByIdForUpdate(command.id())
-                : documentDao.getById(command.id());
+        Document document = documentDao.getById(command.id());
         if (document == null) {
             throw new DocumentNotFoundException();
         }
 
-        // A scalar is applied only when it was submitted (a null value means "preserve", matching the
-        // legacy post-validation signal). The edge requires title and language unless the save is partial.
-        if (command.title() != null) {
-            document.setTitle(command.title());
-        }
-        if (command.language() != null) {
-            document.setLanguage(command.language());
-        }
-        boolean descriptionNamed = command.description() != null || command.clearedFields().contains("description");
-        if (descriptionNamed) {
-            // Null when cleared. The edge already sanitized; re-sanitizing at this entity writer is
-            // idempotent and keeps the stored-XSS chokepoint intrinsic to every Document description write.
+        // Partial update: title and language are always set; every other scalar is applied only when
+        // it was submitted (a null value means "preserve", matching the legacy post-validation signal).
+        document.setTitle(command.title());
+        document.setLanguage(command.language());
+        if (command.description() != null) {
+            // The edge already sanitized; re-sanitizing at this entity writer is idempotent and keeps
+            // the stored-XSS chokepoint intrinsic to every Document description write.
             document.setDescription(DescriptionSanitizer.sanitize(command.description()));
         }
         if (command.subject() != null) {
@@ -322,11 +313,7 @@ public class JpaDocumentRepository implements DocumentRepository {
             document.setCreateDate(command.createDate() != null ? command.createDate() : clock.now());
         }
 
-        for (String field : command.clearedFields()) {
-            clearField(document, field);
-        }
-
-        documentDao.update(document, command.actorUserId(), !command.partial() || descriptionNamed);
+        documentDao.update(document, command.actorUserId());
 
         if (command.applyTags()) {
             updateTagList(command.id(), command.tagIds(), command.writeTargetIds());
@@ -334,14 +321,7 @@ public class JpaDocumentRepository implements DocumentRepository {
         if (command.applyRelations()) {
             updateRelationList(command.id(), command.relationIds());
         }
-        if (command.partial()) {
-            try {
-                MetadataUtil.mergeMetadata(command.id(), command.metadataIdList(), command.metadataValueList(),
-                        command.clearedMetadataIds());
-            } catch (Exception e) {
-                throw new DocumentValidationException("ValidationError", e.getMessage());
-            }
-        } else if (command.metadataIdPresent()) {
+        if (command.metadataIdPresent()) {
             try {
                 MetadataUtil.updateMetadata(command.id(), command.metadataIdList(), command.metadataValueList());
             } catch (Exception e) {
@@ -349,23 +329,6 @@ public class JpaDocumentRepository implements DocumentRepository {
             }
         } else if (command.metadataReset()) {
             MetadataUtil.clearMetadata(command.id());
-        }
-    }
-
-    private static void clearField(Document document, String field) {
-        switch (field) {
-            case "subject" -> document.setSubject(null);
-            case "identifier" -> document.setIdentifier(null);
-            case "publisher" -> document.setPublisher(null);
-            case "format" -> document.setFormat(null);
-            case "source" -> document.setSource(null);
-            case "type" -> document.setType(null);
-            case "coverage" -> document.setCoverage(null);
-            case "rights" -> document.setRights(null);
-            case "description", "tags", "relations" -> {
-                // The description goes through the sanitized write above, links through their empty list.
-            }
-            default -> throw new IllegalArgumentException("Not a clearable document field: " + field);
         }
     }
 

@@ -50,7 +50,6 @@ public class DocumentMetadataDao {
 
         // Update the document metadata
         documentMetadataDb.setValue(documentMetadata.getValue());
-        documentMetadataDb.setNumber(documentMetadata.getNumber());
 
         return documentMetadata;
     }
@@ -101,60 +100,9 @@ public class DocumentMetadataDao {
         // Perform the search
         Query q = em.createNativeQuery(sb.toString());
         q.setParameter("documentId", documentId);
-        return assemble(q.getResultList());
-    }
+        List<Object[]> l = q.getResultList();
 
-    /**
-     * Returns the next stored values of INTEGER, FLOAT and DATE definitions that carry no number, ordered
-     * by ID. Values of trashed documents are included: restoring a document does not write its metadata.
-     *
-     * @param afterId Only return values whose ID sorts after this one (empty string to start)
-     * @param limit Maximum number of values
-     * @return List of metadata
-     */
-    @SuppressWarnings("unchecked")
-    public List<DocumentMetadataDto> findWithoutNumber(String afterId, int limit) {
-        EntityManager em = ThreadLocalContext.get().getEntityManager();
-        StringBuilder sb = new StringBuilder("select dm.DME_ID_C, dm.DME_IDDOCUMENT_C, dm.DME_IDMETADATA_C, dm.DME_VALUE_C, m.MET_TYPE_C");
-        sb.append(" from T_DOCUMENT_METADATA dm");
-        sb.append(" join T_METADATA m on m.MET_ID_C = dm.DME_IDMETADATA_C");
-        sb.append(" where m.MET_TYPE_C in ('INTEGER', 'FLOAT', 'DATE')");
-        sb.append(" and dm.DME_NUMBER_N is null and dm.DME_VALUE_C is not null");
-        sb.append(" and dm.DME_ID_C > :afterId");
-        sb.append(" order by dm.DME_ID_C");
-
-        Query q = em.createNativeQuery(sb.toString());
-        q.setParameter("afterId", afterId);
-        q.setMaxResults(limit);
-        return assemble(q.getResultList());
-    }
-
-    /**
-     * Stores the number of an existing value, unless the value has changed since it was read or already
-     * has a number.
-     *
-     * @param id Document metadata ID
-     * @param value Value the number was computed from
-     * @param number Number
-     * @return Number of rows written (0 or 1)
-     */
-    public int fillNumber(String id, String value, double number) {
-        EntityManager em = ThreadLocalContext.get().getEntityManager();
-        Query q = em.createNativeQuery("update T_DOCUMENT_METADATA set DME_NUMBER_N = :number"
-                + " where DME_ID_C = :id and DME_VALUE_C = :value and DME_NUMBER_N is null");
-        q.setParameter("number", number);
-        q.setParameter("id", id);
-        q.setParameter("value", value);
-        return q.executeUpdate();
-    }
-
-    /**
-     * Assembles rows of (id, document ID, definition ID, value, definition type).
-     *
-     * @param l Rows
-     * @return List of metadata
-     */
-    private List<DocumentMetadataDto> assemble(List<Object[]> l) {
+        // Assemble results
         List<DocumentMetadataDto> dtoList = new ArrayList<>();
         for (Object[] o : l) {
             int i = 0;

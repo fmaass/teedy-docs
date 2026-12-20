@@ -8,9 +8,7 @@ import {
   ROUTE_ROOT,
   gotoDocumentList,
   gotoRouteReady,
-  SHELL_PARTS,
 } from './helpers'
-import { SHELL } from './shell'
 
 // #64: /settings is a landing HUB (a grouped, annotated list), not the old redirect
 // to the Account form. These specs assert, against the real app:
@@ -85,30 +83,28 @@ test('a non-admin sees the hub with only the Personal section', async ({ page, b
   await ctx.close()
 })
 
-// #62: the running app version renders as a muted label in the sidebar footer. The old shell shows it
-// directly ABOVE the two footer nav buttons (Manage Tags / Settings) and only in the settings/tag (admin)
-// context; the new shell has it at the foot of the panel on every screen. Works on both the desktop aside
-// and the mobile nav Drawer.
-test('the app version sits in the sidebar footer (#62)', async ({ page }) => {
+// #62: the running app version renders as a muted label in the sidebar footer,
+// directly ABOVE the two footer nav buttons (Manage Tags / Settings), and only in
+// the settings/tag (admin) context — not in the documents view. Works on both the
+// desktop aside and the mobile nav Drawer.
+test('the app version sits above the sidebar footer buttons on settings, absent in documents (#62)', async ({ page }) => {
   await gotoRouteReady(page, '/#/settings', ROUTE_ROOT.settingsHub)
   const nav = await openNav(page)
 
-  const version = nav.locator(SHELL_PARTS.appVersion)
+  const version = nav.locator('.panel-footer-version')
   await expect(version).toBeVisible()
   await expect(version).toHaveText(/^v\d+\.\d+\.\d+/)
 
-  if (SHELL === 'old') {
-    // It renders above the first footer nav button (Manage Tags) within the footer.
-    const firstFooterLink = nav.locator(`${SHELL_PARTS.navFooter} ${SHELL_PARTS.navFooterLink}`).first()
-    const vBox = await version.boundingBox()
-    const lBox = await firstFooterLink.boundingBox()
-    expect(vBox!.y).toBeLessThan(lBox!.y)
-  }
+  // It renders above the first footer nav button (Manage Tags) within the footer.
+  const firstFooterLink = nav.locator('.panel-footer .footer-link').first()
+  const vBox = await version.boundingBox()
+  const lBox = await firstFooterLink.boundingBox()
+  expect(vBox!.y).toBeLessThan(lBox!.y)
   await closeNav(page)
 
+  // Gated to the admin (settings/tag) context — absent in the documents sidebar.
   await gotoDocumentList(page)
-  const docVersion = (await openNav(page)).locator(SHELL_PARTS.appVersion)
-  if (SHELL === 'old') await expect(docVersion).toHaveCount(0)
-  else await expect(docVersion).toHaveText(/^v\d+\.\d+\.\d+/)
+  const docNav = await openNav(page)
+  await expect(docNav.locator('.panel-footer-version')).toHaveCount(0)
   await closeNav(page)
 })

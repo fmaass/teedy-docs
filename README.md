@@ -82,9 +82,7 @@ A preconfigured Docker image (with OCR and media-conversion tools) listens on po
 only**; use the PostgreSQL configuration in production.
 
 - Latest stable version: `ghcr.io/fmaass/teedy-docs:v3.8.11`
-- Newest release: `ghcr.io/fmaass/teedy-docs:latest` moves to each new release. For production,
-  pin a version tag as above, so that an upgrade happens only when you choose it.
-- Development (main branch, may be unstable): `ghcr.io/fmaass/teedy-docs:edge`
+- Development (main branch, may be unstable): `ghcr.io/fmaass/teedy-docs:latest`
 
 The data directory is `/data` — mount a volume on it — and `DOCS_BASE_URL` must be
 set to your public URL. A ready-to-run Compose stack and the minimal steps are in
@@ -295,19 +293,11 @@ To reuse an already-built image and skip the WAR/image build:
 E2E_IMAGE=teedy-e2e:local scripts/e2e-run.sh
 ```
 
-The application has two shells while the new interface is being built: the default
-one, and the preview that users can switch on under **Settings → Account**. The
-suite runs in the default shell; `E2E_SHELL=new` runs it in the other one:
-
-```console
-E2E_SHELL=new scripts/e2e-run.sh
-```
-
 The Playwright project lives in `docs-web/src/main/webapp` (`playwright.config.ts`,
 `e2e/`). `@playwright/test` is a dev dependency, so the browser is only downloaded
 in the e2e job — `npm ci` for the unit-test/build pipeline is unaffected. In CI the
-`e2e` and `e2e-new` jobs run the suite in either shell after `build`, reusing the WAR
-artifact, and the image publish gates on both.
+`e2e` job runs after `build`, reusing the WAR artifact, and the image publish gates
+on it.
 
 # Roadmap
 

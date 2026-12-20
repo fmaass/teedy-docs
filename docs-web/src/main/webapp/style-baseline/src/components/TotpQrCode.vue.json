@@ -1,5 +1,0 @@
-[
-{"rule":"teedy/color","violation":".totp-qr | background: #ffffff","count":1},
-{"rule":"teedy/radius","violation":".totp-qr | border-radius: 6px","count":1},
-{"rule":"teedy/spacing","violation":".totp-qr | padding: 4px","count":1}
-]

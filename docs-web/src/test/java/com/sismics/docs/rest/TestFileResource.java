@@ -19,9 +19,7 @@ import jakarta.ws.rs.core.Form;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.Response.Status;
-import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Date;
@@ -744,44 +742,6 @@ public class TestFileResource extends BaseJerseyTest {
         java.util.Set<Path> leaked = leakedSismicsTempFiles(before);
         Assertions.assertTrue(leaked.isEmpty(),
                 "Plaintext temp file leaked on oversize copy failure: " + leaked);
-    }
-
-    /**
-     * The limit that GET /app reports is the one uploads are held to: a file of exactly that size is
-     * accepted, and one more byte is refused.
-     */
-    @Test
-    public void testReportedMaxUploadSizeIsTheEnforcedOne() throws Exception {
-        clientUtil.createUser("file_max_upload");
-        String token = clientUtil.login("file_max_upload");
-
-        System.setProperty("docs.max_upload_size", "1024");
-        try {
-            long reported = target().path("/app").request().get(JsonObject.class)
-                    .getJsonNumber("max_upload_size").longValue();
-            Assertions.assertEquals(1024, reported);
-
-            try (Response response = uploadText(token, (int) reported)) {
-                Assertions.assertEquals(Status.OK.getStatusCode(), response.getStatus());
-            }
-            try (Response response = uploadText(token, (int) reported + 1)) {
-                Assertions.assertEquals(Status.BAD_REQUEST.getStatusCode(), response.getStatus());
-                Assertions.assertEquals("PayloadTooLarge", response.readEntity(JsonObject.class).getString("type"));
-            }
-        } finally {
-            System.clearProperty("docs.max_upload_size");
-        }
-    }
-
-    private Response uploadText(String token, int size) throws Exception {
-        InputStream content = new ByteArrayInputStream("a".repeat(size).getBytes(StandardCharsets.US_ASCII));
-        try (FormDataMultiPart multiPart = new FormDataMultiPart()) {
-            multiPart.bodyPart(new StreamDataBodyPart("file", content, "limit.txt"));
-            return target().register(MultiPartFeature.class)
-                    .path("/file").request()
-                    .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
-                    .put(Entity.entity(multiPart, MediaType.MULTIPART_FORM_DATA_TYPE));
-        }
     }
 
     /**

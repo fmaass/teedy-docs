@@ -80,7 +80,7 @@ function mountOrg(): VueWrapper {
 }
 
 async function openDialog(wrapper: VueWrapper) {
-  await wrapper.setProps({ open: true })
+  await wrapper.get('[aria-label="ui.pdf_organizer.edit_pages"]').trigger('click')
   await flushPromises()
 }
 

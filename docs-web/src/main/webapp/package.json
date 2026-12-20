@@ -6,21 +6,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "gallery": "vite --mode gallery",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint \"src/**/*.{vue,ts}\" \"e2e/**/*.ts\" --ignore-pattern \"e2e/lint-fixtures/**\"",
     "lint:teardown-rule": "node scripts/check-teardown-lint-rule.mjs",
-    "lint:tokens": "node scripts/check-style-tokens.mjs",
-    "lint:tokens:selftest": "node scripts/check-style-tokens.selftest.mjs",
-    "lint:tokens:prune": "node scripts/check-style-tokens.mjs --prune",
-    "lint:tokens:init": "node scripts/check-style-tokens.mjs --init",
     "i18n:check": "node scripts/check-i18n-parity.mjs",
     "fixtures:quill": "node scripts/export-quill-fixtures.mjs",
     "typecheck:e2e": "tsc --noEmit -p e2e",
     "test:unit": "vitest run",
-    "test:e2e": "playwright test",
-    "test:gallery": "playwright test --config playwright.gallery.config.ts"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@primeuix/themes": "^2.0.3",
@@ -39,20 +33,19 @@
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
-    "@intlify/eslint-plugin-vue-i18n": "^4.5.1",
+    "@intlify/eslint-plugin-vue-i18n": "^3.2.0",
     "@playwright/test": "^1.62.1",
     "@types/node": "^22.20.1",
-    "@typescript-eslint/eslint-plugin": "^8.75.0",
-    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/eslint-plugin": "^8.65.0",
+    "@typescript-eslint/parser": "^8.65.0",
     "@vitejs/plugin-vue": "~6.0.8",
     "@vue/test-utils": "^2.4.11",
-    "eslint": "^10.17.0",
+    "eslint": "^9.39.5",
     "jsdom": "^25.0.1",
-    "stylelint": "17.14.1",
     "typescript": "~5.9.3",
     "vite": "~7.3.5",
-    "vitest": "^5.1.2",
-    "vue-eslint-parser": "^10.5.1",
+    "vitest": "^3.2.7",
+    "vue-eslint-parser": "^9.4.3",
     "vue-tsc": "~2.2.12"
   }
 }

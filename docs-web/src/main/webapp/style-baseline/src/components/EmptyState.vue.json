@@ -1,7 +1,0 @@
-[
-{"rule":"teedy/font-size","violation":".teedy-empty i | font-size: 2.5rem","count":1},
-{"rule":"teedy/font-size","violation":".teedy-empty p | font-size: 0.9375rem","count":1},
-{"rule":"teedy/spacing","violation":".teedy-empty i | margin-bottom: 0.75rem","count":1},
-{"rule":"teedy/spacing","violation":".teedy-empty p | margin: 0 0 1rem","count":1},
-{"rule":"teedy/spacing","violation":".teedy-empty | padding: 3rem 1.5rem","count":1}
-]

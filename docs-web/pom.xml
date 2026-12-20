@@ -149,15 +149,6 @@
       <scope>test</scope>
     </dependency>
 
-    <!-- Validates live responses against public/apidoc/openapi.json (OpenAPI 3.0 dialect).
-         Stay on 2.x: it runs on the Jackson 2 that the root pom manages, 3.x adds Jackson 3. -->
-    <dependency>
-      <groupId>com.networknt</groupId>
-      <artifactId>json-schema-validator</artifactId>
-      <version>2.0.8</version>
-      <scope>test</scope>
-    </dependency>
-
   </dependencies>
 
   <build>

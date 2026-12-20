@@ -4,9 +4,6 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../stores/auth'
 import api from '../api/client'
-import { destination } from '../constants/navigation'
-import { useSignOut } from '../composables/useSignOut'
-import { writeDeviceSetting } from '../utils/deviceStorage'
 import Button from 'primevue/button'
 import AboutDialog from './AboutDialog.vue'
 
@@ -16,15 +13,12 @@ const emit = defineEmits<{ toggleDrawer: [] }>()
 const router = useRouter()
 const { t } = useI18n()
 const auth = useAuthStore()
-const signOut = useSignOut()
-
-const headerDestinations = [destination('history'), destination('document-trash')]
 
 const aboutVisible = ref(false)
 
 async function toggleDarkMode() {
   const isDark = document.documentElement.classList.toggle('dark-mode')
-  writeDeviceSetting('teedy-dark-mode', isDark ? 'true' : 'false')
+  localStorage.setItem('teedy-dark-mode', isDark ? 'true' : 'false')
 
   // #147: persist the preference server-side so a fresh device / new login seeds it. Only for an
   // AUTHENTICATED user — an anonymous session has no account to store it on, so it stays localStorage
@@ -38,6 +32,18 @@ async function toggleDarkMode() {
       console.warn('Failed to persist the dark-mode preference to your account', e)
     }
   }
+}
+
+async function handleLogout() {
+  const logoutUrl = await auth.logout()
+  if (logoutUrl) {
+    // RP-initiated logout: hand off to the IdP end_session_endpoint so the SSO
+    // session is terminated too (it redirects back to us afterwards).
+    window.location.href = logoutUrl
+    return
+  }
+  // Land on the local login form, not straight back into an SSO auto-redirect loop.
+  router.push({ name: 'login', query: { local: '1' } })
 }
 </script>
 
@@ -60,15 +66,22 @@ async function toggleDarkMode() {
            long enough that a labelled 5th control would eat into the narrow mobile bar, which the
            German-overflow gate (visual.spec.ts) asserts against. -->
       <Button
-        v-for="item in headerDestinations"
-        :key="item.key"
-        :icon="item.icon"
+        icon="pi pi-history"
         text
         rounded
         size="small"
-        @click="router.push({ name: item.routeName })"
-        :aria-label="t(item.labelKey)"
-        v-tooltip.bottom="t(item.labelKey)"
+        @click="router.push({ name: 'history' })"
+        :aria-label="t('ui.history.title')"
+        v-tooltip.bottom="t('ui.history.title')"
+      />
+      <Button
+        icon="pi pi-trash"
+        text
+        rounded
+        size="small"
+        @click="router.push({ name: 'document-trash' })"
+        :aria-label="t('ui.trash')"
+        v-tooltip.bottom="t('ui.trash')"
       />
       <Button
         icon="pi pi-moon"
@@ -94,7 +107,7 @@ async function toggleDarkMode() {
         text
         rounded
         size="small"
-        @click="signOut"
+        @click="handleLogout"
         :aria-label="t('index.logout')"
         v-tooltip.bottom="t('index.logout')"
       />

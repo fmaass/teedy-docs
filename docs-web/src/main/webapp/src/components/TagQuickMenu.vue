@@ -13,7 +13,6 @@ import TagIconMark from './TagIconMark.vue'
 import { assignableTags, topUsedTags } from '../utils/tagQuickMenu'
 import { matchTagsByName, type TagNameMatch } from '../utils/tagSynonyms'
 import { nextFrame } from '../utils/nextFrame'
-import { useReadableTagText } from '../composables/useReadableTagText'
 
 /**
  * Compact right-click "tags" menu (#71). Replaces the former full-tag-tree context
@@ -33,7 +32,6 @@ import { useReadableTagText } from '../composables/useReadableTagText'
  * this component owns no tag CRUD. Ranking/search logic lives in utils/tagQuickMenu.
  */
 const { t } = useI18n()
-const readableText = useReadableTagText()
 const router = useRouter()
 
 const props = defineProps<{
@@ -565,7 +563,7 @@ defineExpose({ show, hide })
             :key="tag.id"
             type="button"
             class="teedy-tag tqm-chip"
-            :style="{ backgroundColor: tag.color, color: readableText(tag.color) }"
+            :style="{ backgroundColor: tag.color }"
             :aria-label="t('ui.tag_menu.add_named', { name: tag.name })"
             @click="onQuickAdd(tag.id)"
           >
@@ -754,11 +752,6 @@ defineExpose({ show, hide })
 }
 .tqm-chip:hover {
   filter: brightness(1.08);
-}
-/* As for TagBadge: the text is chosen for exactly this background. */
-:global(.new-shell .tqm-chip:hover) {
-  filter: none;
-  text-decoration: underline;
 }
 .tqm-chip:focus-visible {
   outline: none;

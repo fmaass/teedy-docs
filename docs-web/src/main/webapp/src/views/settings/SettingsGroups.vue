@@ -195,7 +195,7 @@ function getMutationError(error: unknown, fallback: string): string {
 <template>
   <div class="groups-settings">
     <div class="groups-header">
-      <h1 class="settings-title">{{ t('ui.groups.title') }}</h1>
+      <h2>{{ t('ui.groups.title') }}</h2>
       <Button :label="t('ui.groups.add_group')" icon="pi pi-plus" size="small" @click="openAddDialog" />
     </div>
 
@@ -302,7 +302,7 @@ function getMutationError(error: unknown, fallback: string): string {
   justify-content: space-between;
   margin-bottom: 1.25rem;
 }
-.groups-header h1 {
+.groups-header h2 {
   margin: 0;
 }
 

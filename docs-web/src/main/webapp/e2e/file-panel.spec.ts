@@ -17,8 +17,6 @@ import {
   deleteUserApi,
   ROUTE_ROOT,
   gotoRouteReady,
-  chooseFileAction,
-  openFileMenu,
 } from './helpers'
 
 // #58 — the enriched file panel: a grid⇄list toggle (grid default, per-user), and in
@@ -385,7 +383,7 @@ test('list shows Name+Created+Size by default with Uploader optional', async ({ 
   await expect(heads.getByText('Uploader', { exact: true })).toBeVisible()
 })
 
-test('rename a file inline via double-click, F2 and the menu', async ({ page, cleanup }) => {
+test('rename a file inline via double-click, F2 and the pencil', async ({ page, cleanup }) => {
   const id = await seedDoc(page.request, unique('rename'), [txtFile('original.txt')])
   cleanup.defer('purge the seeded document', () => deleteDocApi(page.request, id))
   await gotoRouteReady(page, `/#/document/view/${id}/content`, ROUTE_ROOT.documentContent)
@@ -408,9 +406,11 @@ test('rename a file inline via double-click, F2 and the menu', async ({ page, cl
   await page.locator('input.rename-input').press('Escape')
   await expect(page.locator('input.rename-input')).toHaveCount(0)
 
-  // 3. Rename in the menu of the file opens the editor, and hands it the focus the menu had.
-  await chooseFileAction(page.locator('.file-data-table tbody tr', { hasText: 'renamed.txt' }), 'Rename')
-  await expect(page.locator('input.rename-input')).toBeFocused()
+  // 3. The pencil in the action menu opens the editor. Match the Rename control exactly:
+  // the file icon is now an "Open {name}" preview button (#144), whose accessible name
+  // contains "rename" for a file named renamed.txt — a non-exact match would be ambiguous.
+  await page.getByRole('button', { name: 'Rename', exact: true }).click()
+  await expect(page.locator('input.rename-input')).toBeVisible()
 })
 
 test('drag-handle reorder persists the file order and survives a reload', async ({ page, cleanup }) => {
@@ -644,12 +644,9 @@ test('a read-only viewer sees files but no rename/delete/upload affordances', as
   // In list mode: version history stays, but rename/delete are gone, and there is no
   // drag-reorder handle.
   await openFileList(viewer)
-  await expect(viewer.locator('input[type="file"]')).toHaveCount(0)
-  const menu = await openFileMenu(viewer.locator('.file-data-table tbody tr', { hasText: 'shared.txt' }))
-  await expect(menu.getByRole('menuitem', { name: 'Version history' })).toBeVisible()
-  await expect(menu.getByRole('menuitem', { name: 'Rename' })).toHaveCount(0)
-  await expect(menu.getByRole('menuitem', { name: 'Upload new version' })).toHaveCount(0)
-  await expect(menu.getByRole('menuitem', { name: 'Remove file' })).toHaveCount(0)
+  await expect(viewer.getByRole('button', { name: 'Version history' })).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'Rename' })).toHaveCount(0)
+  await expect(viewer.getByRole('button', { name: 'Remove file' })).toHaveCount(0)
   await expect(viewer.locator('.p-datatable-reorderable-row-handle')).toHaveCount(0)
 
   await ctx.close()

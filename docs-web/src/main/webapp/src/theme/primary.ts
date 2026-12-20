@@ -1,5 +1,4 @@
 import { definePreset, palette, updatePrimaryPalette } from '@primeuix/themes'
-import { DARK_MODE_SELECTOR } from '../constants/theme'
 import type { ThemePreset } from './presets'
 
 /**
@@ -82,8 +81,8 @@ export function getBrandPrimary(): PrimaryScale {
 
 /**
  * Builds the app's PrimeVue preset from a base family preset. THE preset builder: both the boot
- * path (main.ts) and the runtime family switch (useThemeSwitch) go through it, by way of
- * buildTheme, which is what makes the brand primary survive a family switch.
+ * path (main.ts) and the runtime family switch (useThemeSwitch) go through it, which is what
+ * makes the brand primary survive a family switch.
  */
 export function buildPreset(base: ThemePreset) {
   return definePreset(base, {
@@ -112,27 +111,6 @@ export function buildPreset(base: ThemePreset) {
       },
     },
   })
-}
-
-/**
- * Builds the complete PrimeVue theme (preset and options) from a base family preset.
- *
- * Assigning a theme replaces its options as a whole, and PrimeVue falls back to its own default for
- * each one left out. So the options live here, once, rather than at each place that sets a theme: a
- * family switch that left out `cssLayer` took PrimeVue's styles out of their layer, where they
- * could override the app's own unlayered CSS until the next reload.
- */
-export function buildTheme(base: ThemePreset) {
-  return {
-    preset: buildPreset(base),
-    options: {
-      darkModeSelector: DARK_MODE_SELECTOR,
-      cssLayer: {
-        name: 'primevue',
-        order: 'primevue',
-      },
-    },
-  }
 }
 
 /**

@@ -8,7 +8,6 @@ import { setActivePinia, createPinia } from 'pinia'
 // network is stubbed.
 vi.mock('../api/user', () => ({ getCurrentUser: vi.fn(), login: vi.fn(), logout: vi.fn() }))
 vi.mock('../i18n', () => ({ setLocale: vi.fn() }))
-vi.mock('../loadDocument', () => ({ loadDocument: vi.fn() }))
 const net = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('../api/client', () => ({ default: { get: net.get } }))
 

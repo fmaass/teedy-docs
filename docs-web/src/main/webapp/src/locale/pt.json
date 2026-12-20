@@ -144,13 +144,6 @@
   "disabled": "Desativado",
   "create": "Criar",
   "ui": {
-    "leave_guard": {
-      "title": "Descartar as alterações não guardadas?",
-      "message": "Há alterações ou ficheiros à espera de serem carregados que ainda não foram guardados. Se continuar, serão perdidos.",
-      "message_running": "Os dados ainda estão a ser guardados. Se continuar, os ficheiros que ainda não foram enviados não serão carregados e as alterações não guardadas serão perdidas. O que já foi enviado poderá mesmo assim ser guardado.",
-      "discard": "Descartar e continuar",
-      "keep": "Continuar a editar"
-    },
     "choose": "Escolher",
     "documents": "Documentos",
     "no_documents_match": "Nenhum documento corresponde aos seus filtros",
@@ -160,8 +153,6 @@
     "manage_tags": "Gerir etiquetas",
     "more_tags": "Mais {count} etiquetas",
     "resize_panel": "Redimensionar painel de etiquetas",
-    "resize_navigation": "Redimensionar painel de navegação",
-    "skip_to_content": "Saltar para o conteúdo",
     "back_to_tags": "Voltar às etiquetas",
     "failed_to_load": "Falha ao carregar {item}",
     "item_document": "documento",
@@ -273,7 +264,6 @@
       "toggle_label": "Modo de visualização de ficheiros",
       "untitled": "Ficheiro sem título",
       "open_file": "Abrir {name}",
-      "more_actions": "Mais ações para {name}",
       "preview_unavailable": "A pré-visualização não está disponível para este tipo de ficheiro.",
       "fullscreen": "Alternar ecrã inteiro",
       "filter_placeholder": "Filtrar ficheiros…",
@@ -581,10 +571,7 @@
         "disable_failed": "Não foi possível desativar a autenticação de dois fatores"
       },
       "tag_icons": "Mostrar os ícones das etiquetas",
-      "tag_icons_hint": "Aplica-se apenas a este dispositivo.",
-      "new_shell": "Nova interface (pré-visualização)",
-      "new_shell_hint": "Aplica-se apenas a este navegador. A página é recarregada e perde-se o que não tiver sido guardado.",
-      "new_shell_failed": "Não foi possível guardar a escolha neste navegador. Nada foi alterado."
+      "tag_icons_hint": "Aplica-se apenas a este dispositivo."
     },
     "default_password_banner": {
       "title": "Palavra-passe de administrador predefinida em uso",
@@ -1171,7 +1158,6 @@
       "type_content_regex": "Regex do conteúdo"
     },
     "nav": {
-      "primary": "Navegação principal",
       "settings": "Definições",
       "personal": "Pessoal",
       "administration": "Administração",
@@ -1230,7 +1216,6 @@
       "class_acl": "Permissão",
       "class_comment": "Comentário",
       "class_document": "Documento",
-      "class_document_type": "Tipo de documento",
       "class_export": "Exportação",
       "class_file": "Ficheiro",
       "class_group": "Grupo",
@@ -1253,14 +1238,6 @@
     "no_text_hint": "Não foi extraído texto deste ficheiro. Verifique se o idioma do documento corresponde ao conteúdo do ficheiro e tente reprocessar.",
     "dark_mode": "Modo escuro",
     "menu": "Menu",
-    "top_bar": {
-      "search": "Pesquisar documentos",
-      "account_menu": "Menu da conta: {name}",
-      "light": "Clara",
-      "dark": "Escura",
-      "system": "Sistema",
-      "not_stored": "Não foi possível guardar a aparência na sua conta. Outros dispositivos podem mostrar uma diferente."
-    },
     "about": {
       "title": "Acerca",
       "whats_new_title": "Novidades na {version}",

@@ -99,9 +99,7 @@ vi.mock('../../composables/usePreviewQueue', () => ({
   }),
 }))
 
-import AutoComplete from 'primevue/autocomplete'
 import Select from 'primevue/select'
-import { chooseFileAction, fileActions, openFileMenu } from '../../testing/fileMenu'
 import DocumentViewContent from './DocumentViewContent.vue'
 import FilePreviewDialog from '../../components/FilePreviewDialog.vue'
 
@@ -168,11 +166,9 @@ function mountView(doc: DocumentDetail, slots: Record<string, string> = {}) {
   return { wrapper, invalidateSpy, docRef }
 }
 
-async function addRelation(wrapper: ReturnType<typeof mountView>['wrapper'], target: { id: string; title: string }) {
-  const form = wrapper.get('.relation-add')
-  form.getComponent(AutoComplete).vm.$emit('update:modelValue', target)
-  await wrapper.vm.$nextTick()
-  await form.findAll('button').find((button) => button.text() === 'add')!.trigger('click')
+type ViewVm = {
+  selectedRelationTarget: { id: string; title: string } | null
+  handleAddRelation: () => Promise<void>
 }
 
 // `t` is stubbed to the identity, so the aria-label IS the message key. Naming the control is what
@@ -222,7 +218,9 @@ describe('DocumentViewContent — related documents (#36)', () => {
 
   it('add composes the FULL surviving outgoing id list (existing + new), with required title/language', async () => {
     const { wrapper } = mountView(makeDoc())
-    await addRelation(wrapper, { id: 'rel-new', title: 'New Target' })
+    const vm = wrapper.vm as unknown as ViewVm
+    vm.selectedRelationTarget = { id: 'rel-new', title: 'New Target' }
+    await vm.handleAddRelation()
     await flushPromises()
     expect(updateDocumentMock).toHaveBeenCalledTimes(1)
     const [id, params] = updateDocumentMock.mock.calls[0] as [string, URLSearchParams]
@@ -268,7 +266,9 @@ describe('DocumentViewContent — related documents (#36)', () => {
     // detail is cached, invalidating only the source leaves the target view stale for
     // the whole staleTime window on in-app navigation.
     const { wrapper, invalidateSpy } = mountView(makeDoc())
-    await addRelation(wrapper, { id: 'rel-new', title: 'New Target' })
+    const vm = wrapper.vm as unknown as ViewVm
+    vm.selectedRelationTarget = { id: 'rel-new', title: 'New Target' }
+    await vm.handleAddRelation()
     await flushPromises()
     const keys = invalidateSpy.mock.calls.map((c) => (c[0] as { queryKey: unknown[] }).queryKey)
     expect(keys).toContainEqual(['document', 'doc-src'])
@@ -458,13 +458,15 @@ describe('DocumentViewContent — grid tile actions', () => {
 
   it('the grid Rename control opens a per-tile inline editor (writable)', async () => {
     const { wrapper } = mountView(imageDoc(true)) // grid is default
-    await chooseFileAction(wrapper.get('.file-preview-card').element, 'rename')
+    const rename = wrapper.findAll('.file-card-actions button').find((b) => b.attributes('aria-label') === 'rename')!
+    expect(rename).toBeTruthy()
+    await rename.trigger('click')
     expect(wrapper.find('input.grid-rename-input').exists()).toBe(true)
   })
 
-  it('read-only grid tiles expose no rename/delete, only version history', async () => {
+  it('read-only grid tiles expose no rename/delete, only version history', () => {
     const { wrapper } = mountView(imageDoc(false))
-    const labels = fileActions(await openFileMenu(wrapper.get('.file-preview-card').element))
+    const labels = wrapper.findAll('.file-card-actions button').map((b) => b.attributes('aria-label'))
     expect(labels).toContain('ui.versions.title')
     expect(labels).not.toContain('rename')
     expect(labels).not.toContain('ui.remove_file')
@@ -473,7 +475,7 @@ describe('DocumentViewContent — grid tile actions', () => {
   it('a mid-edit permission flip to read-only blocks the grid rename commit (no write fires)', async () => {
     const { wrapper, docRef } = mountView(imageDoc(true))
     // Open the editor while writable.
-    await chooseFileAction(wrapper.get('.file-preview-card').element, 'rename')
+    await wrapper.findAll('.file-card-actions button').find((b) => b.attributes('aria-label') === 'rename')!.trigger('click')
     const input = wrapper.find('input.grid-rename-input')
     expect(input.exists()).toBe(true)
     await input.setValue('renamed.jpg')
@@ -581,7 +583,7 @@ describe('DocumentViewContent — #178 preview + download from the tile action m
     expect(pdf.props('src')).toBe('/api/file/f-pdf/data')
   })
 
-  it('read-only tiles keep preview and download (both are read actions, above the writable gate)', async () => {
+  it('read-only tiles keep preview and download (both are read actions, above the writable gate)', () => {
     const { wrapper } = mountView(mixedDoc(false))
     const tile = tileFor(wrapper, 'a.jpg')
     expect(previewButton(tile)).toBeTruthy()
@@ -589,8 +591,7 @@ describe('DocumentViewContent — #178 preview + download from the tile action m
     expect(download.exists()).toBe(true)
     expect(download.attributes('href')).toBe('/api/file/f-img/data')
     // …while the write actions stay gated.
-    const labels = fileActions(await openFileMenu(tile.element))
-    expect(labels).toContain('ui.versions.title')
+    const labels = tile.findAll('.file-card-actions button').map((b) => b.attributes('aria-label'))
     expect(labels).not.toContain('rename')
     expect(labels).not.toContain('ui.remove_file')
   })

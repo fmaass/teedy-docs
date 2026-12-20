@@ -9,7 +9,6 @@ import {
   type DocumentListItem,
   type DocumentListResponse,
 } from '../../api/document'
-import { readShell } from '../../shellPreference'
 import { useTagFilterStore } from '../../stores/tagFilter'
 import { useDocumentTags } from '../../composables/useDocumentTags'
 import TagQuickMenu from '../../components/TagQuickMenu.vue'
@@ -40,7 +39,6 @@ import { updateDocument, deleteDocument, duplicateDocument } from '../../api/doc
 import { getFileList, zipFilesBlob } from '../../api/file'
 import { fetchWatchingThumbnails } from '../../api/thumbnailReadiness'
 import { triggerBlobDownload } from '../../utils/download'
-import { readDeviceSetting, writeDeviceSetting } from '../../utils/deviceStorage'
 import { formatBytes } from '../../utils/formatters'
 import { useAuthStore } from '../../stores/auth'
 import {
@@ -73,10 +71,10 @@ const { addTag, removeTag } = useDocumentTags()
 // the offset to page 1 (a smaller page would otherwise strand the offset past the end).
 const PAGE_SIZE_KEY = 'teedy_document_page_size'
 const pageSize = ref<number>(
-  clampPageSize(Number(readDeviceSetting(PAGE_SIZE_KEY) ?? DEFAULT_PAGE_SIZE)),
+  clampPageSize(Number(localStorage.getItem(PAGE_SIZE_KEY) ?? DEFAULT_PAGE_SIZE)),
 )
 watch(pageSize, (v) => {
-  writeDeviceSetting(PAGE_SIZE_KEY, String(v))
+  localStorage.setItem(PAGE_SIZE_KEY, String(v))
   pageOffset.value = 0
 })
 
@@ -100,9 +98,9 @@ const sortOrder = ref<number>(-1)
 type DocumentViewMode = 'list' | 'gallery'
 const VIEW_MODE_KEY = 'teedy_document_view_mode'
 const viewMode = ref<DocumentViewMode>(
-  readDeviceSetting(VIEW_MODE_KEY) === 'gallery' ? 'gallery' : 'list',
+  localStorage.getItem(VIEW_MODE_KEY) === 'gallery' ? 'gallery' : 'list',
 )
-watch(viewMode, (v) => writeDeviceSetting(VIEW_MODE_KEY, v))
+watch(viewMode, (v) => localStorage.setItem(VIEW_MODE_KEY, v))
 
 const viewModeOptions = computed(() => [
   { label: t('ui.view.list'), value: 'list', icon: 'pi pi-list' },
@@ -189,12 +187,6 @@ watch(workflowMe, (on) => {
   else delete query.workflow
   router.replace({ name: 'documents', query })
 })
-
-// Only the new shell drops a search that was not confirmed when the list is left. The old one keeps
-// waiting for the pause in the typing, as it always has.
-function confirmSearch() {
-  if (readShell() === 'new') tf.commitSearch()
-}
 
 const SORT_FIELD_MAP: Record<string, number> = { title: 1, create_date: 3 }
 
@@ -714,8 +706,6 @@ async function bulkDownload() {
 
 <template>
   <div class="doc-list-page">
-    <!-- The screen shows no title of its own; this names it for assistive technology in every state. -->
-    <h1 class="p-hidden-accessible">{{ t('ui.documents') }}</h1>
     <!-- Address bar -->
     <div class="address-bar">
       <DocumentSearchBar
@@ -723,7 +713,6 @@ async function bulkDownload() {
         :has-active-filters="tf.hasActiveFilters"
         :total-count="totalCount"
         @clear="tf.clearFilters()"
-        @confirm="confirmSearch"
       />
 
       <TagFilterChips
@@ -1017,7 +1006,7 @@ async function bulkDownload() {
     margin-bottom: 0;
     padding-bottom: 0.75rem;
   }
-  .dark-mode .quick-filter-row {
+  :global(.dark-mode) .quick-filter-row {
     background: var(--p-surface-950);
   }
 }
