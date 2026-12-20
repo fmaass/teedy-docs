@@ -44,6 +44,19 @@ external URLs correctly, always set `DOCS_BASE_URL`.
 |----------|-------------|
 | `DOCS_DEFAULT_LANGUAGE` | Default OCR language. Supported: `eng`, `fra`, `ita`, `deu`, `spa`, `por`, `pol`, `rus`, `ukr`, `ara`, `hin`, `chi_sim`, `chi_tra`, `jpn`, `tha`, `kor`, `nld`, `tur`, `heb`, `hun`, `fin`, `swe`, `lav`, `dan`, `nor`, `vie`, `ces`, `sqi` |
 
+When OCR is enabled and a language is set, Teedy recognizes every page of a
+PDF that has no text. For other PDFs, it adds recognized words to the existing
+text of a page if either of these conditions holds. Both counts ignore whitespace.
+
+- The page has fewer than 80 characters and images together cover at least
+  half the page. This includes scans with a short stamp or header.
+- At least one in five characters is a replacement character, a private-use
+  or unassigned character, or a control character. This can happen when the
+  PDF maps letters to the wrong characters.
+
+Teedy cannot detect a text layer made up of plausible but incorrect letters.
+Files stored earlier keep their old search text until you process them again.
+
 ### OIDC / SSO
 
 | Variable | Description |

@@ -39,6 +39,9 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
 ### Fixed
 - Some auto-tagging rules could stall file processing or leave a rule test waiting indefinitely. Both now stop waiting after two seconds per rule.
 
+### Fixed
+- Text recognition now picks up scanned pages in PDFs that also contain typed text, stamps or unreadable text layers. Existing files are not processed again automatically.
+
 ## [3.8.11] - 2026-12-19
 
 There is no database migration. The schema level remains 70.
