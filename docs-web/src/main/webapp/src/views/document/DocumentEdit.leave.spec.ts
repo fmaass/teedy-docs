@@ -875,6 +875,7 @@ describe('saving', () => {
       updates.push(new URLSearchParams(String(config.data)))
       return { id: 'doc-new' }
     }
+    handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [TAGS[0]] })
     await open(ADD)
     await typeTitle('New')
     await app.get('#meta-m1').setValue('value')
@@ -909,6 +910,113 @@ describe('saving', () => {
     expect(leavingTheTabIsStopped(), 'one.txt and the title are stored').toBe(false)
     await save()
     expect(uploads, 'one.txt is not sent twice').toBe(2)
+  })
+
+  describe('tags the server assigned meanwhile', () => {
+    const AUTO = { id: 'tag-auto', name: 'Scans', color: '#1976d2' }
+    const PRESERVED = { tags: [], reset: null }
+    let updates: URLSearchParams[]
+    const tagsSent = () => updates.map((u) => ({ tags: u.getAll('tags').sort(), reset: u.get('tags_reset') }))
+    const pickTags = async (...ids: string[]) => {
+      app.getComponent({ name: 'TagPicker' }).vm.$emit('update:modelValue', ids)
+      await settle()
+    }
+
+    beforeEach(() => {
+      updates = []
+      for (const id of ['doc-a', 'doc-new']) {
+        handlers[`POST /document/${id}`] = (config) => {
+          updates.push(new URLSearchParams(String(config.data)))
+          return { id }
+        }
+      }
+    })
+
+    // The first file is stored, and a rule tags the document because of it; the second one fails once.
+    async function saveWithOneFileFailing() {
+      let uploads = 0
+      handlers['PUT /file'] = (config) => {
+        if (++uploads === 2) throw refused(500, config)
+        return { id: 'file' }
+      }
+      await pickFiles('one.txt', 'two.txt')
+      await save()
+      updates = []
+    }
+
+    it.each([{ chosen: [] }, { chosen: ['tag-1'] }])('survive a retry after a creation, $chosen', async ({ chosen }) => {
+      await open(ADD)
+      await typeTitle('New')
+      await pickTags(...chosen)
+      await saveWithOneFileFailing()
+      await save()
+      expect(tagsSent(), 'the user changed no tag').toEqual([PRESERVED])
+      expect(address()).toBe('/document/view/doc-new/content')
+    })
+
+    it('survive a retry after an update of a document without tags', async () => {
+      handlers['GET /document/doc-a'] = () => stored('doc-a', { tags: [] })
+      await open(A)
+      await saveWithOneFileFailing()
+      await save()
+      expect(tagsSent()).toEqual([PRESERVED])
+    })
+
+    it('survive a retry for which the user did change the tags', async () => {
+      await open(ADD)
+      await typeTitle('New')
+      await pickTags('tag-1')
+      await saveWithOneFileFailing()
+      handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [TAGS[0], AUTO] })
+      await pickTags('tag-2')
+      await save()
+      expect(tagsSent()).toEqual([{ tags: ['tag-2', 'tag-auto'], reset: null }])
+    })
+
+    it('are not at risk when they cannot be read: the retry fails and can be repeated', async () => {
+      await open(ADD)
+      await typeTitle('New')
+      await pickTags('tag-1')
+      await saveWithOneFileFailing()
+      handlers['GET /document/doc-new'] = (config) => {
+        throw refused(503, config)
+      }
+      await pickTags()
+      await save()
+      expect(tagsSent()).toEqual([])
+      expect(address()).toBe(ADD)
+      handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [TAGS[0], AUTO] })
+      await save()
+      expect(tagsSent()).toEqual([{ tags: ['tag-auto'], reset: null }])
+    })
+
+    it('are read before the retry, which is not sent any more once the user has left', async () => {
+      await open(ADD)
+      await typeTitle('New')
+      await saveWithOneFileFailing()
+      await pickTags('tag-1')
+      const current = pending()
+      handlers['GET /document/doc-new'] = () => current.promise
+      await save()
+      await go('/settings/account')
+      await discard()
+      current.resolve(stored('doc-new', { tags: [AUTO] }))
+      await settle()
+      expect(tagsSent()).toEqual([])
+      expect(address()).toBe('/settings/account')
+    })
+
+    it.each([
+      { name: 'no tag changed', chosen: null, expected: PRESERVED },
+      { name: 'one tag removed', chosen: ['tag-2'], expected: { tags: ['tag-2'], reset: null } },
+      { name: 'all tags removed', chosen: [], expected: { tags: [], reset: 'true' } },
+    ])('an ordinary update, $name', async ({ chosen, expected }) => {
+      await open(A)
+      await typeTitle('Changed')
+      if (chosen) await pickTags(...chosen)
+      await save()
+      expect(tagsSent()).toEqual([expected])
+    })
   })
 
   it('a file queued while the others upload is not dropped', async () => {
