@@ -94,6 +94,8 @@ checks but is non-gating and does not satisfy this rule; what this rule adds is 
 evidence-recorded run.
 The wrapper starts only with the browser-harness version pinned in
 `scripts/requirements-browser-harness.txt`; on a mismatch it prints the install command.
+Its Chrome runs directly on the host, so a container that starts or stops there can fail a check with
+`net::ERR_NETWORK_CHANGED`. The Playwright suites run in a container and are not affected.
 Record the harness scenario counts and the script's exit code in the release evidence before
 requesting the tag go.
 
@@ -179,6 +181,12 @@ before shipping.
    - It fails if the account has any document left after the deletion, and gives the count. After a
      failure it removes only documents with the unique title of its run, and says when something is
      or may be left. If it is still signed in then, it signs out.
+   - Its browser runs directly on the machine that runs the script. If a container or another network
+     interface comes or goes there during the run, Chromium drops its open requests
+     (`net::ERR_NETWORK_CHANGED`) and the run can fail although the release is fine. The output does not
+     name this cause. So run it while nothing on that machine starts or stops containers. If a step
+     fails without a rejected password or code, compare its time with `docker events --since 10m`
+     before you suspect the release, and run the check again.
    - The change is saved with the app's own requests, so a CSRF check that blocks legitimate changes
      fails the run. That forged requests are refused is not part of it.
 
