@@ -4,7 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthStore } from '../stores/auth'
-import { replaceDocument } from '../documentReplacement'
+import { leaveDocumentFor, replaceDocument } from '../documentReplacement'
 import { useBrand } from '../composables/useThemeBranding'
 import { requestPasswordReset } from '../api/user'
 import { getAppInfo, type FooterLink } from '../api/app'
@@ -169,6 +169,39 @@ async function handleAvailabilityRetry() {
   }
 }
 
+// A sign-out that failed may have left the session alive, and a credential form would then say the
+// opposite to whoever uses this browser next. It is shown only once the server knows of nobody. Kept in
+// the address, so that reloading the page does not hide it.
+const signOutFailed = computed(() => route.query.signout === 'failed')
+const signingOut = ref(false)
+const maybeSignedIn = computed(
+  () => signOutFailed.value && (signingOut.value || !auth.initialized || !auth.isAnonymous),
+)
+
+watch(
+  () => signOutFailed.value && !maybeSignedIn.value,
+  (signedOut) => {
+    if (signedOut) useLocalAccount()
+  },
+  { immediate: true },
+)
+
+async function retrySignOut() {
+  if (signingOut.value) return
+  signingOut.value = true
+  try {
+    const logoutUrl = await auth.logout()
+    if (logoutUrl) leaveDocumentFor(logoutUrl)
+    else await router.replace({ name: 'login', query: { local: '1' } })
+  } catch (e) {
+    console.warn('The sign-out request failed again', e)
+    // It also fails when the session is already gone, which is as good as signed out.
+    await auth.fetchCurrentUser()
+  } finally {
+    signingOut.value = false
+  }
+}
+
 async function handleLogin() {
   error.value = ''
   loading.value = true
@@ -268,7 +301,12 @@ async function handleForgot() {
         Where an account has worked in this document the form never comes back: whatever of it is
         still running would reach the next account. Only the way onward, or Retry, is offered.
       -->
-      <p v-if="auth.hostsAccount && opening" class="text-muted" role="status">{{ t('loading') }}</p>
+      <ErrorState
+        v-if="maybeSignedIn"
+        :message="t('ui.sign_out_unconfirmed')"
+        @retry="retrySignOut"
+      />
+      <p v-else-if="auth.hostsAccount && opening" class="text-muted" role="status">{{ t('loading') }}</p>
       <ErrorState
         v-else-if="auth.serverUnavailable || availabilityRetrying || auth.hostsAccount"
         class="login-unavailable"

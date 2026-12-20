@@ -1270,6 +1270,7 @@
       }
     },
     "sso_failed": "L'authentification unique a échoué. Vous pouvez réessayer ou vous connecter avec un compte local.",
+    "sign_out_unconfirmed": "Le serveur n'a pas confirmé la déconnexion. Votre session est peut-être encore ouverte. Réessayez avant que quelqu'un d'autre utilise ce navigateur.",
     "document_management": "Gestion de documents",
     "actions": "Actions",
     "trash_deleted": "Supprimé",

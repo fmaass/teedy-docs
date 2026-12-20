@@ -1270,6 +1270,7 @@
       }
     },
     "sso_failed": "Die Anmeldung per Single Sign-On ist fehlgeschlagen. Versuche es erneut oder melde dich mit einem lokalen Konto an.",
+    "sign_out_unconfirmed": "Der Server hat die Abmeldung nicht bestätigt, du bist also möglicherweise noch angemeldet. Versuche es erneut, bevor jemand anderes diesen Browser benutzt.",
     "document_management": "Dokumentenverwaltung",
     "actions": "Aktionen",
     "trash_deleted": "Gelöscht",

@@ -1270,6 +1270,7 @@
       }
     },
     "sso_failed": "Identifikimi me një hyrje (SSO) dështoi. Mund të provoni përsëri ose të hyni me një llogari lokale.",
+    "sign_out_unconfirmed": "Serveri nuk e konfirmoi shkyçjen, prandaj mund të jeni ende i kyçur. Provoni përsëri para se dikush tjetër të përdorë këtë shfletues.",
     "document_management": "Menaxhimi i Dokumenteve",
     "actions": "Veprimet",
     "trash_deleted": "Fshirë",

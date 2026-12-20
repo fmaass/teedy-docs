@@ -239,6 +239,37 @@ for (const ending of ['signs out', 'has her session expire'] as const) {
   })
 }
 
+test('a sign-out the server does not answer says so instead of showing the login form', async ({
+  page: admin,
+  browser,
+  cleanup,
+}) => {
+  const alice = unique('swf').replace(/[^a-z0-9]/gi, '').toLowerCase()
+  await createUserApi(admin, alice)
+  cleanup.defer('delete the account', () => deleteUserApi(admin.request, alice))
+
+  const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+  cleanup.defer('close the tab context', () => ctx.close())
+  const page = await ctx.newPage()
+  await gotoRouteReady(page, '/#/login', ROUTE_ROOT.login)
+  await signInOnCurrentForm(page, alice)
+
+  await page.route('**/api/user/logout', (route) => route.fulfill({ status: 502, body: '' }))
+  await page.getByRole('button', { name: 'Logout' }).click()
+  const warning = page.getByRole('alert').filter({ hasText: 'did not confirm the sign-out' })
+  await expect(warning).toBeVisible()
+  await expect(page.locator('#login-user')).toHaveCount(0)
+  await page.reload()
+  await expect(warning, 'a reload does not hide it').toBeVisible()
+
+  await page.unroute('**/api/user/logout')
+  await warning.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.locator('#login-user')).toBeVisible()
+  await expect(warning).toHaveCount(0)
+  const who = await page.request.get('/api/user')
+  expect((await who.json()).anonymous, 'the session is over on the server').toBe(true)
+})
+
 test('reopening a filtered list after signing out and in again applies its filter', async ({
   page: admin,
   browser,

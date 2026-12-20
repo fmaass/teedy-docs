@@ -158,12 +158,12 @@ describe('AppHeader sign-out', () => {
     expect(routerPush.mock.calls).toEqual([[{ name: 'login', query: { local: '1' } }]])
   })
 
-  it('ends at the local login form when the request fails too', async () => {
+  it('leaves the page when the request fails too, and tells the login screen', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     apiPost.mockRejectedValue(new Error('network down'))
     await signOut()
     expect(apiPost.mock.calls.map(([url]) => url)).toEqual(['/user/logout'])
-    expect(routerPush.mock.calls).toEqual([[{ name: 'login', query: { local: '1' } }]])
+    expect(routerPush.mock.calls).toEqual([[{ name: 'login', query: { local: '1', signout: 'failed' } }]])
   })
 
   it('hands over to the identity provider, and from then on nothing may take the browser elsewhere', async () => {

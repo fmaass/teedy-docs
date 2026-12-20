@@ -1021,9 +1021,9 @@ describe('signing out', () => {
   })
 
   it.each([
-    ['answered', () => ({})],
-    ['failed', () => Promise.reject(new Error('network down'))],
-  ])('asks once when the request is %s, and sends no further file', async (_, logout) => {
+    ['answered', () => ({}), '#/login?local=1'],
+    ['failed', () => Promise.reject(new Error('network down')), '#/login?local=1&signout=failed'],
+  ])('asks once when the request is %s, and sends no further file', async (_, logout, target) => {
     const first = pending()
     handlers['PUT /file'] = () => first.promise
     handlers['POST /user/logout'] = logout
@@ -1034,7 +1034,7 @@ describe('signing out', () => {
     await signOut()
     await discard()
     expect(questions()).toBe(0)
-    expect(loadedInstead()).toEqual(['#/login?local=1'])
+    expect(loadedInstead()).toEqual([target])
     expect(leavingTheTabIsStopped()).toBe(false)
     first.resolve({ id: 'file' })
     await settle()

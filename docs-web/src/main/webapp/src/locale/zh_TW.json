@@ -1270,6 +1270,7 @@
       }
     },
     "sso_failed": "單一登入失敗。您可以再試一次，或使用本機帳號登入。",
+    "sign_out_unconfirmed": "伺服器未確認退出，您可能仍處於登入狀態。請在其他人使用此瀏覽器之前重試。",
     "document_management": "文件管理",
     "actions": "動作",
     "trash_deleted": "已刪除",

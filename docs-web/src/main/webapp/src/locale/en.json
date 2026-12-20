@@ -1270,6 +1270,7 @@
       }
     },
     "sso_failed": "Single sign-on failed. You can try again or sign in with a local account.",
+    "sign_out_unconfirmed": "The server did not confirm the sign-out, so you may still be signed in. Try again before anyone else uses this browser.",
     "document_management": "Document Management",
     "actions": "Actions",
     "trash_deleted": "Deleted",

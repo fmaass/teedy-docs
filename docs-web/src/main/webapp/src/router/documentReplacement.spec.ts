@@ -121,7 +121,7 @@ describe('the login screen in a document an account has worked in', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     await clickSignOut()
     await settle()
-    expect(hrefs()).toEqual(['#/login?local=1'])
+    expect(hrefs()).toEqual(['#/login?local=1&signout=failed'])
   })
 
   it('a 401 to something else while the sign-out is pending does not end it early', async () => {
@@ -249,6 +249,101 @@ describe('the login screen in a fresh document', () => {
     await go({ name: 'login' })
     expect(router.currentRoute.value.name).toBe('login')
     expect(hrefs()).toEqual([])
+  })
+})
+
+describe('a sign-out the server did not confirm', () => {
+  const failures = {
+    'no answer': new Error('timeout of 10000ms exceeded'),
+    'a gateway error': { response: { status: 502 } },
+    'a refused CSRF token': { response: { status: 403, data: { type: 'CsrfError' } } },
+    'a refusal without a session': { response: { status: 403, data: { type: 'ForbiddenError' } } },
+    'a 401': { response: { status: 401 } },
+  }
+
+  // The header ends the first document; what it loads instead then starts with nothing but its address.
+  async function signOutFails(failure: unknown, then: () => void) {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await aliceAtWork()
+    vi.mocked(apiLogout).mockRejectedValue(failure)
+    await clickSignOut()
+    await settle()
+    expect(hrefs(), 'what alice had on screen is gone').toHaveLength(1)
+    const address = hrefs()[0].slice(1)
+    freshDocument()
+    then()
+    await go(address)
+    // The guard asks a second time before it calls the server unreachable.
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'), { timeout: 3000 })
+    const wrapper = mountLogin()
+    await settle()
+    return wrapper
+  }
+  const answersWith = (logoutUrl?: string) =>
+    vi.mocked(apiLogout).mockResolvedValue({ data: { logout_url: logoutUrl } } as Awaited<ReturnType<typeof apiLogout>>)
+  const retry = async (wrapper: ReturnType<typeof mountLogin>) => {
+    await wrapper.get('.teedy-error button').trigger('click')
+    await settle()
+  }
+  function expectWarning(wrapper: ReturnType<typeof mountLogin>) {
+    expect(wrapper.findAll('input'), 'no form that looks like being signed out').toHaveLength(0)
+    expect(wrapper.get('[role="alert"]').text()).toContain(en.ui.sign_out_unconfirmed)
+  }
+  function expectForm(wrapper: ReturnType<typeof mountLogin>) {
+    expect(wrapper.find('#login-user').exists()).toBe(true)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(router.currentRoute.value.fullPath, 'a later visit does not warn again').toBe('/login?local=1')
+  }
+
+  it.each(['no answer', 'a gateway error', 'a refused CSRF token'] as const)(
+    '%s, and the session is still there: says so, and signs out on retry',
+    async (failure) => {
+      const wrapper = await signOutFails(failures[failure], () => serverSays(asUser('alice')))
+      expectWarning(wrapper)
+      await retry(wrapper)
+      expectWarning(wrapper)
+      answersWith()
+      vi.mocked(apiLogout).mockClear()
+      vi.mocked(getCurrentUser).mockImplementation(() =>
+        Promise.resolve(vi.mocked(apiLogout).mock.calls.length ? nobody : asUser('alice')),
+      )
+      await retry(wrapper)
+      expect(apiLogout).toHaveBeenCalledTimes(1)
+      expectForm(wrapper)
+      expect(router.currentRoute.value.name).toBe('login')
+    },
+  )
+
+  it('is not called a sign-out while the server cannot say who is signed in', async () => {
+    const wrapper = await signOutFails(failures['a gateway error'], () =>
+      vi.mocked(getCurrentUser).mockRejectedValue(outage),
+    )
+    expectWarning(wrapper)
+  })
+
+  it.each(['no answer', 'a refusal without a session', 'a 401'] as const)(
+    '%s, and the session is gone: that is signed out',
+    async (failure) => {
+      expectForm(await signOutFails(failures[failure], () => serverSays(nobody)))
+    },
+  )
+
+  it('a retry that finds the session gone meanwhile shows the form', async () => {
+    const wrapper = await signOutFails(failures['a gateway error'], () => serverSays(asUser('alice')))
+    expectWarning(wrapper)
+    vi.mocked(apiLogout).mockRejectedValue(failures['a refusal without a session'])
+    serverSays(nobody)
+    await retry(wrapper)
+    expectForm(wrapper)
+  })
+
+  it('a retry hands over to the identity provider like the first attempt', async () => {
+    const wrapper = await signOutFails(failures['a gateway error'], () => serverSays(asUser('alice')))
+    expectWarning(wrapper)
+    answersWith('#end-session')
+    await retry(wrapper)
+    expect(window.location.hash).toMatch(/end-session$/)
+    expect(wrapper.findAll('input')).toHaveLength(0)
   })
 })
 
