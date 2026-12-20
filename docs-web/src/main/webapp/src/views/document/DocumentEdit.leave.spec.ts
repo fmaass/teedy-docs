@@ -361,6 +361,45 @@ describe('what counts as unsaved', () => {
     expect(questions()).toBe(1)
   })
 
+  it('a tag chosen while the document loads joins the stored ones, and nothing stored is lost', async () => {
+    const answer = pending()
+    handlers['GET /document/doc-a'] = () => answer.promise
+    let update = new URLSearchParams()
+    handlers['POST /document/doc-a'] = (config) => {
+      update = new URLSearchParams(String(config.data))
+      return { id: 'doc-a' }
+    }
+    await open(A)
+    const picker = app.getComponent({ name: 'TagPicker' })
+    picker.vm.$emit('update:modelValue', ['tag-2'])
+    answer.resolve(
+      stored('doc-a', {
+        tags: [TAGS[0]],
+        relations: [{ id: 'rel-1', title: 'Contract', source: true }],
+        metadata: [{ id: 'm1', name: 'Note', type: 'STRING', value: 'stored' }],
+      }),
+    )
+    await settle()
+    expect(picker.props('modelValue'), 'the user sees both before saving').toEqual(['tag-1', 'tag-2'])
+    expect(leavingTheTabIsStopped()).toBe(true)
+    await save()
+    expect(update.getAll('tags')).toEqual(['tag-1', 'tag-2'])
+    expect(update.getAll('relations')).toEqual(['rel-1'])
+    expect([update.getAll('metadata_id'), update.getAll('metadata_value')]).toEqual([['m1'], ['stored']])
+  })
+
+  it('a tag chosen while the document loads is no change when it is stored already', async () => {
+    const answer = pending()
+    handlers['GET /document/doc-a'] = () => answer.promise
+    await open(A)
+    const picker = app.getComponent({ name: 'TagPicker' })
+    picker.vm.$emit('update:modelValue', ['tag-2'])
+    answer.resolve(stored('doc-a'))
+    await settle()
+    expect(picker.props('modelValue')).toEqual(['tag-1', 'tag-2'])
+    expect(leavingTheTabIsStopped()).toBe(false)
+  })
+
   it('a selected and a captured file ask; an emptied queue does not', async () => {
     await open(ADD)
     await pickFiles('scan.txt')

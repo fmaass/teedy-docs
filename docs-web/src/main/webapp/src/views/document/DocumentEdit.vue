@@ -293,6 +293,9 @@ async function initFromRoute() {
     try {
       const { data } = await getDocument(props.id, true)
       if (gen !== initGen) return
+      const storedTags = data.tags?.map((t) => t.id) || []
+      // Saving replaces the whole list, so tags chosen before the stored ones were on screen add to them.
+      form.value.tags = [...new Set([...storedTags, ...form.value.tags])]
       fillForm({
         title: data.title || '',
         description: data.description || '',
@@ -306,9 +309,9 @@ async function initFromRoute() {
         rights: data.rights || '',
         language: data.language || 'eng',
         create_date: data.create_date ? new Date(data.create_date) : new Date(),
-        tags: data.tags?.map((t) => t.id) || [],
+        tags: storedTags,
       })
-      knownTags = data.tags?.map((t) => t.id) || []
+      knownTags = storedTags
       // OUTGOING relations only: POST /document/:id reconciles `relations` as this
       // document's outgoing set, so re-sending an incoming (source=false) relation
       // would mint a spurious reverse relation on every save.
