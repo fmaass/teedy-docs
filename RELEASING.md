@@ -168,6 +168,26 @@ before shipping.
    `admin/admin` credentials and seeds documents including a hostile XSS payload. Run it against a
    disposable instance built from the same published image, ideally behind the same proxy
    configuration. See issue #154.
-7. Authenticated login (OIDC/MFA) needs the operator's own credentials, so a real-browser login plus a
-   state-changing action — confirming CSRF enforcement — remains the operator's acceptance step.
+7. **Required: a real login through the identity provider and a saved change**, run against the live
+   instance after every release:
+   `TEEDY_CHECK_URL=https://<host> TEEDY_CHECK_PROVIDER=https://<login-host> TEEDY_CHECK_VERSION=X.Y.Z TEEDY_CHECK_CREDENTIALS=<file> scripts/release-login-check.mjs`.
+   It signs in through Authelia with password and one-time code, checks the version and the account,
+   creates a document, edits it, compares it after a reload, deletes exactly that document, signs out
+   and checks that the server no longer accepts the session. Exit 0 is the pass; put the printed
+   steps in the release evidence. It needs `npm ci` and the Playwright Chromium in
+   `docs-web/src/main/webapp`.
+   - The account exists only for this check. Unless it is the expected account, is not an
+     administrator and has no documents, an empty trash and no tags, the run stops before writing.
+     The file has mode 0600; the script's header names its lines. One of them is Teedy's own user
+     name for the account, needed when it differs from the login name, as it does by default.
+   - The password and the code go only to the address in `TEEDY_CHECK_PROVIDER`, the identity
+     provider. A login form or a credential request on any other address fails the run.
+   - After a rejected password or code, find the cause before running it again: repeated attempts lock
+     the account. Leave a minute between two runs, because a code is accepted only once.
+   - It fails if the account has any document left after the deletion, and gives the count. After a
+     failure it removes only documents with the unique title of its run, and says when something is
+     or may be left. If it is still signed in then, it signs out.
+   - The change is saved with the app's own requests, so a CSRF check that blocks legitimate changes
+     fails the run. That forged requests are refused is not part of it.
+
    Note: deploying across the credential-epoch (migration 055) forces a one-time global re-login.
