@@ -6,6 +6,7 @@ import {
   type RouteLocationRaw,
 } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { pageShell } from '../shellPreference'
 import { isLeavingDocument, replaceDocument } from '../documentReplacement'
 
 // Pure navigation-guard decision, extracted so it can be unit-tested without a
@@ -100,7 +101,10 @@ const router = createRouter({
         {
           path: 'document',
           name: 'documents',
-          component: () => import('../views/document/DocumentList.vue'),
+          component: () =>
+            pageShell() === 'new'
+              ? import('../views/shell/documents/ShellDocumentList.vue')
+              : import('../views/document/DocumentList.vue'),
         },
         // Legacy browse route redirects to documents (merged in v2.6)
         {

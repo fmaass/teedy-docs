@@ -11,6 +11,7 @@ import {
   expectRouteReady,
   ROUTE_ROOT,
 } from './helpers'
+import { SHELL } from './shell'
 
 // #39: the gallery VIEW MODE. A pure render mode over the SAME paginated list — the
 // list⇄gallery toggle persists to localStorage, cards render the document thumbnail
@@ -251,7 +252,7 @@ test('gallery mode persists across a reload and re-renders a tag-filtered set (#
   await expect(page.locator('.doc-gallery')).toBeVisible()
 })
 
-test('a list multi-selection does NOT leave the bulk toolbar reachable in gallery mode (#39/B2)', async ({
+test('a list multi-selection in gallery mode: emptied by the old shell (#39/B2), kept by the new one', async ({
   page,
   request,
   cleanup,
@@ -273,10 +274,19 @@ test('a list multi-selection does NOT leave the bulk toolbar reachable in galler
   const bulkBar = page.getByRole('toolbar', { name: 'Bulk actions' })
   await expect(bulkBar).toBeVisible()
 
-  // Switch to gallery: the selection is cleared (B2), so the bulk toolbar detaches —
-  // no bulk-mutation control is reachable in the browse/open-only gallery.
   await page.locator('.view-mode-toggle').getByText('Gallery', { exact: true }).click()
   await expect(page.locator('.doc-gallery')).toBeVisible()
+
+  // The new shell selects in every layout; document-list-layouts.spec.ts covers what follows from that.
+  if (SHELL === 'new') {
+    await expect(bulkBar).toBeVisible()
+    await expect(cardContainer(page, titleA).getByRole('checkbox')).toBeChecked()
+    await expect(cardContainer(page, titleB).getByRole('checkbox')).not.toBeChecked()
+    return
+  }
+
+  // The old one clears the selection on entering the gallery (B2), so the bulk toolbar detaches —
+  // no bulk-mutation control is reachable in the browse/open-only gallery.
   await expect(bulkBar).toBeHidden()
 
   // Switching back to list confirms the selection stayed empty (nothing to act on).

@@ -1,7 +1,7 @@
 import { onUnmounted } from 'vue'
 import { definePreset, Theme } from '@primeuix/themes'
 import { usePrimeVue } from 'primevue/config'
-import { readShell } from '../shellPreference'
+import { pageShell } from '../shellPreference'
 import { readDeviceSetting } from '../utils/deviceStorage'
 import { buildTheme } from './primary'
 import { getStoredTheme, loadPreset, type ThemePreset } from './presets'
@@ -25,7 +25,7 @@ const isFamilyChosen = () => !!readDeviceSetting('teedy-theme')
  * chosen a family.
  */
 export async function prepareHouseTheme(): Promise<void> {
-  if (readShell() !== 'new' || isFamilyChosen()) return
+  if (pageShell() !== 'new' || isFamilyChosen()) return
   try {
     const [house, usual] = await Promise.all([loadPreset(HOUSE_FAMILY), loadPreset(getStoredTheme())])
     prepared = { house: definePreset(house, HOUSE_SIZES) as ThemePreset, usual }

@@ -9,6 +9,7 @@ import BulkActionBar from '../../components/BulkActionBar.vue'
 import CameraCaptureButton from '../../components/CameraCaptureButton.vue'
 import CoverBadge from '../../components/CoverBadge.vue'
 import DefaultPasswordBanner from '../../components/DefaultPasswordBanner.vue'
+import DocumentCompactList from '../../components/DocumentCompactList.vue'
 import DocumentGallery from '../../components/DocumentGallery.vue'
 import DocumentSearchBar from '../../components/DocumentSearchBar.vue'
 import DocumentSlideOver from '../../components/DocumentSlideOver.vue'
@@ -565,6 +566,13 @@ export const registry: GalleryEntry[] = [
   },
   { name: 'CoverBadge', states: [state(CoverBadge, 'on the cover file', {})] },
   defaultPasswordBanner(),
+  {
+    name: 'DocumentCompactList',
+    states: [
+      state(DocumentCompactList, 'one document selected', { documents, selectedIds: new Set([policy.id]) }),
+      state(DocumentCompactList, 'empty', { documents: [], selectedIds: new Set<string>() }, { rendersNothing: true }),
+    ],
+  },
   {
     name: 'DocumentGallery',
     states: [

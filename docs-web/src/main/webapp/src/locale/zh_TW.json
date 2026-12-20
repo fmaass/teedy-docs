@@ -1314,7 +1314,11 @@
       "gallery": "圖庫",
       "toggle_label": "文件檢視模式",
       "per_page": "{count} / 頁",
-      "per_page_label": "每頁項目數"
+      "per_page_label": "每頁項目數",
+      "compact": "精簡",
+      "select_all": "選取所有顯示的文件",
+      "select_document": "選取 {title}",
+      "sort_label": "文件排序"
     },
     "tag_filter_no_match": "沒有符合的標籤",
     "facets_overflow": "…還有 {count} 個",
@@ -1323,6 +1327,7 @@
     "bulk": {
       "toolbar": "批次動作",
       "selected_count": "已選取 {count} 項",
+      "hidden_count": "被標題篩選隱藏：{count}",
       "add_tag": "新增標籤",
       "reduce_tags": "精簡標籤",
       "set_language": "設定語言",

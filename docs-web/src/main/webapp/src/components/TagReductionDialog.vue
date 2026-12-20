@@ -85,6 +85,9 @@ function close() {
 }
 
 onMounted(load)
+
+// For a caller that has to wait for a run whose dialog the user has closed.
+defineExpose({ running })
 </script>
 
 <template>

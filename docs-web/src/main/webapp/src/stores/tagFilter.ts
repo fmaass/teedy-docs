@@ -8,7 +8,7 @@ import { listTags, getTagStats, getTagFacets, getTagCoOccurrence, isMetaTag, typ
 import { useCoOccurrenceTree } from '../composables/useCoOccurrenceTree'
 import { queryKeys } from '../api/queryKeys'
 import { FILTER_KEYS } from '../utils/savedFilterQuery'
-import { readShell } from '../shellPreference'
+import { pageShell } from '../shellPreference'
 import { readDeviceSetting, writeDeviceSetting } from '../utils/deviceStorage'
 import { onSessionReset } from '../sessionReset'
 
@@ -17,8 +17,8 @@ export const useTagFilterStore = defineStore('tagFilter', () => {
   const route = useRoute()
 
   // The old shell lets the filter outlive the address: entering the list from a screen without a filter
-  // in its address does not count as a change there. Read once, like the shell itself.
-  const addressIsTheFilter = readShell() === 'new'
+  // in its address does not count as a change there.
+  const addressIsTheFilter = pageShell() === 'new'
 
   const selectedTagIds = ref(new Set<string>())
   const excludedTagIds = ref(new Set<string>())

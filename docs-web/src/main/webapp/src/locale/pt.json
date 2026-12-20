@@ -1314,7 +1314,11 @@
       "gallery": "Galeria",
       "toggle_label": "Modo de visualização de documentos",
       "per_page": "{count} / página",
-      "per_page_label": "Itens por página"
+      "per_page_label": "Itens por página",
+      "compact": "Compacta",
+      "select_all": "Selecionar todos os documentos apresentados",
+      "select_document": "Selecionar {title}",
+      "sort_label": "Ordenar documentos"
     },
     "tag_filter_no_match": "Nenhuma etiqueta correspondente",
     "facets_overflow": "…e mais {count}",
@@ -1323,6 +1327,7 @@
     "bulk": {
       "toolbar": "Ações em massa",
       "selected_count": "{count} selecionado(s)",
+      "hidden_count": "Ocultos pelo filtro de título: {count}",
       "add_tag": "Adicionar etiqueta",
       "reduce_tags": "Reduzir etiquetas",
       "set_language": "Definir idioma",

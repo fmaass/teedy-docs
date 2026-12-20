@@ -13,6 +13,22 @@ export function readShell(): ShellName {
   return readDeviceSetting(SHELL_STORAGE_KEY) === 'new' ? 'new' : 'old'
 }
 
+let shellOfThisPage: ShellName | undefined
+
+/**
+ * The shell this page shows, from the moment it was loaded until it is replaced by another one. Everything
+ * that differs between the shells has to ask here and not for the stored choice, which another tab may
+ * change at any time.
+ */
+export function pageShell(): ShellName {
+  return (shellOfThisPage ??= readShell())
+}
+
+/** For tests, where one module lives through many pages. */
+export function forgetPageShell(): void {
+  shellOfThisPage = undefined
+}
+
 /**
  * Returns whether the next document will show `shell`. Read back instead of trusting the write,
  * because the caller is about to throw this document away on the strength of it.

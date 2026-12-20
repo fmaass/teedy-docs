@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { readShell, storeShell } from './shellPreference'
+import { pageShell, readShell, storeShell } from './shellPreference'
 
 const KEY = 'teedy-shell'
 
@@ -30,6 +30,19 @@ describe('readShell', () => {
       throw new DOMException('denied', 'SecurityError')
     })
     expect(readShell()).toBe('old')
+  })
+})
+
+describe('pageShell', () => {
+  it.each([
+    ['old', 'new'],
+    ['new', 'old'],
+  ] as const)('stays %s when %s is stored later', (loaded, later) => {
+    storeShell(loaded)
+    expect(pageShell()).toBe(loaded)
+    storeShell(later)
+    expect(readShell()).toBe(later)
+    expect(pageShell()).toBe(loaded)
   })
 })
 

@@ -1314,7 +1314,11 @@
       "gallery": "Συλλογή",
       "toggle_label": "Λειτουργία προβολής εγγράφων",
       "per_page": "{count} / σελίδα",
-      "per_page_label": "Στοιχεία ανά σελίδα"
+      "per_page_label": "Στοιχεία ανά σελίδα",
+      "compact": "Συμπαγής",
+      "select_all": "Επιλογή όλων των εμφανιζόμενων εγγράφων",
+      "select_document": "Επιλογή: {title}",
+      "sort_label": "Ταξινόμηση εγγράφων"
     },
     "tag_filter_no_match": "Καμία ετικέτα δεν ταιριάζει",
     "facets_overflow": "…και {count} ακόμη",
@@ -1323,6 +1327,7 @@
     "bulk": {
       "toolbar": "Μαζικές ενέργειες",
       "selected_count": "{count} επιλεγμένα",
+      "hidden_count": "Κρυμμένα από το φίλτρο τίτλου: {count}",
       "add_tag": "Προσθήκη ετικέτας",
       "reduce_tags": "Μείωση ετικετών",
       "set_language": "Ορισμός γλώσσας",

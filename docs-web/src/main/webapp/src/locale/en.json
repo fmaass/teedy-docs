@@ -1314,7 +1314,11 @@
       "gallery": "Gallery",
       "toggle_label": "Document view mode",
       "per_page": "{count} / page",
-      "per_page_label": "Items per page"
+      "per_page_label": "Items per page",
+      "compact": "Compact",
+      "select_all": "Select all shown documents",
+      "select_document": "Select {title}",
+      "sort_label": "Sort documents"
     },
     "tag_filter_no_match": "No matching tags",
     "facets_overflow": "…and {count} more",
@@ -1323,6 +1327,7 @@
     "bulk": {
       "toolbar": "Bulk actions",
       "selected_count": "{count} selected",
+      "hidden_count": "Hidden by the title filter: {count}",
       "add_tag": "Add tag",
       "reduce_tags": "Reduce tags",
       "set_language": "Set language",

@@ -1314,7 +1314,11 @@
       "gallery": "Galeri",
       "toggle_label": "Mënyra e shikimit të dokumenteve",
       "per_page": "{count} / faqe",
-      "per_page_label": "Zëra për faqe"
+      "per_page_label": "Zëra për faqe",
+      "compact": "Kompakte",
+      "select_all": "Zgjidh të gjitha dokumentet e shfaqura",
+      "select_document": "Zgjidh {title}",
+      "sort_label": "Rendit dokumentet"
     },
     "tag_filter_no_match": "Asnjë etiketë që përputhet",
     "facets_overflow": "…dhe {count} të tjera",
@@ -1323,6 +1327,7 @@
     "bulk": {
       "toolbar": "Veprime masive",
       "selected_count": "{count} të zgjedhura",
+      "hidden_count": "Të fshehura nga filtri i titullit: {count}",
       "add_tag": "Shto etiketë",
       "reduce_tags": "Redukto etiketat",
       "set_language": "Vendos gjuhën",

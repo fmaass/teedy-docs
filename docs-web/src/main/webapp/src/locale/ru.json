@@ -1314,7 +1314,11 @@
       "gallery": "Галерея",
       "toggle_label": "Режим просмотра документов",
       "per_page": "{count} / страница",
-      "per_page_label": "Элементов на странице"
+      "per_page_label": "Элементов на странице",
+      "compact": "Компактный",
+      "select_all": "Выбрать все показанные документы",
+      "select_document": "Выбрать: {title}",
+      "sort_label": "Сортировать документы"
     },
     "tag_filter_no_match": "Нет подходящих тегов",
     "facets_overflow": "…и ещё {count}",
@@ -1323,6 +1327,7 @@
     "bulk": {
       "toolbar": "Массовые действия",
       "selected_count": "{count} выбрано",
+      "hidden_count": "Скрыто фильтром по названию: {count}",
       "add_tag": "Добавить тег",
       "reduce_tags": "Сократить теги",
       "set_language": "Задать язык",

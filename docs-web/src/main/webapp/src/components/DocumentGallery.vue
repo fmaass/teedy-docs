@@ -12,8 +12,8 @@ import { useTagFilterStore } from '../stores/tagFilter'
 const { t } = useI18n()
 const tagFilter = useTagFilterStore()
 
-// Gallery is browse/open-only (pinned decision): no multi-select, no selection
-// affordance. It renders the SAME paginated result set the table does — the parent
+// The gallery knows nothing of a selection; a caller that has one draws its checkbox
+// through the `select` slot. It renders the SAME paginated result set the table does — the parent
 // (DocumentList) owns the query, pagination, and filters; this is a pure render mode.
 const props = defineProps<{
   documents: DocumentListItem[]
@@ -29,6 +29,8 @@ const emit = defineEmits<{
   cardOpenFull: [doc: DocumentListItem]
   cardContextMenu: [event: Event, doc: DocumentListItem]
 }>()
+
+defineSlots<{ select?(props: { document: DocumentListItem }): unknown }>()
 
 // Thumbnail load-error handling (#80). A gallery thumbnail is loaded lazily; under load the
 // lazy load can fire a TRANSIENT error while the server raster is still settling (the raster
@@ -210,6 +212,9 @@ function onThumbClick(event: MouseEvent, doc: DocumentListItem) {
         :document-id="doc.id"
         :favorite="!!doc.favorite"
       />
+
+      <!-- Room for a checkbox, where the caller lets documents be selected. -->
+      <slot name="select" :document="doc" />
 
       <!-- Tag controls: siblings of the open link (each TagBadge is its own button). -->
       <div class="card-tags" v-if="doc.tags?.length">

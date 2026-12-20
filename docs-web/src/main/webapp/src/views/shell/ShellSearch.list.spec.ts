@@ -19,7 +19,9 @@ vi.mock('../../api/tag', async (original) => ({
 
 import { i18n } from '../../i18n'
 import { useAuthStore } from '../../stores/auth'
+import { pageShell } from '../../shellPreference'
 import DocumentList from '../document/DocumentList.vue'
+import ShellDocumentList from './documents/ShellDocumentList.vue'
 import ShellNavigation from './ShellNavigation.vue'
 import ShellSearch from './ShellSearch.vue'
 
@@ -44,7 +46,7 @@ async function open() {
     // The store tells the list's own changes from others by the entries of the browser's history.
     history: createWebHashHistory(),
     routes: [
-      { path: '/document', name: 'documents', component: DocumentList },
+      { path: '/document', name: 'documents', component: pageShell() === 'new' ? ShellDocumentList : DocumentList },
       { path: '/document/add', name: 'document-add', component: { template: '<div />' } },
       // Where the other links of the panel lead.
       ...['tags', 'document-trash', 'history', 'settings-hub'].map((name) => ({

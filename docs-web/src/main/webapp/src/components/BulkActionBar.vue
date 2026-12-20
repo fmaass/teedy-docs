@@ -18,6 +18,10 @@ defineProps<{
   progress: [number, number] | null
   /** True while a bulk ZIP download is being assembled/fetched. */
   downloading: boolean
+  /** True while any action runs or gets ready; locks all of them. */
+  busy?: boolean
+  /** How many of the selected documents are not on screen. */
+  hidden?: number
 }>()
 
 const emit = defineEmits<{
@@ -86,6 +90,7 @@ function applyLang() {
 <template>
   <div class="bulk-bar" role="toolbar" :aria-label="t('ui.bulk.toolbar')">
     <span class="bulk-count">{{ t('ui.bulk.selected_count', { count }) }}</span>
+    <span v-if="hidden" class="bulk-hidden">{{ t('ui.bulk.hidden_count', { count: hidden }) }}</span>
 
     <div class="bulk-actions">
       <Button
@@ -93,7 +98,7 @@ function applyLang() {
         severity="secondary"
         icon="pi pi-tag"
         :label="t('ui.bulk.add_tag')"
-        :disabled="!!progress || downloading"
+        :disabled="!!progress || downloading || busy"
         @click="openTagPopover"
       />
       <!-- Same eraser the tag-management screen's cleanup carries: both remove tags nobody
@@ -103,7 +108,7 @@ function applyLang() {
         severity="secondary"
         icon="pi pi-eraser"
         :label="t('ui.bulk.reduce_tags')"
-        :disabled="!!progress || downloading"
+        :disabled="!!progress || downloading || busy"
         @click="emit('reduceTags')"
       />
       <Button
@@ -111,7 +116,7 @@ function applyLang() {
         severity="secondary"
         icon="pi pi-language"
         :label="t('ui.bulk.set_language')"
-        :disabled="!!progress || downloading"
+        :disabled="!!progress || downloading || busy"
         @click="openLangPopover"
       />
       <Button
@@ -119,7 +124,7 @@ function applyLang() {
         severity="secondary"
         icon="pi pi-download"
         :label="t('ui.bulk.download')"
-        :disabled="!!progress"
+        :disabled="!!progress || busy"
         :loading="downloading"
         @click="emit('download')"
       />
@@ -128,7 +133,7 @@ function applyLang() {
         severity="secondary"
         icon="pi pi-copy"
         :label="t('ui.bulk.duplicate')"
-        :disabled="!!progress || downloading"
+        :disabled="!!progress || downloading || busy"
         @click="emit('duplicate')"
       />
       <Button
@@ -136,7 +141,7 @@ function applyLang() {
         severity="danger"
         icon="pi pi-trash"
         :label="t('ui.bulk.delete')"
-        :disabled="!!progress || downloading"
+        :disabled="!!progress || downloading || busy"
         @click="emit('delete')"
       />
       <Button
@@ -145,7 +150,7 @@ function applyLang() {
         text
         icon="pi pi-times"
         :label="t('ui.bulk.clear')"
-        :disabled="!!progress || downloading"
+        :disabled="!!progress || downloading || busy"
         @click="emit('clear')"
       />
     </div>
@@ -209,6 +214,10 @@ function applyLang() {
 .bulk-count {
   font-weight: 600;
   font-size: 0.875rem;
+}
+
+.bulk-hidden {
+  font-size: var(--teedy-font-size-sm);
 }
 
 .bulk-actions {

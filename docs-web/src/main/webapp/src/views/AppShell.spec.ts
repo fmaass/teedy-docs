@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { shallowMount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { forgetPageShell } from '../shellPreference'
 import AppShell from './AppShell.vue'
 import AppLayout from './AppLayout.vue'
 import NewShell from './shell/NewShell.vue'
@@ -21,6 +22,7 @@ describe('AppShell', () => {
     expect(selected()).toEqual({ old: true, new: false })
     localStorage.setItem('teedy-shell', 'New')
     expect(selected()).toEqual({ old: true, new: false })
+    forgetPageShell() // the next page
     localStorage.setItem('teedy-shell', 'new')
     expect(selected()).toEqual({ old: false, new: true })
   })

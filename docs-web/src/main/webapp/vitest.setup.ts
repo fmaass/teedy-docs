@@ -97,3 +97,7 @@ config.global.directives = {
 // so the still-pending callback bails at its `if (!inkbar) return;` guard and never touches the
 // missing global. (Verified: TabList.vue beforeUnmount only unbinds its ResizeObserver.)
 enableAutoUnmount(afterEach)
+
+// Each test stands for a page of its own, and a page keeps the shell it was loaded with.
+import { forgetPageShell } from './src/shellPreference'
+afterEach(forgetPageShell)

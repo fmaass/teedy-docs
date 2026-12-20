@@ -18,7 +18,7 @@ vi.mock('../../api/tag', async (original) => ({
 }))
 
 import { i18n } from '../../i18n'
-import DocumentList from '../document/DocumentList.vue'
+import ShellDocumentList from './documents/ShellDocumentList.vue'
 import ShellSearch from './ShellSearch.vue'
 
 const searches = () => listDocuments.mock.calls.map(([params]) => (params as { search?: string }).search)
@@ -37,7 +37,7 @@ it('asks for what the address says after leaving in the middle of typing and goi
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/document', name: 'documents', component: DocumentList },
+      { path: '/document', name: 'documents', component: ShellDocumentList },
       { path: '/document/add', name: 'document-add', component: { template: '<div />' } },
       { path: '/:rest(.*)', component: { template: '<div />' } },
     ],

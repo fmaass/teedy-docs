@@ -1314,7 +1314,11 @@
       "gallery": "图库",
       "toggle_label": "文档查看模式",
       "per_page": "{count} / 页",
-      "per_page_label": "每页项数"
+      "per_page_label": "每页项数",
+      "compact": "紧凑",
+      "select_all": "选择所有显示的文档",
+      "select_document": "选择 {title}",
+      "sort_label": "文档排序"
     },
     "tag_filter_no_match": "没有匹配的标签",
     "facets_overflow": "…还有 {count} 个",
@@ -1323,6 +1327,7 @@
     "bulk": {
       "toolbar": "批量操作",
       "selected_count": "已选择 {count} 个",
+      "hidden_count": "被标题筛选隐藏：{count}",
       "add_tag": "添加标签",
       "reduce_tags": "精简标签",
       "set_language": "设置语言",

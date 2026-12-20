@@ -1314,7 +1314,11 @@
       "gallery": "Galerie",
       "toggle_label": "Dokumentansicht",
       "per_page": "{count} / Seite",
-      "per_page_label": "Einträge pro Seite"
+      "per_page_label": "Einträge pro Seite",
+      "compact": "Kompakt",
+      "select_all": "Alle angezeigten Dokumente auswählen",
+      "select_document": "{title} auswählen",
+      "sort_label": "Dokumente sortieren"
     },
     "tag_filter_no_match": "Keine passenden Tags",
     "facets_overflow": "…und {count} weitere",
@@ -1323,6 +1327,7 @@
     "bulk": {
       "toolbar": "Sammelaktionen",
       "selected_count": "{count} ausgewählt",
+      "hidden_count": "Vom Titelfilter ausgeblendet: {count}",
       "add_tag": "Schlagwort hinzufügen",
       "reduce_tags": "Schlagwörter reduzieren",
       "set_language": "Sprache festlegen",
