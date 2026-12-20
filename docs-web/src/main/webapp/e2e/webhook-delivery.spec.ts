@@ -9,11 +9,12 @@ import { deleteDocApi } from './helpers'
 // payload to our listener. This exercises the full async delivery path
 // (WebhookAsyncListener → okhttp POST), not just the settings row.
 //
-// Reachability: the app runs in a Docker container; the listener runs on the host.
-// The harness (scripts/e2e-run.sh) GUARANTEES the topology: it boots the container
-// with `--add-host=host.docker.internal:host-gateway` (makes the host alias resolve —
-// a no-op on Docker Desktop, required on Linux/CI) and DOCS_WEBHOOK_ALLOW_PRIVATE=true
-// (the SSRF guard otherwise refuses the private host-gateway target by design).
+// Reachability: the app runs in a Docker container; the listener runs where Playwright
+// runs — in a container that shares the app's network, or on the host. The harness
+// (scripts/e2e-run.sh) GUARANTEES the topology: it boots the app container with an
+// `--add-host` entry that points host.docker.internal at the listener's side (loopback or
+// the host gateway) and with DOCS_WEBHOOK_ALLOW_PRIVATE=true (the SSRF guard otherwise
+// refuses both targets by design).
 // Because the harness promises this, a registration failure is a REAL failure — a
 // regression that drops the allow-flag or breaks the alias must turn this spec red,
 // never a green skip that would silently eliminate delivery coverage in CI.
@@ -56,8 +57,8 @@ async function startListener(): Promise<{
       res.end('{"ok":true}')
     })
   })
-  // 0.0.0.0 so the container (reaching us via host.docker.internal) can connect, not
-  // just loopback. Await the bind so the port is assigned before we return.
+  // 0.0.0.0, not just loopback, so the app container can also connect when Playwright runs
+  // on the host. Await the bind so the port is assigned before we return.
   const port = await new Promise<number>((resolve, reject) => {
     server.once('error', reject)
     server.listen(0, '0.0.0.0', () => resolve((server.address() as AddressInfo).port))
@@ -71,7 +72,7 @@ test('a DOCUMENT_CREATED webhook is delivered to a live listener with the expect
   const hookUrl = `http://${HOST_ALIAS}:${port}${HOOK_PATH}`
 
   // Register the webhook via the admin API. The harness guarantees the topology
-  // (host-gateway alias + DOCS_WEBHOOK_ALLOW_PRIVATE), so a rejection here — e.g.
+  // (host.docker.internal alias + DOCS_WEBHOOK_ALLOW_PRIVATE), so a rejection here — e.g.
   // the allow-flag dropped or the alias unresolvable — is a hard failure.
   const addRes = await request.put('/api/webhook', {
     form: { event: 'DOCUMENT_CREATED', url: hookUrl },
@@ -79,7 +80,7 @@ test('a DOCUMENT_CREATED webhook is delivered to a live listener with the expect
   expect(
     addRes.ok(),
     `register webhook -> ${hookUrl} (HTTP ${addRes.status()}; the harness must boot the ` +
-      `container with --add-host=host.docker.internal:host-gateway and ` +
+      `container with an --add-host entry for host.docker.internal and ` +
       `DOCS_WEBHOOK_ALLOW_PRIVATE=true — see scripts/e2e-run.sh)`,
   ).toBeTruthy()
 

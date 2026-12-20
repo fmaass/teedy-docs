@@ -148,8 +148,8 @@
       "title": "Të hidhen poshtë ndryshimet e paruajtura?",
       "message": "Ka ndryshime ose skedarë në pritje për ngarkim që nuk janë ruajtur. Nëse vazhdoni, ato do të humbasin.",
       "message_running": "Ruajtja është ende në vazhdim. Nëse vazhdoni, skedarët që nuk janë dërguar ende nuk do të ngarkohen dhe ndryshimet e paruajtura do të humbasin. Ajo që është dërguar tashmë mund të ruhet gjithsesi.",
-      "discard": "Hidhi poshtë dhe vazhdo",
-      "keep": "Vazhdo redaktimin"
+      "discard": "Hidhini poshtë dhe vazhdoni",
+      "keep": "Vazhdoni redaktimin"
     },
     "choose": "Zgjidh",
     "documents": "Dokumentet",
@@ -1290,7 +1290,7 @@
       }
     },
     "sso_failed": "Identifikimi me një hyrje (SSO) dështoi. Mund të provoni përsëri ose të hyni me një llogari lokale.",
-    "sign_out_unconfirmed": "Serveri nuk e konfirmoi shkyçjen, prandaj mund të jeni ende i kyçur. Provoni përsëri para se dikush tjetër të përdorë këtë shfletues.",
+    "sign_out_unconfirmed": "Serveri nuk e konfirmoi shkyçjen, prandaj sesioni juaj mund të jetë ende i hapur. Provoni përsëri para se dikush tjetër të përdorë këtë shfletues.",
     "document_management": "Menaxhimi i Dokumenteve",
     "actions": "Veprimet",
     "trash_deleted": "Fshirë",

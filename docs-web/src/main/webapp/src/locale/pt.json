@@ -146,7 +146,7 @@
   "ui": {
     "leave_guard": {
       "title": "Descartar as alterações não guardadas?",
-      "message": "Há alterações ou ficheiros à espera de serem carregados que ainda não foram guardados. Se continuar, serão perdidos.",
+      "message": "As alterações que efetuou aqui ou os ficheiros a aguardar carregamento ainda não foram guardados. Se continuar, serão perdidos.",
       "message_running": "Os dados ainda estão a ser guardados. Se continuar, os ficheiros que ainda não foram enviados não serão carregados e as alterações não guardadas serão perdidas. O que já foi enviado poderá mesmo assim ser guardado.",
       "discard": "Descartar e continuar",
       "keep": "Continuar a editar"

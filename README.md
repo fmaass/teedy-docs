@@ -286,8 +286,13 @@ scripts/e2e-run.sh
 
 The script builds the production WAR + Docker image (if not already built), boots
 the container, waits for `/api/user` to serve, runs the suite, and tears the
-container down. First run only: install the browser once with
-`cd docs-web/src/main/webapp && npx playwright install chromium`.
+container down. First run only: `cd docs-web/src/main/webapp && npm ci`.
+
+The tests and their browser run in the official Playwright container, inside the network
+of the Teedy container. On the host itself, any other container that starts or stops makes
+Chromium drop its open requests (`net::ERR_NETWORK_CHANGED`). `E2E_RUNNER=host` still runs
+them there, for example with `--headed`; that needs
+`npx playwright install chromium` once. In GitHub Actions, the runner itself is the default.
 
 To reuse an already-built image and skip the WAR/image build:
 
