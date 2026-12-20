@@ -180,6 +180,8 @@ export function isMobileViewport(page: Page): boolean {
 export async function openNav(page: Page): Promise<Locator> {
   if (!isMobileViewport(page)) return page.locator(SHELL_PARTS.sidePanel)
   const drawer = navDrawer(page)
+  // A Drawer sliding shut still counts as visible, and its links would be clicked on their way out.
+  await expect(page.locator('.p-drawer-leave-active')).toHaveCount(0)
   if (!(await drawer.isVisible().catch(() => false))) {
     await menuButton(page).click()
     await expect(drawer).toBeVisible()
