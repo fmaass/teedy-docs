@@ -32,13 +32,16 @@ import { writeDeviceSetting } from '../../utils/deviceStorage'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { tagIconsVisible, setTagIconsVisible } from '../../composables/useTagIcons'
-import { readShell, storeShell } from '../../shellPreference'
+import { pageShell, readShell, storeShell } from '../../shellPreference'
+import { useLeaveGuard } from '../../composables/useLeaveGuard'
+import { useSaveFailure } from '../../composables/useSaveFailure'
 import { isDestinationDecided, replaceDocument } from '../../documentReplacement'
 
 // `useI18n()` with no options binds to the GLOBAL scope, so `locale` is the effective active UI
 // locale (including a value server-seeded at login via the auth store) — the source of truth for
 // what is actually rendered, unlike localStorage which is only the explicit on-device choice.
 const { t, locale } = useI18n()
+const saveFailed = useSaveFailure()
 const auth = useAuthStore()
 const toast = useToast()
 const { switchTheme } = useThemeSwitch()
@@ -48,6 +51,17 @@ const currentPassword = ref('')
 const password = ref('')
 const passwordConfirm = ref('')
 const saving = ref(false)
+
+// The new shell says that the appearance applies at once, and asks before a typed password change is
+// left. The old shell keeps its behaviour. The form is empty when nothing is pending, before and after
+// a save, so what is stored never has to be reported.
+const isNewShell = pageShell() === 'new'
+const leaveGuard = isNewShell
+  ? useLeaveGuard({
+      values: () => ({ currentPassword: currentPassword.value, password: password.value, passwordConfirm: passwordConfirm.value }),
+      running: () => saving.value,
+    })
+  : undefined
 
 const languages = [
   { label: 'English', value: 'en' },
@@ -150,8 +164,8 @@ async function handleSave() {
     password.value = ''
     passwordConfirm.value = ''
     toast.add({ severity: 'success', summary: t('ui.account.password_updated'), life: 2000 })
-  } catch {
-    toast.add({ severity: 'error', summary: t('ui.account.failed_update_password'), life: 3000 })
+  } catch (error) {
+    saveFailed(t('ui.account.failed_update_password'), error)
   } finally {
     saving.value = false
   }
@@ -182,9 +196,12 @@ const newShell = ref(readShell() === 'new')
 // screens inside it while their requests are still running.
 async function handleShellChange(useNew: boolean) {
   newShell.value = useNew
+  // Loading the address again drops a typed password change, so the page asks first, as on leaving it.
+  // The question is asked before anything is stored: kept input keeps this shell.
+  const agreed = leaveGuard === undefined || (await leaveGuard.confirmLeave()) === true
   // While a sign-out waits for its answer, loading this address again could cut the request off and
   // lose where it sends the browser, which would then come back signed in.
-  if (!isDestinationDecided()) {
+  if (agreed && !isDestinationDecided()) {
     if (storeShell(useNew ? 'new' : 'old')) {
       replaceDocument(window.location.hash)
       return
@@ -200,6 +217,12 @@ async function handleShellChange(useNew: boolean) {
 async function handleThemeChange(name: string) {
   await switchTheme(name)
   toast.add({ severity: 'success', summary: t('ui.account.theme_switched', { name }), life: 2000 })
+}
+
+function onTagIconsChange(visible: boolean) {
+  setTagIconsVisible(visible)
+  if (!isNewShell) return
+  toast.add({ severity: 'success', summary: t(visible ? 'ui.account.tag_icons_shown' : 'ui.account.tag_icons_hidden'), life: 2000 })
 }
 
 function onThemeSelect(event: SelectChangeEvent) {
@@ -325,6 +348,7 @@ async function handleExport() {
     <!-- Appearance -->
     <Card class="mb-3" style="max-width: 400px"><template #content>
       <h3 class="section-title">{{ t('ui.account.appearance') }}</h3>
+      <small v-if="isNewShell" class="field-hint">{{ t('ui.settings.applies_at_once') }}</small>
       <div class="form-field">
         <label for="account-theme">{{ t('ui.account.theme') }}</label>
         <Select
@@ -342,7 +366,7 @@ async function handleExport() {
         <ToggleSwitch
           inputId="account-tag-icons"
           :modelValue="tagIconsVisible"
-          @update:modelValue="setTagIconsVisible($event)"
+          @update:modelValue="onTagIconsChange($event)"
         />
       </div>
       <small class="field-hint">{{ t('ui.account.tag_icons_hint') }}</small>

@@ -243,14 +243,15 @@ export function saveInboxConfig(config: InboxConfig) {
   params.set('starttls', String(config.starttls))
   // Absent = preserve server-side, so only send it when this caller actually owns the value.
   if (config.emlAttach != null) params.set('emlAttach', String(config.emlAttach))
-  // The rest are keep-on-empty: only send non-empty values. An empty password
+  // These are keep-on-empty: only send non-empty values. An empty password
   // preserves the stored secret.
   if (config.hostname != null && config.hostname !== '') params.set('hostname', config.hostname)
   if (config.port != null) params.set('port', String(config.port))
   if (config.username != null && config.username !== '') params.set('username', config.username)
   if (config.password != null && config.password !== '') params.set('password', config.password)
   if (config.folder != null && config.folder !== '') params.set('folder', config.folder)
-  if (config.tag != null && config.tag !== '') params.set('tag', config.tag)
+  // An empty tag clears the stored one, so it is sent; only an absent one keeps it.
+  if (config.tag != null) params.set('tag', config.tag)
   return api.post('/app/config_inbox', params)
 }
 

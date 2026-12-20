@@ -18,11 +18,13 @@ import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Dialog from 'primevue/dialog'
 import { useToast } from 'primevue/usetoast'
+import { useSaveFailure } from '../../composables/useSaveFailure'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
 import EmptyState from '../../components/EmptyState.vue'
 import ErrorState from '../../components/ErrorState.vue'
 
 const { t } = useI18n()
+const saveFailed = useSaveFailure()
 const toast = useToast()
 const { confirmDanger } = useConfirmDanger()
 const queryClient = useQueryClient()
@@ -151,14 +153,13 @@ function cancelEdit() {
 const editMutation = useMutation({
   mutationFn: (vars: { id: string; value: string }) =>
     updateVocabularyEntry(vars.id, { value: vars.value }),
-  onSuccess: () => {
+  onSuccess: (_data, vars) => {
+    // The editor closes only once the change is stored; a refused one stays open with what was typed.
+    if (editingId.value === vars.id) cancelEdit()
     invalidateEntries()
     toast.add({ severity: 'success', summary: t('ui.vocabulary.entry_updated'), life: 3000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.vocabulary.failed_update'), life: 3000 })
-  },
-  onSettled: () => cancelEdit(),
+  onError: (error) => saveFailed(t('ui.vocabulary.failed_update'), error),
 })
 
 // Best-effort reference count for a warning snapshot. On failure return 0 so the

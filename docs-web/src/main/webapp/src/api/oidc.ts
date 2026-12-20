@@ -47,9 +47,10 @@ export function saveOidcConfig(config: OidcConfig) {
   if (config.enabled) {
     params.set('issuer', config.issuer ?? '')
     params.set('client_id', config.client_id ?? '')
-    // Write-only: an empty client_secret keeps the stored value; client_secret_reset clears it.
+    // Write-only: an empty client_secret keeps the stored value; client_secret_reset clears it. The
+    // server applies a reset before a value, so a typed secret goes without it.
     params.set('client_secret', config.client_secret ?? '')
-    if (config.client_secret_reset) params.set('client_secret_reset', 'true')
+    if (config.client_secret_reset && !config.client_secret) params.set('client_secret_reset', 'true')
     params.set('redirect_uri', config.redirect_uri ?? '')
     params.set('scope', config.scope ?? '')
     // Optional endpoints: sent (possibly blank) so clearing a field derives it from discovery.

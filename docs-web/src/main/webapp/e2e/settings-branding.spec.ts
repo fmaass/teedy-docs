@@ -14,6 +14,7 @@ import {
   openAbout,
   setDarkMode,
 } from './helpers'
+import { expectedShell } from './shell'
 
 // #57 + #241 — the Branding settings section.
 //
@@ -122,8 +123,14 @@ test.describe('Settings › Branding', () => {
     await expect.poll(() => faviconHref(page)).not.toBe(faviconBefore)
     await expect.poll(() => faviconHref(page)).toContain('/api/theme/image/favicon?v=')
 
-    // A reset puts the bundled default back.
+    // A reset puts the bundled default back. The new shell asks first, because the upload is lost.
     await page.getByRole('button', { name: 'Reset Favicon' }).click()
+    if (expectedShell(page.context()) === 'new') {
+      const question = page.getByRole('alertdialog')
+      await expect(question).toContainText('Remove the uploaded favicon and show the bundled one again?')
+      await question.getByRole('button', { name: 'Reset', exact: true }).click()
+      await expect(question).toBeHidden()
+    }
     await expect(page.getByText('Image reset to the bundled default')).toBeVisible()
     await expect.poll(() => faviconHref(page)).toBe('/api/theme/image/favicon?v=0')
   })

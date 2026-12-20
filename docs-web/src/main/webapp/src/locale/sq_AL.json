@@ -584,7 +584,9 @@
       "tag_icons_hint": "Vlen vetëm për këtë pajisje.",
       "new_shell": "Ndërfaqja e re (pamje paraprake)",
       "new_shell_hint": "Vlen vetëm për këtë shfletues. Faqja ringarkohet dhe gjithçka e paruajtur humbet.",
-      "new_shell_failed": "Zgjedhja nuk u ruajt dot në këtë shfletues. Asgjë nuk ka ndryshuar."
+      "new_shell_failed": "Zgjedhja nuk u ruajt dot në këtë shfletues. Asgjë nuk ka ndryshuar.",
+      "tag_icons_shown": "Ikonat e etiketave shfaqen",
+      "tag_icons_hidden": "Ikonat e etiketave janë fshehur"
     },
     "default_password_banner": {
       "title": "Fjalëkalimi i parazgjedhur i administratorit është në përdorim",
@@ -1070,7 +1072,11 @@
       "js_saved": "JavaScript-i i personalizuar u ruajt",
       "js_failed": "JavaScript-i i personalizuar nuk u ruajt dot",
       "js_confirm_header": "Të ruhet JavaScript-i i personalizuar?",
-      "js_confirm": "Ky kod do të ekzekutohet për çdo përdorues të kësaj instance, brenda sesionit të tij. Ta ruani?"
+      "js_confirm": "Ky kod do të ekzekutohet për çdo përdorues të kësaj instance, brenda sesionit të tij. Ta ruani?",
+      "reset_confirm_header": "Rivendos imazhin",
+      "reset_confirm_logo": "Të hiqet logoja e ngarkuar dhe të shfaqet sërish ajo e paracaktuar?",
+      "reset_confirm_background": "Të hiqet sfondi i hyrjes i ngarkuar dhe të shfaqet sërish ai i paracaktuar?",
+      "reset_confirm_favicon": "Të hiqet favicon-i i ngarkuar dhe të shfaqet sërish ai i paracaktuar?"
     },
     "smtp": {
       "title": "Email (SMTP)",
@@ -1246,7 +1252,9 @@
           "monitoring": "Inspektoni regjistrin e serverit dhe shëndetin e ekzekutimit.",
           "about": "Versioni i instaluar, çfarë ka të re dhe të dhëna për raportimin e një gabimi."
         }
-      }
+      },
+      "applies_at_once": "Ndryshimet këtu hyjnë në fuqi menjëherë.",
+      "kept_stored": "Këto fusha nuk mund të zbrazen këtu dhe ruajnë vlerën e ruajtur: {fields}"
     },
     "date": "Data",
     "user": "Përdoruesi",

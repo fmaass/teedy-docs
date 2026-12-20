@@ -79,4 +79,11 @@ describe('oidc api module', () => {
     expect(params.get('client_secret_reset')).toBe('true')
     expect(params.get('client_secret')).toBe('')
   })
+
+  it('a secret typed after a reset replaces the reset, which the server would apply first', async () => {
+    await saveOidcConfig({ enabled: true, issuer: 'https://i', client_id: 'c', client_secret: 'replacement', client_secret_reset: true, redirect_uri: 'https://r', scope: 's', username_claim: 'u', email_claim: 'e' })
+    const params = clientMock.post.mock.calls[0][1] as URLSearchParams
+    expect(params.get('client_secret')).toBe('replacement')
+    expect(params.has('client_secret_reset')).toBe(false)
+  })
 })

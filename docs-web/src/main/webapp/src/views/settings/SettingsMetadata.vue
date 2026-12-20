@@ -20,11 +20,13 @@ import Select from 'primevue/select'
 import Dialog from 'primevue/dialog'
 import Tag from 'primevue/tag'
 import { useToast } from 'primevue/usetoast'
+import { useSaveFailure } from '../../composables/useSaveFailure'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
 import EmptyState from '../../components/EmptyState.vue'
 import ErrorState from '../../components/ErrorState.vue'
 
 const { t } = useI18n()
+const saveFailed = useSaveFailure()
 const toast = useToast()
 const { confirmDanger } = useConfirmDanger()
 const queryClient = useQueryClient()
@@ -106,14 +108,13 @@ function cancelRename() {
 const renameMutation = useMutation({
   mutationFn: (vars: { id: string; name: string; vocabulary?: string }) =>
     updateMetadata(vars.id, vars.name, vars.vocabulary),
-  onSuccess: () => {
+  onSuccess: (_data, vars) => {
+    // The editor closes only once the change is stored; a refused one stays open with what was typed.
+    if (renamingId.value === vars.id) cancelRename()
     queryClient.invalidateQueries({ queryKey: ['metadata'] })
     toast.add({ severity: 'success', summary: t('ui.metadata.field_updated'), life: 3000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.metadata.failed_update'), life: 3000 })
-  },
-  onSettled: () => cancelRename(),
+  onError: (error) => saveFailed(t('ui.metadata.failed_update'), error),
 })
 
 function commitRename(id: string) {

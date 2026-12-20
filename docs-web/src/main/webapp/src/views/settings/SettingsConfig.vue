@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { queryKeys, tagCountKeys } from '../../api/queryKeys'
 import api from '../../api/client'
-import { getSmtpConfig, saveSmtpConfig, smtpEnvManagedFields, cleanStorage, cleanStorageDryRun, saveFooterLinks, type SmtpConfig, type SmtpEnvManagedField, type FooterLink } from '../../api/app'
+import { getSmtpConfig, saveSmtpConfig, smtpEnvManagedFields, cleanStorage, cleanStorageDryRun, saveFooterLinks, type AppInfo, type SmtpConfig, type SmtpEnvManagedField, type FooterLink } from '../../api/app'
 import { languageOptions } from '../../constants/languages'
 import { formatFileSize } from '../../utils/formatters'
 import { useAppInfo, useInvalidateAppInfo } from '../../composables/useAppInfo'
@@ -18,8 +18,14 @@ import Button from 'primevue/button'
 import Card from 'primevue/card'
 import { useToast } from 'primevue/usetoast'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
+import { useLeaveGuard } from '../../composables/useLeaveGuard'
+import { pageShell } from '../../shellPreference'
+import { useKeptNote, useSaveFailure } from '../../composables/useSaveFailure'
+import { storedAfterSave, useStoredSettings } from '../../composables/useStoredSettings'
 
 const { t } = useI18n()
+const saveFailed = useSaveFailure()
+const keptNote = useKeptNote()
 const languageChoices = computed(() => languageOptions())
 const toast = useToast()
 const { confirmDanger } = useConfirmDanger()
@@ -28,30 +34,41 @@ const invalidateAppInfo = useInvalidateAppInfo()
 // #256: the OCR hint names the instance rather than the product. Shared theme query — the
 // same cache entry the sidebar and About dialog already read, so no extra request.
 const { brandName } = useBrand()
+// The new shell says which cards apply at once and asks before unsaved cards are left. The old shell
+// keeps its behaviour and its screenshots.
+const isNewShell = pageShell() === 'new'
+// Created once every card's values exist; each card reports what is stored as it learns it.
+let leaveGuard: ReturnType<typeof useLeaveGuard> | undefined
 
 const defaultLanguage = ref('eng')
 const tagSearchMode = ref('PREFIX')
 const ocrEnabled = ref(true)
 const maxUploadSize = ref(0)
 
-const { data: appConfig } = useAppInfo()
+const { data: appConfig, isSuccess: appSuccess, isFetchedAfterMount: appFetched } = useAppInfo({ fresh: true })
+const appQuery = { data: appConfig, isSuccess: appSuccess, isFetchedAfterMount: appFetched }
 
-// The user-editable text/select fields are SEEDED ONCE on first load. Reseeding on
-// every query emission would clobber unsaved edits, because toggleOcr's onSuccess
-// invalidates the app-info key and the ensuing refetch re-fires this watcher. Only the
-// OCR toggle deliberately reconciles from the server on every emission — it has no
-// Save button and relies on the refetch to confirm the persisted state (and the
-// error path restores it). maxUploadSize is read-only (env-driven), so it can seed
-// with the text fields on first load.
-let seeded = false
+// Each read replaces only the fields the admin has not changed (useStoredSettings), so the refetch
+// after an OCR toggle or a save keeps unsaved edits. The OCR toggle reconciles from the server on every
+// read: it has no Save button and relies on the refetch to confirm the persisted state (and the error
+// path restores it). maxUploadSize is read-only (env-driven).
+const generalSettings = useStoredSettings({
+  query: appQuery,
+  read: (config: AppInfo) => ({
+    language: config.default_language || 'eng',
+    tagSearchMode: config.tag_search_mode || 'PREFIX',
+  }),
+  values: general,
+  apply: (changes) => {
+    if (changes.language !== undefined) defaultLanguage.value = changes.language
+    if (changes.tagSearchMode !== undefined) tagSearchMode.value = changes.tagSearchMode
+  },
+  onStored: (stored) => leaveGuard?.setSaved({ general: stored }),
+})
+const appLoaded = generalSettings.loaded
 watch(appConfig, (config) => {
   if (!config) return
-  if (!seeded) {
-    defaultLanguage.value = config.default_language || 'eng'
-    tagSearchMode.value = config.tag_search_mode || 'PREFIX'
-    maxUploadSize.value = config.max_upload_size || 524288000
-    seeded = true
-  }
+  maxUploadSize.value = config.max_upload_size || 524288000
   ocrEnabled.value = config.ocr_enabled !== false
 }, { immediate: true })
 
@@ -60,19 +77,25 @@ const searchModes = computed(() => [
   { label: t('ui.config.exact_match'), value: 'EXACT' },
 ])
 
+function general() {
+  return { language: defaultLanguage.value, tagSearchMode: tagSearchMode.value }
+}
+
 const { mutate: saveConfig, isPending: saving } = useMutation({
+  onMutate: () => general(),
   mutationFn: () => {
     const params = new URLSearchParams()
     params.set('default_language', defaultLanguage.value)
     params.set('tag_search_mode', tagSearchMode.value)
     return api.post('/app/config', params)
   },
-  onSuccess: () => {
+  onSuccess: (_data, _vars, sent) => {
+    generalSettings.record(sent)
     invalidateAppInfo()
     toast.add({ severity: 'success', summary: t('ui.config.config_saved'), life: 2000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.config.failed_save'), life: 3000 })
+  onError: (error) => {
+    saveFailed(t('ui.config.failed_save'), error)
   },
 })
 
@@ -86,9 +109,9 @@ const { mutate: toggleOcr, isPending: togglingOcr } = useMutation({
     invalidateAppInfo()
     toast.add({ severity: 'success', summary: ocrEnabled.value ? t('ui.config.ocr_enabled') : t('ui.config.ocr_disabled'), life: 2000 })
   },
-  onError: () => {
+  onError: (error) => {
     ocrEnabled.value = !ocrEnabled.value
-    toast.add({ severity: 'error', summary: t('ui.config.ocr_toggle_failed'), life: 3000 })
+    saveFailed(t('ui.config.ocr_toggle_failed'), error)
   },
 })
 
@@ -107,46 +130,72 @@ const smtp = reactive<SmtpConfig>({ hostname: '', port: null, username: '', pass
 // editable). Env-managed fields render disabled — a value typed there would be
 // saved to the DB but silently shadowed by the env var at runtime.
 const smtpEnvManaged = ref<Set<SmtpEnvManagedField>>(new Set())
+const SMTP_ENV_MANAGED_FIELDS: SmtpEnvManagedField[] = ['hostname', 'port', 'username']
 const SMTP_ENV_VAR: Record<SmtpEnvManagedField, string> = {
   hostname: 'DOCS_SMTP_HOSTNAME',
   port: 'DOCS_SMTP_PORT',
   username: 'DOCS_SMTP_USERNAME',
 }
 
-const { data: smtpConfig } = useQuery({
+const { data: smtpConfig, isSuccess: smtpSuccess, isFetchedAfterMount: smtpFetched } = useQuery({
   queryKey: ['smtp-config'],
   queryFn: () => getSmtpConfig(),
+  refetchOnMount: 'always',
 })
 
-let smtpSeeded = false
-watch(smtpConfig, (config) => {
-  if (!config || smtpSeeded) return
-  smtpEnvManaged.value = smtpEnvManagedFields(config)
-  smtp.hostname = config.hostname ?? ''
-  smtp.port = config.port ?? null
-  smtp.username = config.username ?? ''
-  smtp.from = config.from ?? ''
-  smtp.password = ''
-  smtpSeeded = true
-}, { immediate: true })
+const smtpSettings = useStoredSettings({
+  query: { data: smtpConfig, isSuccess: smtpSuccess, isFetchedAfterMount: smtpFetched },
+  read: (config: SmtpConfig) => ({
+    hostname: config.hostname ?? '',
+    port: config.port ?? null,
+    username: config.username ?? '',
+    password: '',
+    from: config.from ?? '',
+  }),
+  values: () => ({ ...smtp }),
+  apply: (changes) => Object.assign(smtp, changes),
+  onStored: (stored) => leaveGuard?.setSaved({ smtp: stored }),
+})
+const smtpLoaded = smtpSettings.loaded
+watch(smtpConfig, (config) => config && (smtpEnvManaged.value = smtpEnvManagedFields(config)), { immediate: true })
+
+// The server keeps these when they are sent empty, so the form leaves them out then.
+const SMTP_KEEP_ON_EMPTY = ['hostname', 'port', 'username', 'from'] as const
+const SMTP_LABELS: Record<(typeof SMTP_KEEP_ON_EMPTY)[number], string> = {
+  hostname: 'ui.smtp.hostname',
+  port: 'ui.smtp.port',
+  username: 'ui.smtp.username',
+  from: 'ui.smtp.from',
+}
+
+// Never POST an env-managed field: its input is disabled/blank, and the value shown to the admin is
+// the env var's, not whatever might linger in the DB.
+function smtpPayload(): SmtpConfig {
+  const payload: SmtpConfig = { ...smtp }
+  for (const field of smtpEnvManaged.value) {
+    delete payload[field]
+  }
+  return payload
+}
 
 const { mutate: saveSmtp, isPending: savingSmtp } = useMutation({
-  mutationFn: () => {
-    // Never POST an env-managed field: its input is disabled/blank, and the value
-    // shown to the admin is the env var's, not whatever might linger in the DB.
-    const payload: SmtpConfig = { ...smtp }
-    for (const field of smtpEnvManaged.value) {
-      delete payload[field]
-    }
-    return saveSmtpConfig(payload)
-  },
-  onSuccess: () => {
+  // Without the password: what a save remembers must not keep a secret.
+  onMutate: () => ({ ...smtpPayload(), password: '' }),
+  mutationFn: () => saveSmtpConfig(smtpPayload()),
+  onSuccess: (_data, _vars, sent) => {
     // Clear the just-typed secret so it is not left in memory or re-sent on the next save.
     smtp.password = ''
+    const { stored, kept } = storedAfterSave(smtpSettings.stored(), sent, SMTP_KEEP_ON_EMPTY)
+    smtpSettings.record({ ...stored, password: '' })
+    // An emptied field the server kept shows its stored value again, rather than claiming it was emptied.
+    if (isNewShell && kept.length > 0) {
+      for (const key of kept) Object.assign(smtp, { [key]: stored[key] })
+      keptNote(kept.map((key) => t(SMTP_LABELS[key as keyof typeof SMTP_LABELS])))
+    }
     toast.add({ severity: 'success', summary: t('ui.smtp.saved'), life: 2000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.smtp.failed_save'), life: 3000 })
+  onError: (error) => {
+    saveFailed(t('ui.smtp.failed_save'), error)
   },
 })
 
@@ -156,12 +205,22 @@ const { mutate: saveSmtp, isPending: savingSmtp } = useMutation({
 // invalidation-triggered refetch does not clobber unsaved edits.
 const MAX_FOOTER_LINKS = 5
 const footerLinks = ref<FooterLink[]>([])
-let footerSeeded = false
-watch(appConfig, (config) => {
-  if (!config || footerSeeded) return
-  footerLinks.value = (config.footer_links ?? []).map((l) => ({ label: l.label, url: l.url }))
-  footerSeeded = true
-}, { immediate: true })
+function footer() {
+  return footerLinks.value.map((l) => ({ label: l.label, url: l.url }))
+}
+const footerSettings = useStoredSettings({
+  query: appQuery,
+  read: (config: AppInfo) => ({ links: (config.footer_links ?? []).map((l) => ({ label: l.label, url: l.url })) }),
+  values: () => ({ links: footer() }),
+  apply: (changes) => {
+    if (changes.links) footerLinks.value = changes.links.map((l) => ({ ...l }))
+  },
+  onStored: (stored) => leaveGuard?.setSaved({ footer: stored.links }),
+})
+// The list is stored whole, so an edit made before the fresh read would send the old list back over
+// rows changed or added elsewhere. The new shell keeps it locked until then; the old shell keeps how it
+// looks while loading.
+const footerLocked = computed(() => isNewShell && !footerSettings.loaded.value)
 
 function addFooterLink() {
   if (footerLinks.value.length >= MAX_FOOTER_LINKS) return
@@ -172,6 +231,7 @@ function removeFooterLink(index: number) {
 }
 
 const { mutate: saveFooter, isPending: savingFooter } = useMutation({
+  onMutate: () => footer(),
   // Persist only fully-filled rows so a half-typed row does not trip server validation;
   // an all-empty list clears the config.
   mutationFn: () =>
@@ -180,14 +240,22 @@ const { mutate: saveFooter, isPending: savingFooter } = useMutation({
         .map((l) => ({ label: l.label.trim(), url: l.url.trim() }))
         .filter((l) => l.label !== '' || l.url !== ''),
     ),
-  onSuccess: () => {
+  onSuccess: (_data, _vars, sent) => {
+    footerSettings.record({ links: sent })
     invalidateAppInfo()
     toast.add({ severity: 'success', summary: t('ui.config.footer_links_saved'), life: 2000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.config.footer_links_failed'), life: 3000 })
+  onError: (error) => {
+    saveFailed(t('ui.config.footer_links_failed'), error)
   },
 })
+
+if (isNewShell) {
+  leaveGuard = useLeaveGuard({
+    values: () => ({ general: general(), smtp: { ...smtp }, footer: footer() }),
+    running: () => saving.value || savingSmtp.value || savingFooter.value,
+  })
+}
 
 const reindexing = ref(false)
 const cleaningStorage = ref(false)
@@ -281,7 +349,8 @@ function handleReindex() {
         <div class="read-only-value">{{ formatFileSize(maxUploadSize) }}</div>
         <small class="field-hint">{{ t('ui.config.max_upload_env_hint', { env: 'DOCS_MAX_UPLOAD_SIZE' }) }}</small>
       </div>
-      <Button :label="t('save')" icon="pi pi-check" :loading="saving" @click="saveConfig()" />
+      <!-- In the new shell a card is saved only once its settings are read; before, it would send its defaults over them. -->
+      <Button :label="t('save')" icon="pi pi-check" :loading="saving" :disabled="isNewShell && !appLoaded" @click="saveConfig()" />
     </template></Card>
 
     <Card class="mb-4" style="max-width: 520px"><template #content>
@@ -289,8 +358,10 @@ function handleReindex() {
       <p class="section-hint">
         {{ t('ui.config.ocr_hint', { brand: brandName }) }}
       </p>
+      <p v-if="isNewShell" class="section-hint">{{ t('ui.settings.applies_at_once') }}</p>
       <div class="ocr-toggle">
         <ToggleSwitch
+          :ariaLabel="t('ui.config.ocr_title')"
           :modelValue="ocrEnabled"
           @update:modelValue="handleOcrToggle"
           :disabled="togglingOcr"
@@ -326,7 +397,7 @@ function handleReindex() {
         <Password inputId="smtp-password" v-model="smtp.password" :feedback="false" toggleMask :inputProps="{ autocomplete: 'new-password', name: 'smtp-password' }" :placeholder="t('ui.smtp.password_keep')" inputClass="w-full" class="w-full" />
         <small class="field-hint">{{ t('ui.smtp.password_keep') }}</small>
       </div>
-      <Button :label="t('save')" icon="pi pi-check" :loading="savingSmtp" @click="saveSmtp()" />
+      <Button :label="t('save')" icon="pi pi-check" :loading="savingSmtp" :disabled="isNewShell && !smtpLoaded" @click="saveSmtp()" />
     </template></Card>
 
     <Card class="mb-4" style="max-width: 520px"><template #content>
@@ -338,18 +409,21 @@ function handleReindex() {
           :placeholder="t('ui.config.footer_links_label')"
           :maxlength="40"
           class="footer-link-label"
+          :disabled="footerLocked"
         />
         <InputText
           v-model="link.url"
           :placeholder="t('ui.config.footer_links_url')"
           :maxlength="500"
           class="footer-link-url"
+          :disabled="footerLocked"
         />
         <Button
           icon="pi pi-trash"
           severity="danger"
           text
           :aria-label="t('ui.config.footer_links_remove')"
+          :disabled="footerLocked"
           @click="removeFooterLink(index)"
         />
       </div>
@@ -362,10 +436,10 @@ function handleReindex() {
           icon="pi pi-plus"
           severity="secondary"
           outlined
-          :disabled="footerLinks.length >= MAX_FOOTER_LINKS"
+          :disabled="footerLocked || footerLinks.length >= MAX_FOOTER_LINKS"
           @click="addFooterLink"
         />
-        <Button :label="t('save')" icon="pi pi-check" :loading="savingFooter" @click="saveFooter()" />
+        <Button :label="t('save')" icon="pi pi-check" :loading="savingFooter" :disabled="footerLocked" @click="saveFooter()" />
       </div>
     </template></Card>
 

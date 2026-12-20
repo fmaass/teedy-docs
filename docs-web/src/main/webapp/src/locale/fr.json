@@ -584,7 +584,9 @@
       "tag_icons_hint": "Ne s’applique qu’à cet appareil.",
       "new_shell": "Nouvelle interface (aperçu)",
       "new_shell_hint": "Ne s’applique qu’à ce navigateur. La page est rechargée et ce qui n’est pas enregistré est perdu.",
-      "new_shell_failed": "Le choix n’a pas pu être enregistré dans ce navigateur. Rien n’a changé."
+      "new_shell_failed": "Le choix n’a pas pu être enregistré dans ce navigateur. Rien n’a changé.",
+      "tag_icons_shown": "Les icônes des étiquettes sont affichées",
+      "tag_icons_hidden": "Les icônes des étiquettes sont masquées"
     },
     "default_password_banner": {
       "title": "Mot de passe administrateur par défaut utilisé",
@@ -1070,7 +1072,11 @@
       "js_saved": "JavaScript personnalisé enregistré",
       "js_failed": "Impossible d'enregistrer le JavaScript personnalisé",
       "js_confirm_header": "Enregistrer le JavaScript personnalisé ?",
-      "js_confirm": "Ce code s'exécutera pour chaque utilisateur de cette instance, au sein de sa session. L'enregistrer ?"
+      "js_confirm": "Ce code s'exécutera pour chaque utilisateur de cette instance, au sein de sa session. L'enregistrer ?",
+      "reset_confirm_header": "Réinitialiser l'image",
+      "reset_confirm_logo": "Supprimer le logo téléversé et afficher de nouveau celui fourni ?",
+      "reset_confirm_background": "Supprimer l'arrière-plan de connexion téléversé et afficher de nouveau celui fourni ?",
+      "reset_confirm_favicon": "Supprimer le favicon téléversé et afficher de nouveau celui fourni ?"
     },
     "smtp": {
       "title": "E-mail (SMTP)",
@@ -1246,7 +1252,9 @@
           "monitoring": "Inspecter le journal du serveur et l'état d'exécution.",
           "about": "Version installée, nouveautés et informations pour signaler un bug."
         }
-      }
+      },
+      "applies_at_once": "Les modifications ici prennent effet immédiatement.",
+      "kept_stored": "Ces champs ne peuvent pas être vidés ici et gardent leur valeur enregistrée : {fields}"
     },
     "date": "Date",
     "user": "Utilisateur",

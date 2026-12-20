@@ -10,8 +10,13 @@ import InputText from 'primevue/inputtext'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
 import { useToast } from 'primevue/usetoast'
+import { useLeaveGuard } from '../../composables/useLeaveGuard'
+import { pageShell } from '../../shellPreference'
+import { useSaveFailure } from '../../composables/useSaveFailure'
+import { useStoredSettings } from '../../composables/useStoredSettings'
 
 const { t } = useI18n()
+const saveFailed = useSaveFailure()
 const toast = useToast()
 
 const form = reactive<OidcConfig>({
@@ -34,34 +39,44 @@ const form = reactive<OidcConfig>({
 
 const sources = ref<Record<string, OidcSource>>({})
 
-const { data: oidcConfig, isLoading, refetch } = useQuery({
+// The new shell asks before unsaved settings are left; the old shell keeps its behaviour. Created once
+// the form exists, and told what is stored whenever that is learnt.
+let leaveGuard: ReturnType<typeof useLeaveGuard> | undefined
+const isNewShell = pageShell() === 'new'
+
+const { data: oidcConfig, isLoading, isSuccess, isFetchedAfterMount, refetch } = useQuery({
   queryKey: ['oidc-config'],
   queryFn: () => getOidcConfig(),
+  refetchOnMount: 'always',
 })
 
-// Seed the form once from the server. The client secret is write-only: never populate it from
-// the server; keep it blank and let client_secret_set drive the "leave blank to keep" affordance.
-let seeded = false
-watch(oidcConfig, (config) => {
-  if (!config || seeded) return
-  form.enabled = config.enabled === true
-  form.issuer = config.issuer ?? ''
-  form.client_id = config.client_id ?? ''
-  form.client_secret = ''
-  form.client_secret_set = config.client_secret_set ?? false
-  form.client_secret_reset = false
-  form.redirect_uri = config.redirect_uri ?? ''
-  form.scope = config.scope || 'openid profile email'
-  form.authorization_endpoint = config.authorization_endpoint ?? ''
-  form.token_endpoint = config.token_endpoint ?? ''
-  form.jwks_uri = config.jwks_uri ?? ''
-  form.userinfo_endpoint = config.userinfo_endpoint ?? ''
-  form.username_claim = config.username_claim || 'preferred_username'
-  form.email_claim = config.email_claim || 'email'
-  form.username_verbatim = config.username_verbatim === true
-  sources.value = config.sources ?? {}
-  seeded = true
-}, { immediate: true })
+// The client secret is write-only: never populate it from the server; keep it blank and let
+// client_secret_set drive the "leave blank to keep" affordance.
+const settings = useStoredSettings({
+  query: { data: oidcConfig, isSuccess, isFetchedAfterMount },
+  read: (config: OidcConfig): OidcConfig => ({
+    enabled: config.enabled === true,
+    issuer: config.issuer ?? '',
+    client_id: config.client_id ?? '',
+    client_secret: '',
+    client_secret_set: config.client_secret_set ?? false,
+    client_secret_reset: false,
+    redirect_uri: config.redirect_uri ?? '',
+    scope: config.scope || 'openid profile email',
+    authorization_endpoint: config.authorization_endpoint ?? '',
+    token_endpoint: config.token_endpoint ?? '',
+    jwks_uri: config.jwks_uri ?? '',
+    userinfo_endpoint: config.userinfo_endpoint ?? '',
+    username_claim: config.username_claim || 'preferred_username',
+    email_claim: config.email_claim || 'email',
+    username_verbatim: config.username_verbatim === true,
+  }),
+  values: () => ({ ...form }),
+  apply: (changes) => Object.assign(form, changes),
+  onStored: (stored) => leaveGuard?.setSaved(stored),
+})
+const loaded = settings.loaded
+watch(oidcConfig, (config) => (sources.value = config?.sources ?? {}), { immediate: true })
 
 const fieldErrors = ref<Set<string>>(new Set())
 
@@ -77,22 +92,39 @@ function isFromEnv(key: string): boolean {
 }
 
 const { mutate: save, isPending: saving } = useMutation({
+  // Without the secret: what a save remembers must not keep it.
+  onMutate: () => ({ values: { ...form, client_secret: '' }, secretSent: form.client_secret !== '' }),
+  // A secret typed after Clear stored secret replaces the pending reset: saveOidcConfig sends one or the
+  // other, never both, and the stored flag below follows the same rule.
   mutationFn: () => saveOidcConfig({ ...form }),
-  onSuccess: () => {
+  onSuccess: (_data, _vars, { values, secretSent }) => {
+    const before = settings.stored()
+    // Switched off, only that is sent: the server keeps the provider as it was.
+    const stored = values.enabled
+      ? {
+          ...values,
+          client_secret_reset: false,
+          client_secret_set: secretSent || (!values.client_secret_reset && before.client_secret_set),
+        }
+      : { ...before, enabled: false }
     // Never keep the entered secret in the reactive form after a successful save: it would be
-    // revealable via the toggle and resent verbatim on the next save. Clear it and re-seed from
-    // the server so client_secret_set drives the masked "leave blank to keep" placeholder again.
+    // revealable via the toggle and resent verbatim on the next save.
     form.client_secret = ''
     form.client_secret_reset = false
-    // A save may flip a field's source to db; re-seed from the refreshed server config.
-    seeded = false
-    refetch()
+    form.client_secret_set = stored.client_secret_set
+    // The fields of a switched-off provider show what is stored, not an edit that was not sent.
+    if (!values.enabled) Object.assign(form, stored)
+    settings.record(stored)
+    // A save may flip a field's source to db; the refreshed read brings the stored values in.
+    void refetch()
     toast.add({ severity: 'success', summary: t('ui.oidc.config_saved'), life: 2000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.oidc.failed_save'), life: 3000 })
+  onError: (error) => {
+    saveFailed(t('ui.oidc.failed_save'), error)
   },
 })
+
+if (isNewShell) leaveGuard = useLeaveGuard({ values: () => ({ ...form }), running: () => saving.value })
 
 function onSave() {
   const errors = validateOidcConfig({ ...form })
@@ -119,7 +151,7 @@ function resetSecret() {
 
     <Card class="mb-4" style="max-width: 620px"><template #content>
       <div class="enable-toggle">
-        <ToggleSwitch v-model="form.enabled" inputId="oidc-enabled" :disabled="isLoading" />
+        <ToggleSwitch v-model="form.enabled" inputId="oidc-enabled" :ariaLabel="t('ui.oidc.title')" :disabled="isLoading" />
         <span>{{ form.enabled ? t('ui.oidc.enabled') : t('ui.oidc.disabled') }}</span>
       </div>
 
@@ -216,7 +248,8 @@ function resetSecret() {
         </div>
       </template>
 
-      <Button class="save-btn" :label="t('save')" icon="pi pi-check" :loading="saving" @click="onSave" />
+      <!-- Saved before its settings are read, the form would send its defaults over them. -->
+      <Button class="save-btn" :label="t('save')" icon="pi pi-check" :loading="saving" :disabled="!loaded" @click="onSave" />
     </template></Card>
   </div>
 </template>

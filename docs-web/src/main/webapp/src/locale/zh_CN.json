@@ -584,7 +584,9 @@
       "tag_icons_hint": "仅适用于此设备。",
       "new_shell": "新界面（预览版）",
       "new_shell_hint": "仅适用于此浏览器。页面将重新加载，未保存的内容会丢失。",
-      "new_shell_failed": "无法在此浏览器中保存该选择。未做任何更改。"
+      "new_shell_failed": "无法在此浏览器中保存该选择。未做任何更改。",
+      "tag_icons_shown": "已显示标签图标",
+      "tag_icons_hidden": "已隐藏标签图标"
     },
     "default_password_banner": {
       "title": "正在使用默认管理员密码",
@@ -1070,7 +1072,11 @@
       "js_saved": "自定义 JavaScript 已保存",
       "js_failed": "无法保存自定义 JavaScript",
       "js_confirm_header": "保存自定义 JavaScript？",
-      "js_confirm": "此代码将在本实例每位用户的会话中运行。要保存吗？"
+      "js_confirm": "此代码将在本实例每位用户的会话中运行。要保存吗？",
+      "reset_confirm_header": "重置图片",
+      "reset_confirm_logo": "删除已上传的徽标并重新显示内置徽标？",
+      "reset_confirm_background": "删除已上传的登录背景并重新显示内置背景？",
+      "reset_confirm_favicon": "删除已上传的网站图标并重新显示内置图标？"
     },
     "smtp": {
       "title": "电子邮件（SMTP）",
@@ -1246,7 +1252,9 @@
           "monitoring": "检查服务器日志和运行时健康状况。",
           "about": "已安装的版本、新功能以及报告问题所需的信息。"
         }
-      }
+      },
+      "applies_at_once": "此处的更改会立即生效。",
+      "kept_stored": "这些字段无法在此清空，将保留已保存的值：{fields}"
     },
     "date": "日期",
     "user": "用户",

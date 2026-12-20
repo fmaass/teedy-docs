@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createI18n } from 'vue-i18n'
 import PrimeVue from 'primevue/config'
 import ToastService from 'primevue/toastservice'
+import ConfirmationService from 'primevue/confirmationservice'
 import Toast from 'primevue/toast'
 import en from '../../locale/en.json'
 import type { UserInfo } from '../../api/user'
@@ -34,7 +35,7 @@ async function open() {
   const i18n = createI18n({ legacy: false, locale: 'en', fallbackLocale: 'en', messages: { en } })
   wrapper = mount(
     { components: { SettingsAccount, Toast }, template: '<Toast /><SettingsAccount />' },
-    { attachTo: document.body, global: { plugins: [i18n, PrimeVue, ToastService] } },
+    { attachTo: document.body, global: { plugins: [i18n, PrimeVue, ToastService, ConfirmationService] } },
   )
   await flushPromises()
   http.get.mockClear()

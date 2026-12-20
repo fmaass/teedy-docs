@@ -584,7 +584,9 @@
       "tag_icons_hint": "Vale solo per questo dispositivo.",
       "new_shell": "Nuova interfaccia (anteprima)",
       "new_shell_hint": "Vale solo per questo browser. La pagina viene ricaricata e ciò che non è stato salvato va perso.",
-      "new_shell_failed": "Impossibile salvare la scelta in questo browser. Non è cambiato nulla."
+      "new_shell_failed": "Impossibile salvare la scelta in questo browser. Non è cambiato nulla.",
+      "tag_icons_shown": "Le icone dei tag sono visibili",
+      "tag_icons_hidden": "Le icone dei tag sono nascoste"
     },
     "default_password_banner": {
       "title": "Password amministratore predefinita in uso",
@@ -1070,7 +1072,11 @@
       "js_saved": "JavaScript personalizzato salvato",
       "js_failed": "Impossibile salvare il JavaScript personalizzato",
       "js_confirm_header": "Salvare il JavaScript personalizzato?",
-      "js_confirm": "Questo codice verrà eseguito per ogni utente di questa istanza, all'interno della sua sessione. Salvarlo?"
+      "js_confirm": "Questo codice verrà eseguito per ogni utente di questa istanza, all'interno della sua sessione. Salvarlo?",
+      "reset_confirm_header": "Ripristina immagine",
+      "reset_confirm_logo": "Rimuovere il logo caricato e mostrare di nuovo quello incluso?",
+      "reset_confirm_background": "Rimuovere lo sfondo di accesso caricato e mostrare di nuovo quello incluso?",
+      "reset_confirm_favicon": "Rimuovere la favicon caricata e mostrare di nuovo quella inclusa?"
     },
     "smtp": {
       "title": "Email (SMTP)",
@@ -1246,7 +1252,9 @@
           "monitoring": "Ispeziona il log del server e lo stato di runtime.",
           "about": "Versione installata, novità e dati per segnalare un bug."
         }
-      }
+      },
+      "applies_at_once": "Le modifiche qui hanno effetto subito.",
+      "kept_stored": "Questi campi non si possono svuotare qui e mantengono il valore salvato: {fields}"
     },
     "date": "Data",
     "user": "Utente",

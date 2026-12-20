@@ -584,7 +584,9 @@
       "tag_icons_hint": "Dotyczy tylko tego urządzenia.",
       "new_shell": "Nowy interfejs (wersja zapoznawcza)",
       "new_shell_hint": "Dotyczy tylko tej przeglądarki. Strona zostanie przeładowana, a niezapisane dane przepadną.",
-      "new_shell_failed": "Nie udało się zapisać wyboru w tej przeglądarce. Nic się nie zmieniło."
+      "new_shell_failed": "Nie udało się zapisać wyboru w tej przeglądarce. Nic się nie zmieniło.",
+      "tag_icons_shown": "Ikony tagów są widoczne",
+      "tag_icons_hidden": "Ikony tagów są ukryte"
     },
     "default_password_banner": {
       "title": "Używane jest domyślne hasło administratora",
@@ -1070,7 +1072,11 @@
       "js_saved": "Własny JavaScript zapisany",
       "js_failed": "Nie udało się zapisać własnego JavaScriptu",
       "js_confirm_header": "Zapisać własny JavaScript?",
-      "js_confirm": "Ten kod będzie wykonywany u każdego użytkownika tej instancji, w ramach jego sesji. Zapisać?"
+      "js_confirm": "Ten kod będzie wykonywany u każdego użytkownika tej instancji, w ramach jego sesji. Zapisać?",
+      "reset_confirm_header": "Przywróć obraz",
+      "reset_confirm_logo": "Usunąć przesłane logo i znowu pokazać dołączone?",
+      "reset_confirm_background": "Usunąć przesłane tło logowania i znowu pokazać dołączone?",
+      "reset_confirm_favicon": "Usunąć przesłaną favikonę i znowu pokazać dołączoną?"
     },
     "smtp": {
       "title": "E-mail (SMTP)",
@@ -1246,7 +1252,9 @@
           "monitoring": "Sprawdź dziennik serwera i kondycję środowiska uruchomieniowego.",
           "about": "Zainstalowana wersja, nowości i dane do zgłoszenia błędu."
         }
-      }
+      },
+      "applies_at_once": "Zmiany tutaj działają od razu.",
+      "kept_stored": "Tych pól nie można tutaj wyczyścić, zachowują zapisaną wartość: {fields}"
     },
     "date": "Data",
     "user": "Użytkownik",

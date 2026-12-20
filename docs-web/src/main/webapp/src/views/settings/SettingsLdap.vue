@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, computed, watch } from 'vue'
+import { reactive, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useMutation } from '@tanstack/vue-query'
 import { getLdapConfig, saveLdapConfig, type LdapConfig } from '../../api/ldap'
@@ -11,8 +11,13 @@ import InputNumber from 'primevue/inputnumber'
 import Password from 'primevue/password'
 import Button from 'primevue/button'
 import { useToast } from 'primevue/usetoast'
+import { useLeaveGuard } from '../../composables/useLeaveGuard'
+import { pageShell } from '../../shellPreference'
+import { useSaveFailure } from '../../composables/useSaveFailure'
+import { useStoredSettings } from '../../composables/useStoredSettings'
 
 const { t } = useI18n()
+const saveFailed = useSaveFailure()
 const toast = useToast()
 
 const form = reactive<LdapConfig>({
@@ -29,33 +34,37 @@ const form = reactive<LdapConfig>({
   default_storage: 104857600,
 })
 
-const { data: ldapConfig, isLoading } = useQuery({
+// The new shell asks before unsaved settings are left; the old shell keeps its behaviour. Created once
+// the form exists, and told what is stored whenever that is learnt.
+let leaveGuard: ReturnType<typeof useLeaveGuard> | undefined
+const isNewShell = pageShell() === 'new'
+
+const DEFAULTS = { ...form }
+
+const { data: ldapConfig, isLoading, isSuccess, isFetchedAfterMount } = useQuery({
   queryKey: ['ldap-config'],
   queryFn: () => getLdapConfig(),
+  refetchOnMount: 'always',
 })
 
-// Seed the form once from the server. #83: the backend returns every non-secret field
-// whenever it exists in T_CONFIG, INDEPENDENT of `enabled` (a disabled-but-previously-configured
-// setup keeps its values), so seed each field whenever it is present rather than gating on
-// `enabled`. A never-configured install omits the fields, so the template defaults stand.
-let seeded = false
-watch(ldapConfig, (config) => {
-  if (!config || seeded) return
-  form.enabled = config.enabled === true
-  if (config.host !== undefined) form.host = config.host ?? ''
-  if (config.port !== undefined) form.port = config.port ?? 389
-  if (config.usessl !== undefined) form.usessl = config.usessl ?? false
-  if (config.admin_dn !== undefined) form.admin_dn = config.admin_dn ?? ''
-  // The admin bind password is write-only: the GET never returns it. Never populate the
-  // field from the server; keep it blank and let admin_password_set drive the affordance.
-  form.admin_password = ''
-  form.admin_password_set = config.admin_password_set ?? false
-  if (config.base_dn !== undefined) form.base_dn = config.base_dn ?? ''
-  if (config.filter !== undefined) form.filter = config.filter ?? form.filter
-  if (config.default_email !== undefined) form.default_email = config.default_email ?? ''
-  if (config.default_storage !== undefined) form.default_storage = config.default_storage ?? form.default_storage
-  seeded = true
-}, { immediate: true })
+// #83: the backend returns every non-secret field whenever it exists in T_CONFIG, INDEPENDENT of
+// `enabled` (a disabled-but-previously-configured setup keeps its values). A never-configured install
+// omits the fields, so the defaults stand. The admin bind password is write-only: the GET never returns
+// it, so the field stays blank and admin_password_set drives the affordance.
+const settings = useStoredSettings({
+  query: { data: ldapConfig, isSuccess, isFetchedAfterMount },
+  read: (config: LdapConfig) => ({
+    ...DEFAULTS,
+    ...Object.fromEntries(Object.entries(config).filter(([key, value]) => key in DEFAULTS && value != null)),
+    enabled: config.enabled === true,
+    admin_password: '',
+    admin_password_set: config.admin_password_set ?? false,
+  }),
+  values: () => ({ ...form }),
+  apply: (changes) => Object.assign(form, changes),
+  onStored: (stored) => leaveGuard?.setSaved(stored),
+})
+const loaded = settings.loaded
 
 const fieldErrors = ref<Set<string>>(new Set())
 
@@ -64,14 +73,28 @@ const storageMb = computed(() =>
 )
 
 const { mutate: save, isPending: saving } = useMutation({
+  // Without the bind password: what a save remembers must not keep a secret.
+  onMutate: () => ({ values: { ...form, admin_password: '' }, passwordSent: form.admin_password !== '' }),
   mutationFn: () => saveLdapConfig({ ...form }),
-  onSuccess: () => {
+  onSuccess: (_data, _vars, { values, passwordSent }) => {
+    const before = settings.stored()
+    // Switched off, only that is sent: the server keeps the connection as it was.
+    const stored = values.enabled
+      ? { ...values, admin_password_set: before.admin_password_set || passwordSent }
+      : { ...before, enabled: false }
+    settings.record(stored)
+    // The connection of a switched-off directory is the stored one, not an edit that was not sent.
+    if (!values.enabled) Object.assign(form, stored)
+    // The new shell also empties the sent password, which the old shell keeps in the field.
+    else if (isNewShell) Object.assign(form, { admin_password: '', admin_password_set: stored.admin_password_set })
     toast.add({ severity: 'success', summary: t('ui.ldap.config_saved'), life: 2000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.ldap.failed_save'), life: 3000 })
+  onError: (error) => {
+    saveFailed(t('ui.ldap.failed_save'), error)
   },
 })
+
+if (isNewShell) leaveGuard = useLeaveGuard({ values: () => ({ ...form }), running: () => saving.value })
 
 function onSave() {
   const errors = validateLdapConfig({ ...form })
@@ -91,7 +114,7 @@ function onSave() {
 
     <Card class="mb-4" style="max-width: 560px"><template #content>
       <div class="enable-toggle">
-        <ToggleSwitch v-model="form.enabled" inputId="ldap-enabled" :disabled="isLoading" />
+        <ToggleSwitch v-model="form.enabled" inputId="ldap-enabled" :ariaLabel="t('ui.ldap.title')" :disabled="isLoading" />
         <span>{{ form.enabled ? t('ui.ldap.enabled') : t('ui.ldap.disabled') }}</span>
       </div>
 
@@ -110,8 +133,8 @@ function onSave() {
 
         <div class="form-field">
           <div class="ssl-toggle">
-            <ToggleSwitch v-model="form.usessl" inputId="ldap-ssl" />
-            <span>{{ t('ui.ldap.usessl') }}</span>
+            <ToggleSwitch v-model="form.usessl" inputId="ldap-ssl" ariaLabelledby="ldap-ssl-label" />
+            <span id="ldap-ssl-label">{{ t('ui.ldap.usessl') }}</span>
           </div>
         </div>
 
@@ -157,7 +180,8 @@ function onSave() {
         </div>
       </template>
 
-      <Button class="save-btn" :label="t('save')" icon="pi pi-check" :loading="saving" @click="onSave" />
+      <!-- Saved before its settings are read, the form would send its defaults over them. -->
+      <Button class="save-btn" :label="t('save')" icon="pi pi-check" :loading="saving" :disabled="!loaded" @click="onSave" />
     </template></Card>
   </div>
 </template>

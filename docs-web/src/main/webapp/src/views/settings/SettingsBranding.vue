@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMutation, useQuery } from '@tanstack/vue-query'
 import {
   getTheme,
+  type ThemeConfig,
   getThemeScript,
   saveTheme,
   saveThemeStylesheet,
@@ -18,6 +19,10 @@ import { queryKeys } from '../../api/queryKeys'
 import { useInvalidateTheme } from '../../composables/useThemeBranding'
 import { teedyPrimary } from '../../theme/primary'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
+import { useLeaveGuard } from '../../composables/useLeaveGuard'
+import { pageShell } from '../../shellPreference'
+import { useSaveFailure } from '../../composables/useSaveFailure'
+import { useStoredSettings } from '../../composables/useStoredSettings'
 import InputText from 'primevue/inputtext'
 import Textarea from 'primevue/textarea'
 import ColorPicker from 'primevue/colorpicker'
@@ -37,9 +42,15 @@ import { useToast } from 'primevue/usetoast'
 // an empty box genuinely means "reset this".
 
 const { t } = useI18n()
+const saveFailed = useSaveFailure()
 const toast = useToast()
 const { confirmDanger } = useConfirmDanger()
 const invalidateTheme = useInvalidateTheme()
+// The new shell asks before unsaved cards are left and before an image is reset. The old shell keeps
+// its behaviour.
+const isNewShell = pageShell() === 'new'
+// Created once every card's values exist; each card reports what is stored as it learns it.
+let leaveGuard: ReturnType<typeof useLeaveGuard> | undefined
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 const IMAGE_TYPES: ThemeImageType[] = ['logo', 'background', 'favicon']
@@ -55,16 +66,19 @@ const NAVBAR_COLOR_SAMPLE = '#ffffff'
 // Display only: the v-model stays empty, so "empty means reset" is unchanged.
 const BRAND_COLOR_SAMPLE = teedyPrimary['500']
 
-const { data: theme } = useQuery({
+// Read again on every visit: the cached theme may be older than what another tab stored since.
+const { data: theme, isSuccess: themeSuccess, isFetchedAfterMount: themeFetched } = useQuery({
   queryKey: queryKeys.theme(),
   queryFn: () => getTheme(),
   staleTime: Infinity,
+  refetchOnMount: 'always',
 })
 
-const { data: scriptSource, refetch: refetchScript } = useQuery({
+const { data: scriptSource, isSuccess: scriptSuccess, isFetchedAfterMount: scriptFetched, refetch: refetchScript } = useQuery({
   queryKey: queryKeys.themeScript(),
   queryFn: () => getThemeScript(),
   staleTime: Infinity,
+  refetchOnMount: 'always',
 })
 
 const appName = ref('')
@@ -73,25 +87,40 @@ const mainColor = ref('')
 const customCss = ref('')
 const customJs = ref('')
 
-// Seeded ONCE. Every save invalidates the shared theme query so the live branding follows, and
-// that refetch re-fires this watcher — reseeding on each emission would wipe whatever the admin
-// has typed since.
-let seeded = false
-watch(theme, (config) => {
-  if (!config || seeded) return
-  appName.value = config.name ?? ''
-  navbarColor.value = config.color ?? ''
-  mainColor.value = config.main_color ?? ''
-  customCss.value = config.css ?? ''
-  seeded = true
-}, { immediate: true })
-
-let scriptSeeded = false
-watch(scriptSource, (source) => {
-  if (source === undefined || scriptSeeded) return
-  customJs.value = source
-  scriptSeeded = true
-}, { immediate: true })
+// Every save invalidates the shared theme query so the live branding follows; each read replaces only
+// the fields the admin has not changed since (useStoredSettings), so it keeps what was typed.
+const themeQuery = { data: theme, isSuccess: themeSuccess, isFetchedAfterMount: themeFetched }
+const identitySettings = useStoredSettings({
+  query: themeQuery,
+  read: (config: ThemeConfig) => ({ name: config.name ?? '', color: config.color ?? '', mainColor: config.main_color ?? '' }),
+  values: identity,
+  apply: (changes) => {
+    if (changes.name !== undefined) appName.value = changes.name
+    if (changes.color !== undefined) navbarColor.value = changes.color
+    if (changes.mainColor !== undefined) mainColor.value = changes.mainColor
+  },
+  onStored: (stored) => leaveGuard?.setSaved({ identity: stored }),
+})
+const cssSettings = useStoredSettings({
+  query: themeQuery,
+  read: (config: ThemeConfig) => ({ css: config.css ?? '' }),
+  values: () => ({ css: customCss.value }),
+  apply: (changes) => {
+    if (changes.css !== undefined) customCss.value = changes.css
+  },
+  onStored: (stored) => leaveGuard?.setSaved({ css: stored.css }),
+})
+const jsSettings = useStoredSettings({
+  query: { data: scriptSource, isSuccess: scriptSuccess, isFetchedAfterMount: scriptFetched },
+  read: (source: string) => ({ js: source }),
+  values: () => ({ js: customJs.value }),
+  apply: (changes) => {
+    if (changes.js !== undefined) customJs.value = changes.js
+  },
+  onStored: (stored) => leaveGuard?.setSaved({ js: stored.js }),
+})
+const themeLoaded = identitySettings.loaded
+const scriptLoaded = jsSettings.loaded
 
 /**
  * PrimeVue's ColorPicker speaks bare hex ("336699"); the app and the API speak "#336699". These
@@ -117,7 +146,12 @@ const identityError = computed(() => {
   return ''
 })
 
+function identity() {
+  return { name: appName.value, color: navbarColor.value, mainColor: mainColor.value }
+}
+
 const { mutate: saveIdentity, isPending: savingIdentity } = useMutation({
+  onMutate: () => identity(),
   // All three go over the wire on every save, including as empty strings: an empty box is a
   // deliberate reset, and the endpoint's absent=preserve rule protects everything NOT listed here
   // (the custom CSS above all).
@@ -126,12 +160,13 @@ const { mutate: saveIdentity, isPending: savingIdentity } = useMutation({
     color: navbarColor.value.trim(),
     main_color: mainColor.value.trim(),
   }),
-  onSuccess: async () => {
+  onSuccess: async (_data, _vars, sent) => {
+    identitySettings.record(sent)
     await invalidateTheme()
     toast.add({ severity: 'success', summary: t('ui.branding.saved'), life: 2000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.branding.failed_save'), life: 3000 })
+  onError: (error) => {
+    saveFailed(t('ui.branding.failed_save'), error)
   },
 })
 
@@ -144,27 +179,31 @@ function submitIdentity() {
 }
 
 const { mutate: saveCss, isPending: savingCss } = useMutation({
+  onMutate: () => customCss.value,
   mutationFn: () => (customCss.value.trim() ? saveThemeStylesheet(customCss.value) : deleteThemeStylesheet()),
-  onSuccess: async () => {
+  onSuccess: async (_data, _vars, sent) => {
+    cssSettings.record({ css: sent })
     // The refetch this triggers carries the new stylesheet_version, which is what makes the
     // injected <link> re-fetch the compiled stylesheet.
     await invalidateTheme()
     toast.add({ severity: 'success', summary: t('ui.branding.css_saved'), life: 2000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.branding.css_failed'), life: 3000 })
+  onError: (error) => {
+    saveFailed(t('ui.branding.css_failed'), error)
   },
 })
 
 const { mutate: saveJs, isPending: savingJs } = useMutation({
+  onMutate: () => customJs.value,
   mutationFn: () => (customJs.value.trim() ? saveThemeScript(customJs.value) : deleteThemeScript()),
-  onSuccess: async () => {
+  onSuccess: async (_data, _vars, sent) => {
+    jsSettings.record({ js: sent })
     await invalidateTheme()
     await refetchScript()
     toast.add({ severity: 'success', summary: t('ui.branding.js_saved'), life: 2000 })
   },
-  onError: () => {
-    toast.add({ severity: 'error', summary: t('ui.branding.js_failed'), life: 3000 })
+  onError: (error) => {
+    saveFailed(t('ui.branding.js_failed'), error)
   },
 })
 
@@ -234,8 +273,8 @@ async function onImagePicked(event: Event) {
     await uploadThemeImage(type, file)
     await invalidateTheme()
     toast.add({ severity: 'success', summary: t('ui.branding.image_saved'), life: 2000 })
-  } catch {
-    toast.add({ severity: 'error', summary: t('ui.branding.image_failed'), life: 3000 })
+  } catch (error) {
+    saveFailed(t('ui.branding.image_failed'), error)
   } finally {
     busyImageType.value = null
   }
@@ -247,11 +286,41 @@ async function resetImage(type: ThemeImageType) {
     await deleteThemeImage(type)
     await invalidateTheme()
     toast.add({ severity: 'success', summary: t('ui.branding.image_reset'), life: 2000 })
-  } catch {
-    toast.add({ severity: 'error', summary: t('ui.branding.image_failed'), life: 3000 })
+  } catch (error) {
+    saveFailed(t('ui.branding.image_failed'), error)
   } finally {
     busyImageType.value = null
   }
+}
+
+function resetQuestion(type: ThemeImageType): string {
+  if (type === 'logo') return t('ui.branding.reset_confirm_logo')
+  if (type === 'background') return t('ui.branding.reset_confirm_background')
+  return t('ui.branding.reset_confirm_favicon')
+}
+
+// A reset deletes the uploaded file, which cannot be had back from here.
+function askResetImage(type: ThemeImageType) {
+  if (!isNewShell) {
+    resetImage(type)
+    return
+  }
+  confirmDanger({
+    header: t('ui.branding.reset_confirm_header'),
+    message: resetQuestion(type),
+    icon: 'pi pi-exclamation-triangle',
+    acceptLabel: t('ui.branding.reset'),
+    rejectLabel: t('cancel'),
+    defaultFocus: 'reject',
+    accept: () => resetImage(type),
+  })
+}
+
+if (isNewShell) {
+  leaveGuard = useLeaveGuard({
+    values: () => ({ identity: identity(), css: customCss.value, js: customJs.value }),
+    running: () => savingIdentity.value || savingCss.value || savingJs.value,
+  })
 }
 </script>
 
@@ -303,12 +372,14 @@ async function resetImage(type: ThemeImageType) {
       </div>
 
       <Message v-if="identityError" severity="error" :closable="false" class="mb-3">{{ identityError }}</Message>
-      <Button :label="t('save')" icon="pi pi-check" :loading="savingIdentity" @click="submitIdentity" />
+      <!-- Saved before the branding is read, a card would send its empty fields, which reset it. -->
+      <Button :label="t('save')" icon="pi pi-check" :loading="savingIdentity" :disabled="!themeLoaded" @click="submitIdentity" />
     </template></Card>
 
     <Card class="mb-4" style="max-width: 520px"><template #content>
       <h3>{{ t('ui.branding.images') }}</h3>
       <p class="section-hint">{{ t('ui.branding.images_hint') }}</p>
+      <p v-if="isNewShell" class="section-hint">{{ t('ui.settings.applies_at_once') }}</p>
       <div v-for="type in IMAGE_TYPES" :key="type" class="image-row">
         <img :src="imageUrl(type)" :alt="imageLabel(type)" class="image-preview" />
         <span class="image-label">{{ imageLabel(type) }}</span>
@@ -328,7 +399,7 @@ async function resetImage(type: ThemeImageType) {
           text
           :loading="busyImageType === type"
           :aria-label="`${t('ui.branding.reset')} ${imageLabel(type)}`"
-          @click="resetImage(type)"
+          @click="askResetImage(type)"
         />
         <small class="field-hint image-hint">{{ imageHint(type) }}</small>
       </div>
@@ -339,7 +410,7 @@ async function resetImage(type: ThemeImageType) {
       <h3>{{ t('ui.branding.css_title') }}</h3>
       <p class="section-hint">{{ t('ui.branding.css_hint') }}</p>
       <Textarea id="branding-css" v-model="customCss" rows="10" class="w-full code-area" spellcheck="false" />
-      <Button :label="t('save')" icon="pi pi-check" :loading="savingCss" class="mt-3" @click="saveCss()" />
+      <Button :label="t('save')" icon="pi pi-check" :loading="savingCss" :disabled="!themeLoaded" class="mt-3" @click="saveCss()" />
     </template></Card>
 
     <Card class="mb-4 danger-zone" style="max-width: 720px"><template #content>
@@ -349,7 +420,7 @@ async function resetImage(type: ThemeImageType) {
       <Message severity="warn" :closable="false" class="mb-3">{{ t('ui.branding.js_warning') }}</Message>
       <p class="section-hint">{{ t('ui.branding.js_hint') }}</p>
       <Textarea id="branding-js" v-model="customJs" rows="10" class="w-full code-area" spellcheck="false" />
-      <Button :label="t('save')" icon="pi pi-check" severity="danger" :loading="savingJs" class="mt-3" @click="submitJs" />
+      <Button :label="t('save')" icon="pi pi-check" severity="danger" :loading="savingJs" :disabled="!scriptLoaded" class="mt-3" @click="submitJs" />
     </template></Card>
   </div>
 </template>

@@ -584,7 +584,9 @@
       "tag_icons_hint": "僅適用於此裝置。",
       "new_shell": "新介面（預覽版）",
       "new_shell_hint": "僅適用於此瀏覽器。頁面將重新載入，未儲存的內容會遺失。",
-      "new_shell_failed": "無法在此瀏覽器中儲存該選擇。未做任何變更。"
+      "new_shell_failed": "無法在此瀏覽器中儲存該選擇。未做任何變更。",
+      "tag_icons_shown": "已顯示標籤圖示",
+      "tag_icons_hidden": "已隱藏標籤圖示"
     },
     "default_password_banner": {
       "title": "正在使用預設的管理員密碼",
@@ -1070,7 +1072,11 @@
       "js_saved": "自訂 JavaScript 已儲存",
       "js_failed": "無法儲存自訂 JavaScript",
       "js_confirm_header": "要儲存自訂 JavaScript 嗎？",
-      "js_confirm": "此程式碼將在本執行個體每位使用者的工作階段中執行。要儲存嗎？"
+      "js_confirm": "此程式碼將在本執行個體每位使用者的工作階段中執行。要儲存嗎？",
+      "reset_confirm_header": "重設圖片",
+      "reset_confirm_logo": "刪除已上傳的標誌並重新顯示內建標誌？",
+      "reset_confirm_background": "刪除已上傳的登入背景並重新顯示內建背景？",
+      "reset_confirm_favicon": "刪除已上傳的網站圖示並重新顯示內建圖示？"
     },
     "smtp": {
       "title": "電子郵件 (SMTP)",
@@ -1246,7 +1252,9 @@
           "monitoring": "檢查伺服器日誌和執行階段健康狀況。",
           "about": "已安裝的版本、新功能以及回報問題所需的資訊。"
         }
-      }
+      },
+      "applies_at_once": "此處的變更會立即生效。",
+      "kept_stored": "這些欄位無法在此清空，將保留已儲存的值：{fields}"
     },
     "date": "日期",
     "user": "使用者",

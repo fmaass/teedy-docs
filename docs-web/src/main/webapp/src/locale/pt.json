@@ -584,7 +584,9 @@
       "tag_icons_hint": "Aplica-se apenas a este dispositivo.",
       "new_shell": "Nova interface (pré-visualização)",
       "new_shell_hint": "Aplica-se apenas a este navegador. A página é recarregada e perde-se o que não tiver sido guardado.",
-      "new_shell_failed": "Não foi possível guardar a escolha neste navegador. Nada foi alterado."
+      "new_shell_failed": "Não foi possível guardar a escolha neste navegador. Nada foi alterado.",
+      "tag_icons_shown": "Os ícones das etiquetas são mostrados",
+      "tag_icons_hidden": "Os ícones das etiquetas estão ocultos"
     },
     "default_password_banner": {
       "title": "Palavra-passe de administrador predefinida em uso",
@@ -1070,7 +1072,11 @@
       "js_saved": "JavaScript personalizado guardado",
       "js_failed": "Não foi possível guardar o JavaScript personalizado",
       "js_confirm_header": "Guardar o JavaScript personalizado?",
-      "js_confirm": "Este código será executado para todos os utilizadores desta instância, dentro da sessão deles. Guardar?"
+      "js_confirm": "Este código será executado para todos os utilizadores desta instância, dentro da sessão deles. Guardar?",
+      "reset_confirm_header": "Repor imagem",
+      "reset_confirm_logo": "Remover o logótipo carregado e mostrar novamente o incluído?",
+      "reset_confirm_background": "Remover o fundo de início de sessão carregado e mostrar novamente o incluído?",
+      "reset_confirm_favicon": "Remover o favicon carregado e mostrar novamente o incluído?"
     },
     "smtp": {
       "title": "Email (SMTP)",
@@ -1246,7 +1252,9 @@
           "monitoring": "Inspecione o registo do servidor e o estado de execução.",
           "about": "Versão instalada, novidades e dados para reportar um erro."
         }
-      }
+      },
+      "applies_at_once": "As alterações aqui têm efeito imediato.",
+      "kept_stored": "Estes campos não podem ser esvaziados aqui e mantêm o valor guardado: {fields}"
     },
     "date": "Data",
     "user": "Utilizador",

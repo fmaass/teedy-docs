@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, computed, watch } from 'vue'
+import { reactive, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useMutation } from '@tanstack/vue-query'
 import { getInboxConfig, saveInboxConfig, testInbox, type InboxConfig } from '../../api/app'
@@ -14,11 +14,18 @@ import Password from 'primevue/password'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { useToast } from 'primevue/usetoast'
+import { useLeaveGuard } from '../../composables/useLeaveGuard'
+import { pageShell } from '../../shellPreference'
+import { useKeptNote, useSaveFailure } from '../../composables/useSaveFailure'
+import { storedAfterSave, useStoredSettings } from '../../composables/useStoredSettings'
 
 const { t } = useI18n()
+const saveFailed = useSaveFailure()
 const toast = useToast()
 // The page has the name its entry in the navigation has, and that one is new only in the new shell.
 const isRenamed = useSurroundingShell() !== undefined
+const isNewShell = pageShell() === 'new'
+const keptNote = useKeptNote()
 
 // The IMAP password is write-only: the GET never returns it and there is no
 // password_set flag. Keep the field blank and show a "leave blank to keep" hint.
@@ -36,30 +43,59 @@ const form = reactive<InboxConfig>({
   tag: '',
 })
 
-const { data: inboxConfig, isLoading } = useQuery({
+// The new shell asks before unsaved settings are left; the old shell keeps its behaviour. Created once
+// the form exists, and told what is stored whenever that is learnt.
+let leaveGuard: ReturnType<typeof useLeaveGuard> | undefined
+
+const { data: inboxConfig, isLoading, isSuccess, isFetchedAfterMount } = useQuery({
   queryKey: ['inbox-config'],
   queryFn: () => getInboxConfig(),
+  refetchOnMount: 'always',
 })
 
-let seeded = false
-watch(inboxConfig, (config) => {
-  if (!config || seeded) return
-  form.enabled = config.enabled === true
-  form.autoTagsEnabled = config.autoTagsEnabled === true
-  form.deleteImported = config.deleteImported === true
-  form.emlAttach = config.emlAttach === true
-  form.starttls = config.starttls !== false
-  form.hostname = config.hostname ?? ''
-  form.port = config.port ?? 993
-  form.username = config.username ?? ''
-  form.password = ''
-  form.folder = config.folder ?? 'INBOX'
-  form.tag = config.tag ?? ''
-  seeded = true
-}, { immediate: true })
+// The server keeps these when they are sent empty, so the form leaves them out then.
+const KEEP_ON_EMPTY = ['hostname', 'port', 'username', 'folder'] as const
+const LABELS: Record<(typeof KEEP_ON_EMPTY)[number], string> = {
+  hostname: 'ui.inbox.hostname',
+  port: 'ui.inbox.port',
+  username: 'ui.inbox.username',
+  folder: 'ui.inbox.folder',
+}
+
+const settings = useStoredSettings({
+  query: { data: inboxConfig, isSuccess, isFetchedAfterMount },
+  read: (config: InboxConfig): InboxConfig => ({
+    enabled: config.enabled === true,
+    autoTagsEnabled: config.autoTagsEnabled === true,
+    deleteImported: config.deleteImported === true,
+    emlAttach: config.emlAttach === true,
+    starttls: config.starttls !== false,
+    hostname: config.hostname ?? '',
+    port: config.port ?? 993,
+    username: config.username ?? '',
+    password: '',
+    folder: config.folder ?? 'INBOX',
+    tag: config.tag ?? '',
+  }),
+  values: () => ({ ...form }),
+  apply: (changes) => Object.assign(form, changes),
+  onStored: (stored) => leaveGuard?.setSaved(stored),
+})
+const loaded = settings.loaded
 
 const { mutateAsync: saveAsync, isPending: saving } = useMutation({
+  // Without the password: what a save remembers must not keep a secret.
+  onMutate: () => ({ ...form, password: '' }),
   mutationFn: () => saveInboxConfig({ ...form }),
+  onSuccess: (_data, _vars, sent) => {
+    const { stored, kept } = storedAfterSave(settings.stored(), sent, KEEP_ON_EMPTY)
+    settings.record(stored)
+    // An emptied field the server kept shows its stored value again, rather than claiming it was emptied.
+    if (isNewShell && kept.length > 0) {
+      mutateSilently(() => Object.assign(form, Object.fromEntries(kept.map((key) => [key, stored[key]]))))
+      keptNote(kept.map((key) => t(LABELS[key as keyof typeof LABELS])))
+    }
+  },
 })
 
 const testing = ref(false)
@@ -69,8 +105,14 @@ const testing = ref(false)
 const { testCount, testError, clear: clearTestResult, setCount, setError, mutateSilently } =
   useInboxTestResult(form)
 
+// The password field is emptied after a save, which keeps the stored one.
+const clearSavedPassword = () =>
+  mutateSilently(() => {
+    form.password = ''
+  })
+
 const saveAndTestDisabled = computed(() =>
-  isSaveAndTestDisabled({ saving: saving.value, testing: testing.value, enabled: form.enabled }),
+  !loaded.value || isSaveAndTestDisabled({ saving: saving.value, testing: testing.value, enabled: form.enabled }),
 )
 
 // Plain "Save" (no test) — always available so a disabled inbox can still be
@@ -80,10 +122,10 @@ async function onSave() {
   clearTestResult()
   try {
     await saveAsync()
-    await mutateSilently(() => { form.password = '' })
+    await clearSavedPassword()
     toast.add({ severity: 'success', summary: t('ui.inbox.saved'), life: 2000 })
-  } catch {
-    toast.add({ severity: 'error', summary: t('ui.inbox.failed_save'), life: 3000 })
+  } catch (error) {
+    saveFailed(t('ui.inbox.failed_save'), error)
   }
 }
 
@@ -95,21 +137,24 @@ async function onSaveAndTest() {
   testing.value = true
   try {
     const result = await runSaveThenTest(() => saveAsync(), () => testInbox())
-    await mutateSilently(() => { form.password = '' })
+    await clearSavedPassword()
     setCount(result.count)
     toast.add({ severity: 'success', summary: t('ui.inbox.saved'), life: 2000 })
   } catch (e) {
     const step = e instanceof SaveThenTestError ? e.step : 'test'
     setError(step)
-    toast.add({
-      severity: 'error',
-      summary: step === 'save' ? t('ui.inbox.failed_save') : t('ui.inbox.test_failed'),
-      life: 3000,
-    })
+    // The settings were stored before the test failed, the password among them.
+    if (step === 'test' && isNewShell) await clearSavedPassword()
+    saveFailed(
+      step === 'save' ? t('ui.inbox.failed_save') : t('ui.inbox.test_failed'),
+      e instanceof SaveThenTestError ? e.cause : e,
+    )
   } finally {
     testing.value = false
   }
 }
+
+if (isNewShell) leaveGuard = useLeaveGuard({ values: () => ({ ...form }), running: () => saving.value || testing.value })
 </script>
 
 <template>
@@ -119,7 +164,12 @@ async function onSaveAndTest() {
 
     <Card class="mb-4" style="max-width: 560px"><template #content>
       <div class="enable-toggle">
-        <ToggleSwitch v-model="form.enabled" inputId="inbox-enabled" :disabled="isLoading" />
+        <ToggleSwitch
+          v-model="form.enabled"
+          inputId="inbox-enabled"
+          :ariaLabel="isRenamed ? t('ui.mail_import.title') : t('ui.inbox.title')"
+          :disabled="isLoading"
+        />
         <span v-if="isRenamed">{{ form.enabled ? t('ui.mail_import.enabled') : t('ui.mail_import.disabled') }}</span>
         <span v-else>{{ form.enabled ? t('ui.inbox.enabled') : t('ui.inbox.disabled') }}</span>
       </div>
@@ -137,8 +187,8 @@ async function onSaveAndTest() {
 
         <div class="form-field">
           <div class="inline-toggle">
-            <ToggleSwitch v-model="form.starttls" inputId="inbox-starttls" />
-            <span>{{ t('ui.inbox.starttls') }}</span>
+            <ToggleSwitch v-model="form.starttls" inputId="inbox-starttls" ariaLabelledby="inbox-starttls-label" />
+            <span id="inbox-starttls-label">{{ t('ui.inbox.starttls') }}</span>
           </div>
         </div>
 
@@ -167,31 +217,32 @@ async function onSaveAndTest() {
 
         <div class="form-field">
           <div class="inline-toggle">
-            <ToggleSwitch v-model="form.autoTagsEnabled" inputId="inbox-auto-tags" />
-            <span>{{ t('ui.inbox.auto_tags') }}</span>
+            <ToggleSwitch v-model="form.autoTagsEnabled" inputId="inbox-auto-tags" ariaLabelledby="inbox-auto-tags-label" />
+            <span id="inbox-auto-tags-label">{{ t('ui.inbox.auto_tags') }}</span>
           </div>
           <small class="field-hint">{{ t('ui.inbox.auto_tags_hint') }}</small>
         </div>
 
         <div class="form-field">
           <div class="inline-toggle">
-            <ToggleSwitch v-model="form.deleteImported" inputId="inbox-delete-imported" />
-            <span>{{ t('ui.inbox.delete_imported') }}</span>
+            <ToggleSwitch v-model="form.deleteImported" inputId="inbox-delete-imported" ariaLabelledby="inbox-delete-imported-label" />
+            <span id="inbox-delete-imported-label">{{ t('ui.inbox.delete_imported') }}</span>
           </div>
           <small class="field-hint">{{ t('ui.inbox.delete_imported_hint') }}</small>
         </div>
 
         <div class="form-field">
           <div class="inline-toggle">
-            <ToggleSwitch v-model="form.emlAttach" inputId="inbox-eml-attach" />
-            <span>{{ t('ui.inbox.eml_attach') }}</span>
+            <ToggleSwitch v-model="form.emlAttach" inputId="inbox-eml-attach" ariaLabelledby="inbox-eml-attach-label" />
+            <span id="inbox-eml-attach-label">{{ t('ui.inbox.eml_attach') }}</span>
           </div>
           <small class="field-hint">{{ t('ui.inbox.eml_attach_hint') }}</small>
         </div>
       </template>
 
       <div class="actions">
-        <Button :label="t('save')" icon="pi pi-check" :loading="saving && !testing" @click="onSave" />
+        <!-- Saved before its settings are read, the form would send its defaults over them. -->
+        <Button :label="t('save')" icon="pi pi-check" :loading="saving && !testing" :disabled="!loaded" @click="onSave" />
         <Button
           :label="t('ui.inbox.save_and_test')"
           icon="pi pi-play"

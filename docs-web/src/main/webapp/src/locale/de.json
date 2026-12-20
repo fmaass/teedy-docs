@@ -584,7 +584,9 @@
       "tag_icons_hint": "Gilt nur für dieses Gerät.",
       "new_shell": "Neue Oberfläche (Vorschau)",
       "new_shell_hint": "Gilt nur für diesen Browser. Die Seite wird neu geladen, nicht Gespeichertes geht verloren.",
-      "new_shell_failed": "Die Auswahl konnte in diesem Browser nicht gespeichert werden. Es hat sich nichts geändert."
+      "new_shell_failed": "Die Auswahl konnte in diesem Browser nicht gespeichert werden. Es hat sich nichts geändert.",
+      "tag_icons_shown": "Tag-Symbole werden angezeigt",
+      "tag_icons_hidden": "Tag-Symbole werden ausgeblendet"
     },
     "default_password_banner": {
       "title": "Standard-Administratorpasswort in Verwendung",
@@ -1070,7 +1072,11 @@
       "js_saved": "Eigenes JavaScript gespeichert",
       "js_failed": "Eigenes JavaScript konnte nicht gespeichert werden",
       "js_confirm_header": "Eigenes JavaScript speichern?",
-      "js_confirm": "Dieser Code wird für jeden Benutzer dieser Instanz innerhalb seiner Sitzung ausgeführt. Speichern?"
+      "js_confirm": "Dieser Code wird für jeden Benutzer dieser Instanz innerhalb seiner Sitzung ausgeführt. Speichern?",
+      "reset_confirm_header": "Bild zurücksetzen",
+      "reset_confirm_logo": "Das hochgeladene Logo entfernen und wieder das mitgelieferte zeigen?",
+      "reset_confirm_background": "Den hochgeladenen Anmeldehintergrund entfernen und wieder den mitgelieferten zeigen?",
+      "reset_confirm_favicon": "Das hochgeladene Favicon entfernen und wieder das mitgelieferte zeigen?"
     },
     "smtp": {
       "title": "E-Mail (SMTP)",
@@ -1246,7 +1252,9 @@
           "monitoring": "Server-Protokoll und Laufzeitzustand einsehen.",
           "about": "Installierte Version, Neuerungen und Angaben für einen Fehlerbericht."
         }
-      }
+      },
+      "applies_at_once": "Änderungen hier gelten sofort.",
+      "kept_stored": "Diese Felder lassen sich hier nicht leeren und behalten ihren gespeicherten Wert: {fields}"
     },
     "date": "Datum",
     "user": "Benutzer",

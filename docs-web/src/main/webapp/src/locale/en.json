@@ -584,7 +584,9 @@
       "tag_icons_hint": "Applies to this device only.",
       "new_shell": "New interface (preview)",
       "new_shell_hint": "Applies to this browser only. The page reloads, and anything not yet saved is lost.",
-      "new_shell_failed": "The choice could not be saved in this browser. Nothing has changed."
+      "new_shell_failed": "The choice could not be saved in this browser. Nothing has changed.",
+      "tag_icons_shown": "Tag icons are shown",
+      "tag_icons_hidden": "Tag icons are hidden"
     },
     "default_password_banner": {
       "title": "Default admin password in use",
@@ -1070,7 +1072,11 @@
       "js_saved": "Custom JavaScript saved",
       "js_failed": "Could not save the custom JavaScript",
       "js_confirm_header": "Save custom JavaScript?",
-      "js_confirm": "This code will run for every user of this instance, within their session. Save it?"
+      "js_confirm": "This code will run for every user of this instance, within their session. Save it?",
+      "reset_confirm_header": "Reset image",
+      "reset_confirm_logo": "Remove the uploaded logo and show the bundled one again?",
+      "reset_confirm_background": "Remove the uploaded login background and show the bundled one again?",
+      "reset_confirm_favicon": "Remove the uploaded favicon and show the bundled one again?"
     },
     "smtp": {
       "title": "Email (SMTP)",
@@ -1246,7 +1252,9 @@
           "monitoring": "Inspect the server log and runtime health.",
           "about": "Installed version, what's new and details for a bug report."
         }
-      }
+      },
+      "applies_at_once": "Changes here take effect at once.",
+      "kept_stored": "These fields cannot be emptied here and keep their stored value: {fields}"
     },
     "date": "Date",
     "user": "User",

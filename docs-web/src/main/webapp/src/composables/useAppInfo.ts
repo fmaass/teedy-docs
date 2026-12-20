@@ -15,11 +15,13 @@ import { queryKeys } from '../api/queryKeys'
  * app info rarely changes within a session and is refetched explicitly on config
  * mutations.
  */
-export function useAppInfo() {
+/** `fresh` reads it again whenever the caller mounts: a page that edits it must not start from the cache. */
+export function useAppInfo(options: { fresh?: boolean } = {}) {
   return useQuery<AppInfo>({
     queryKey: queryKeys.app(),
     queryFn: () => getAppInfo(),
     staleTime: Infinity,
+    ...(options.fresh ? { refetchOnMount: 'always' as const } : {}),
   })
 }
 

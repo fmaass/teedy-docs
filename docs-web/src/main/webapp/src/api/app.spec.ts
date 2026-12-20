@@ -218,6 +218,13 @@ describe('inbox config api', () => {
     expect(params.get('tag')).toBe('scanned')
   })
 
+  it('saveInboxConfig sends an empty tag, which clears the stored one, and omits an absent tag', async () => {
+    await saveInboxConfig({ enabled: true, autoTagsEnabled: false, deleteImported: false, starttls: true, tag: '' })
+    expect((clientMock.post.mock.calls[0][1] as URLSearchParams).get('tag')).toBe('')
+    await saveInboxConfig({ enabled: true, autoTagsEnabled: false, deleteImported: false, starttls: true })
+    expect((clientMock.post.mock.calls[1][1] as URLSearchParams).has('tag')).toBe(false)
+  })
+
   it('saveInboxConfig sends a non-empty password', async () => {
     await saveInboxConfig({ enabled: true, autoTagsEnabled: false, deleteImported: false, starttls: true, password: 'pw' })
     const params = clientMock.post.mock.calls[0][1] as URLSearchParams

@@ -53,7 +53,13 @@ test.describe('LDAP settings persistence (#83)', () => {
     // 2. Disable LDAP (only 'enabled' is persisted false; the connection settings remain stored).
     await page.locator('#ldap-enabled').click()
     await expect(page.locator('#ldap-host')).toHaveCount(0)
+    // The toast of the first save may still be on screen, so it proves nothing about this one. The
+    // reload has to wait for this very request, or it cuts the save off.
+    const disabled = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && /\/api\/app\/config_ldap$/.test(r.url()),
+    )
     await page.getByRole('button', { name: 'Save', exact: true }).click()
+    expect((await disabled).ok(), 'the disabled configuration is saved').toBe(true)
     await expect(page.getByText('LDAP configuration saved').first()).toBeVisible()
 
     // 3. FULL page reload → brand-new SPA (fresh QueryClient + a fresh SettingsLdap mount that
