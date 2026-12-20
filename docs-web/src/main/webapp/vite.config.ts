@@ -3,23 +3,26 @@ import vue from '@vitejs/plugin-vue'
 import { resolve, join } from 'path'
 import { readdirSync, readFileSync } from 'fs'
 import { answerFixture } from './src/dev/component-gallery/fixtureApi'
-import { PDFJS_WASM_DIR, PDFJS_STANDARD_FONTS_DIR } from './src/utils/pdfjsAssets'
+import { PDFJS_WASM_DIR, PDFJS_STANDARD_FONTS_DIR, PDFJS_CMAPS_DIR } from './src/utils/pdfjsAssets'
 
 // pdf.js fetches these at render time instead of bundling them (see src/utils/pdfjsAssets.ts),
 // so nothing in the module graph references them and Rollup would never emit them on its own.
 // From wasm/ only the JPEG 2000 and JBIG2/CCITT decoders (WebAssembly plus the JS fallback pdf.js
 // loads when WebAssembly is unavailable) and their licences ship: quickjs-eval is the sandbox for
 // in-document JavaScript, which Teedy never enables, and qcms_bg.wasm (ICC colour) is only
-// used when pdf.js fetches from its worker, which it does not without a cMapUrl.
+// used when pdf.js fetches from its worker, which pdfjsAssetOptions turns off.
 const PDFJS_SHIPPED = [
   { from: 'wasm', to: PDFJS_WASM_DIR, keep: /^(LICENSE_(PDFJS_)?)?(openjpeg|jbig2)/i },
   { from: 'standard_fonts', to: PDFJS_STANDARD_FONTS_DIR, keep: /./ },
+  { from: 'cmaps', to: PDFJS_CMAPS_DIR, keep: /./ },
 ]
-// A pdfjs-dist upgrade that renames or drops these would otherwise ship pages that render white.
+// A pdfjs-dist upgrade that renames or drops these would otherwise ship pages that render white
+// or without their text.
 const PDFJS_REQUIRED = [
   PDFJS_WASM_DIR + 'openjpeg.wasm',
   PDFJS_WASM_DIR + 'jbig2.wasm',
   PDFJS_STANDARD_FONTS_DIR + 'LiberationSans-Regular.ttf',
+  PDFJS_CMAPS_DIR + 'Adobe-Japan1-UCS2.bcmap',
 ]
 const PDFJS_CONTENT_TYPES: Record<string, string> = {
   '.wasm': 'application/wasm',

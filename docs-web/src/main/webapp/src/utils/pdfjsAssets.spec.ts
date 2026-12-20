@@ -8,6 +8,9 @@ describe('pdfjsAssetOptions', () => {
     expect(pdfjsAssetOptions('https://dms.example/')).toEqual({
       wasmUrl: 'https://dms.example/pdfjs/wasm/',
       standardFontDataUrl: 'https://dms.example/pdfjs/standard_fonts/',
+      cMapUrl: 'https://dms.example/pdfjs/cmaps/',
+      cMapPacked: true,
+      useWorkerFetch: false,
     })
   })
 
@@ -15,6 +18,9 @@ describe('pdfjsAssetOptions', () => {
     expect(pdfjsAssetOptions('https://example.org/teedy/')).toEqual({
       wasmUrl: 'https://example.org/teedy/pdfjs/wasm/',
       standardFontDataUrl: 'https://example.org/teedy/pdfjs/standard_fonts/',
+      cMapUrl: 'https://example.org/teedy/pdfjs/cmaps/',
+      cMapPacked: true,
+      useWorkerFetch: false,
     })
   })
 
@@ -22,6 +28,9 @@ describe('pdfjsAssetOptions', () => {
     expect(pdfjsAssetOptions('https://example.org/teedy/#/share/doc-1/share-1')).toEqual({
       wasmUrl: 'https://example.org/teedy/pdfjs/wasm/',
       standardFontDataUrl: 'https://example.org/teedy/pdfjs/standard_fonts/',
+      cMapUrl: 'https://example.org/teedy/pdfjs/cmaps/',
+      cMapPacked: true,
+      useWorkerFetch: false,
     })
   })
 
@@ -30,6 +39,9 @@ describe('pdfjsAssetOptions', () => {
     expect(pdfjsAssetOptions()).toEqual({
       wasmUrl: 'http://localhost:3000/pdfjs/wasm/',
       standardFontDataUrl: 'http://localhost:3000/pdfjs/standard_fonts/',
+      cMapUrl: 'http://localhost:3000/pdfjs/cmaps/',
+      cMapPacked: true,
+      useWorkerFetch: false,
     })
   })
 })

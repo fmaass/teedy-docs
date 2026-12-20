@@ -621,6 +621,9 @@ describe('PdfViewer image decoders (#340)', () => {
       data: expect.any(ArrayBuffer),
       wasmUrl: 'http://localhost:3000/pdfjs/wasm/',
       standardFontDataUrl: 'http://localhost:3000/pdfjs/standard_fonts/',
+      cMapUrl: 'http://localhost:3000/pdfjs/cmaps/',
+      cMapPacked: true,
+      useWorkerFetch: false,
     })
   })
 })

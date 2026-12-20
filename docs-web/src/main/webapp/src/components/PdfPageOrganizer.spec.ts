@@ -128,6 +128,9 @@ describe('PdfPageOrganizer', () => {
       url: 'api/file/f1/data',
       wasmUrl: 'http://localhost:3000/pdfjs/wasm/',
       standardFontDataUrl: 'http://localhost:3000/pdfjs/standard_fonts/',
+      cMapUrl: 'http://localhost:3000/pdfjs/cmaps/',
+      cMapPacked: true,
+      useWorkerFetch: false,
     })
     expect(sources(wrapper)).toEqual(['0', '1', '2'])
     expect(wrapper.findAll('.thumb').map((t) => t.attributes('data-position'))).toEqual(['1', '2', '3'])
