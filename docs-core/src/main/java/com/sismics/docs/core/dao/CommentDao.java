@@ -2,6 +2,7 @@ package com.sismics.docs.core.dao;
 
 import com.sismics.docs.core.constant.AuditLogType;
 import com.sismics.docs.core.dao.dto.CommentDto;
+import com.sismics.docs.core.event.DocumentReindexAsyncEvent;
 import com.sismics.docs.core.model.jpa.Comment;
 import com.sismics.docs.core.util.AuditLogUtil;
 import com.sismics.util.context.ThreadLocalContext;
@@ -11,8 +12,11 @@ import jakarta.persistence.NoResultException;
 import jakarta.persistence.Query;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -39,6 +43,8 @@ public class CommentDao {
         
         // Create audit log
         AuditLogUtil.create(comment, AuditLogType.CREATE, userId);
+
+        reindexDocument(comment);
         
         return comment.getId();
     }
@@ -70,6 +76,8 @@ public class CommentDao {
         // Create audit log
         AuditLogUtil.create(commentDb, AuditLogType.UPDATE, userId);
 
+        reindexDocument(commentDb);
+
         return commentDb;
     }
 
@@ -93,6 +101,18 @@ public class CommentDao {
 
         // Create audit log
         AuditLogUtil.create(commentDb, AuditLogType.DELETE, userId);
+
+        reindexDocument(commentDb);
+    }
+
+    /**
+     * Comments are searched through the index entry of their document, which has to follow once the change
+     * is committed.
+     *
+     * @param comment Changed comment
+     */
+    private static void reindexDocument(Comment comment) {
+        ThreadLocalContext.get().addAsyncEvent(new DocumentReindexAsyncEvent(List.of(comment.getDocumentId()), false));
     }
     
     /**
@@ -112,6 +132,28 @@ public class CommentDao {
         }
     }
     
+    /**
+     * Get the contents of the active comments on several documents.
+     *
+     * @param documentIds Document IDs
+     * @return Comment contents by document ID, without the documents that have no comment
+     */
+    public Map<String, List<String>> getContentsByDocumentIds(Collection<String> documentIds) {
+        Map<String, List<String>> contentMap = new HashMap<>();
+        if (documentIds.isEmpty()) {
+            return contentMap;
+        }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        List<Object[]> l = em.createQuery("select c.documentId, c.content from Comment c"
+                        + " where c.documentId in :documentIds and c.deleteDate is null order by c.createDate, c.id", Object[].class)
+                .setParameter("documentIds", documentIds)
+                .getResultList();
+        for (Object[] o : l) {
+            contentMap.computeIfAbsent((String) o[0], id -> new ArrayList<>()).add((String) o[1]);
+        }
+        return contentMap;
+    }
+
     /**
      * Get all comments on a document.
      * 

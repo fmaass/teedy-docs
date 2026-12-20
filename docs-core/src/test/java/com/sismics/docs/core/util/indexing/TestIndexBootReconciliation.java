@@ -5,14 +5,19 @@ import com.google.common.eventbus.EventBus;
 import com.google.common.eventbus.Subscribe;
 import com.sismics.BaseTest;
 import com.sismics.docs.core.constant.ConfigType;
+import com.sismics.docs.core.dao.CommentDao;
 import com.sismics.docs.core.dao.DocumentDao;
+import com.sismics.docs.core.dao.FileDao;
+import com.sismics.docs.core.dao.TagDao;
 import com.sismics.docs.core.dao.UserDao;
 import com.sismics.docs.core.dao.criteria.DocumentCriteria;
 import com.sismics.docs.core.dao.dto.DocumentDto;
 import com.sismics.docs.core.event.RebuildIndexAsyncEvent;
 import com.sismics.docs.core.model.context.AppContext;
+import com.sismics.docs.core.model.jpa.Comment;
 import com.sismics.docs.core.model.jpa.Document;
 import com.sismics.docs.core.model.jpa.File;
+import com.sismics.docs.core.model.jpa.Tag;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.docs.core.util.jpa.PaginatedList;
@@ -22,6 +27,18 @@ import com.sismics.util.context.ThreadLocalContext;
 import com.sismics.util.jpa.EMF;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
+import org.apache.log4j.AppenderSkeleton;
+import org.apache.log4j.Level;
+import org.apache.log4j.Logger;
+import org.apache.log4j.spi.LoggingEvent;
+import org.apache.lucene.analysis.standard.StandardAnalyzer;
+import org.apache.lucene.document.Field.Store;
+import org.apache.lucene.document.StringField;
+import org.apache.lucene.document.TextField;
+import org.apache.lucene.index.IndexWriter;
+import org.apache.lucene.index.IndexWriterConfig;
+import org.apache.lucene.store.Directory;
+import org.apache.lucene.store.NIOFSDirectory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,9 +50,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
@@ -295,6 +315,281 @@ public class TestIndexBootReconciliation extends BaseTest {
         }
     }
 
+    /**
+     * The upgrade: an index written before comments were indexed, without a format version or with another one,
+     * is rebuilt exactly once. Further starts schedule nothing and write nothing.
+     */
+    @Test
+    public void anOutdatedIndexIsRebuiltOnce() throws Exception {
+        for (String oldVersion : new String[]{null, "0"}) {
+            String title = uniqueTerm();
+            String comment = uniqueTerm();
+            String tagName = uniqueTerm().substring(0, 36);
+            String documentId = seedDocument(title);
+            seedCommentAndTag(documentId, comment, tagName);
+            useLuceneStorage("FILE");
+            writeLegacyIndex(documentId, title, oldVersion);
+
+            AtomicInteger rebuilds = countRebuildsOnTheRealBus();
+            bootAppContext();
+            Assertions.assertEquals(1, rebuilds.get(), "version " + oldVersion + " must schedule one rebuild");
+            Assertions.assertEquals(1, search(comment).size(), "the existing comment must be found");
+            Assertions.assertEquals(1, search(tagName).size(), "the existing tag name must be found");
+            shutDownAppContext();
+
+            assertRestartLeavesTheIndexAlone();
+        }
+    }
+
+    /** A rebuild that was scheduled but never ran, or stopped half way, is scheduled again by the next start. */
+    @Test
+    public void anInterruptedRebuildIsScheduledAgain() throws Exception {
+        String title = uniqueTerm();
+        String documentId = seedDocument(title);
+        useLuceneStorage("FILE");
+        writeLegacyIndex(documentId, title, null);
+
+        AtomicInteger scheduled = countRebuildsOnACountingOnlyBus();
+        bootAppContext();
+        Assertions.assertEquals(1, scheduled.get());
+        // Half way: cleared and partly filled
+        inTransaction(() -> {
+            AppContext.getInstance().getIndexingHandler().clearIndex();
+            return AppContext.getInstance().getIndexingHandler()
+                    .createDocuments(List.of(new DocumentDao().getById(documentId)));
+        });
+        shutDownAppContext();
+
+        AtomicInteger rebuilds = countRebuildsOnTheRealBus();
+        bootAppContext();
+        Assertions.assertEquals(1, rebuilds.get(), "the interrupted rebuild must be scheduled again");
+        shutDownAppContext();
+        assertRestartLeavesTheIndexAlone();
+    }
+
+    /**
+     * A server that stops during the rebuild, at whatever point: as long as a document or a file is still to be
+     * written, the index on disk must not carry the current version, or the rest would stay unsearchable for good.
+     *
+     * <p>The stop is the index directory as it is on disk right before a write, which is what the next start
+     * finds. No write fails here, so a version that is recorded early and taken back after an error is caught
+     * too. The files fill more than one page of the rebuild.</p>
+     */
+    @Test
+    public void aStopBeforeAnyWriteOfTheRebuildRepeatsIt() throws Exception {
+        String content = uniqueTerm();
+        String documentId = seedDocument(uniqueTerm());
+        seedFiles(documentId, content, 101);
+        useLuceneStorage("FILE");
+        emptyLuceneDirectory();
+        Path stops = Files.createTempDirectory("index-stops");
+        List<String> stopList = new ArrayList<>();
+        try {
+            // The rebuild starts from a current index, so the version also has to be gone in time
+            bootAppContext();
+            AppContext appContext = AppContext.getInstance();
+            Field handlerField = appContextField("indexingHandler");
+            Object handler = handlerField.get(appContext);
+            handlerField.set(appContext, java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[]{IndexingHandler.class}, (proxy, method, args) -> {
+                        if (List.of("createDocuments", "createFiles").contains(method.getName())
+                                && !((List<?>) args[0]).isEmpty()) {
+                            String stop = stopList.size() + "-" + method.getName();
+                            copyDirectory(DirectoryUtil.getLuceneDirectory(), stops.resolve(stop));
+                            stopList.add(stop);
+                        }
+                        return method.invoke(handler, args);
+                    }));
+            appContext.getAsyncEventBus().post(new RebuildIndexAsyncEvent());
+            shutDownAppContext();
+            assertRestartLeavesTheIndexAlone();
+            Assertions.assertTrue(stopList.stream().anyMatch(stop -> stop.endsWith("createDocuments")),
+                    "precondition: documents were written: " + stopList);
+            Assertions.assertTrue(stopList.stream().filter(stop -> stop.endsWith("createFiles")).count() >= 2,
+                    "precondition: the files were written in several pages: " + stopList);
+
+            for (String stop : stopList) {
+                emptyLuceneDirectory();
+                copyDirectory(stops.resolve(stop), DirectoryUtil.getLuceneDirectory());
+                AtomicInteger rebuilds = countRebuildsOnTheRealBus();
+                bootAppContext();
+                Assertions.assertEquals(1, rebuilds.get(), "a stop before " + stop + " must repeat the rebuild");
+                Assertions.assertEquals(1, search(content).size(), "and the files must be found: " + stop);
+                shutDownAppContext();
+            }
+        } finally {
+            deleteFiles(documentId);
+            deleteDirectory(stops);
+        }
+    }
+
+    /** The handler logs write errors instead of throwing them: a rebuild with one must not count as complete. */
+    @Test
+    public void aRebuildWithAWriteErrorIsNotComplete() throws Exception {
+        String title = uniqueTerm();
+        seedDocument(title);
+        useLuceneStorage("FILE");
+        emptyLuceneDirectory();
+        bootAppContext();
+        AppContext appContext = AppContext.getInstance();
+        Field handlerField = appContextField("indexingHandler");
+        LuceneIndexingHandler handler = (LuceneIndexingHandler) handlerField.get(appContext);
+        handlerField.set(appContext, java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{IndexingHandler.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("createFiles")) {
+                        // A file without an ID cannot be written
+                        return handler.createFiles(List.of(new File()));
+                    }
+                    return method.invoke(handler, args);
+                }));
+        appContext.getAsyncEventBus().post(new RebuildIndexAsyncEvent());
+        Assertions.assertEquals(1, search(title).size(), "precondition: the rebuild ran");
+        shutDownAppContext();
+
+        AtomicInteger rebuilds = countRebuildsOnTheRealBus();
+        bootAppContext();
+        Assertions.assertEquals(1, rebuilds.get(), "a rebuild that lost an entry must be repeated");
+    }
+
+    /** A new installation starts with a current index, so its first documents do not cause a rebuild. */
+    @Test
+    public void documentsAddedToANewInstallationCauseNoRebuild() throws Exception {
+        useLuceneStorage("FILE");
+        emptyLuceneDirectory();
+        List<String> hidden = softDeleteAllDocuments();
+        try {
+            bootAppContext();
+            String title = uniqueTerm();
+            String documentId = seedDocument(title);
+            inTransaction(() -> {
+                AppContext.getInstance().getIndexingHandler().createDocument(new DocumentDao().getById(documentId));
+                return null;
+            });
+            Assertions.assertEquals(1, search(title).size(), "precondition: the document is indexed");
+            shutDownAppContext();
+            assertRestartLeavesTheIndexAlone();
+        } finally {
+            restoreDocuments(hidden);
+        }
+    }
+
+    /** A version check that fails is logged; the index stays. */
+    @Test
+    public void aFailingVersionCheckKeepsTheIndex() throws Exception {
+        seedDocument(uniqueTerm());
+        useLuceneStorage("FILE");
+        emptyLuceneDirectory();
+        bootAppContext();
+        LuceneIndexingHandler handler = (LuceneIndexingHandler) AppContext.getInstance().getIndexingHandler();
+        shutDownAppContext();
+        byte[] commitBytes = Files.readAllBytes(onlyCommitPoint());
+
+        // The index writer is closed, so reading the index fails
+        List<LoggingEvent> errors = captureHandlerErrors(() -> inTransaction(() -> {
+            handler.reconcileAbsentIndex();
+            return null;
+        }));
+        assertOneErrorWithItsCause(errors);
+        Assertions.assertArrayEquals(commitBytes, Files.readAllBytes(onlyCommitPoint()));
+    }
+
+    /** The same during a real start: the error is logged, the context comes up and the old index serves. */
+    @Test
+    public void aStartSurvivesAFailingVersionCheck() throws Exception {
+        String title = uniqueTerm();
+        String documentId = seedDocument(title);
+        useLuceneStorage("FILE");
+        writeLegacyIndex(documentId, title, null);
+
+        duringStartUpField.set(null, (Runnable) () -> {
+            try {
+                asyncEventBusField.set(AppContext.getInstance(), new EventBus() {
+                    @Override
+                    public void post(Object event) {
+                        if (event instanceof RebuildIndexAsyncEvent) {
+                            throw new IllegalStateException("the event bus is unavailable");
+                        }
+                    }
+                });
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        List<LoggingEvent> errors = captureHandlerErrors(this::bootAppContext);
+        assertOneErrorWithItsCause(errors);
+        Assertions.assertNotNull(AppContext.peekInstance(), "the server must have started");
+        Assertions.assertEquals(1, search(title).size(), "the index must not have been deleted");
+    }
+
+    private static void assertOneErrorWithItsCause(List<LoggingEvent> errors) {
+        Assertions.assertEquals(1, errors.size(), "the failed check must be logged as one error");
+        Assertions.assertNotNull(errors.get(0).getThrowableInformation(), "and the error must carry its cause");
+    }
+
+    private interface ThrowingRunnable {
+        void run() throws Exception;
+    }
+
+    /** Runs the work and returns what the indexing handler logged as an error meanwhile. */
+    private static List<LoggingEvent> captureHandlerErrors(ThrowingRunnable work) throws Exception {
+        List<LoggingEvent> errors = Collections.synchronizedList(new ArrayList<>());
+        AppenderSkeleton appender = new AppenderSkeleton() {
+            @Override
+            protected void append(LoggingEvent event) {
+                if (event.getLevel().isGreaterOrEqual(Level.ERROR)) {
+                    errors.add(event);
+                }
+            }
+
+            @Override
+            public boolean requiresLayout() {
+                return false;
+            }
+
+            @Override
+            public void close() {
+                // Nothing to release
+            }
+        };
+        Logger logger = Logger.getLogger(LuceneIndexingHandler.class);
+        logger.addAppender(appender);
+        try {
+            work.run();
+        } finally {
+            logger.removeAppender(appender);
+        }
+        return errors;
+    }
+
+    private void assertRestartLeavesTheIndexAlone() throws Exception {
+        Path commitPoint = onlyCommitPoint();
+        byte[] commitBytes = Files.readAllBytes(commitPoint);
+        AtomicInteger rebuilds = countRebuildsOnTheRealBus();
+        bootAppContext();
+        Assertions.assertEquals(0, rebuilds.get(), "a current index must schedule no rebuild");
+        Assertions.assertEquals(commitPoint, onlyCommitPoint(), "the start must not commit");
+        Assertions.assertArrayEquals(commitBytes, Files.readAllBytes(commitPoint), "the start must not write");
+        shutDownAppContext();
+        Assertions.assertArrayEquals(commitBytes, Files.readAllBytes(onlyCommitPoint()));
+    }
+
+    /** An index as an older release left it: the document is there, its comments are not. */
+    private void writeLegacyIndex(String documentId, String title, String version) throws Exception {
+        emptyLuceneDirectory();
+        try (Directory directory = new NIOFSDirectory(DirectoryUtil.getLuceneDirectory());
+             IndexWriter indexWriter = new IndexWriter(directory, new IndexWriterConfig(new StandardAnalyzer()))) {
+            org.apache.lucene.document.Document entry = new org.apache.lucene.document.Document();
+            entry.add(new StringField("id", documentId, Store.YES));
+            entry.add(new StringField("doctype", "document", Store.YES));
+            entry.add(new TextField("title", title, Store.NO));
+            indexWriter.addDocument(entry);
+            if (version != null) {
+                indexWriter.setLiveCommitData(
+                        Map.of(LuceneIndexingHandler.FORMAT_VERSION_KEY, version).entrySet());
+            }
+        }
+    }
+
     // --- Boot / event-bus seams -------------------------------------------------------------------------
 
     private static Field appContextField(String name) throws Exception {
@@ -373,10 +668,23 @@ public class TestIndexBootReconciliation extends BaseTest {
 
     private void emptyLuceneDirectory() throws Exception {
         Path luceneDirectory = DirectoryUtil.getLuceneDirectory();
-        try (Stream<Path> walk = Files.walk(luceneDirectory)) {
+        deleteDirectory(luceneDirectory);
+        Files.createDirectories(luceneDirectory);
+    }
+
+    private static void deleteDirectory(Path directory) throws Exception {
+        try (Stream<Path> walk = Files.walk(directory)) {
             walk.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(java.io.File::delete);
         }
-        Files.createDirectories(luceneDirectory);
+    }
+
+    private static void copyDirectory(Path source, Path target) throws Exception {
+        Files.createDirectories(target);
+        try (Stream<Path> files = Files.list(source)) {
+            for (Path file : files.toList()) {
+                Files.copy(file, target.resolve(file.getFileName()));
+            }
+        }
     }
 
     /**
@@ -455,8 +763,53 @@ public class TestIndexBootReconciliation extends BaseTest {
         return "reconcile" + UUID.randomUUID().toString().replace("-", "");
     }
 
-    private void seedDocument(String titleTerm) throws Exception {
+    private void seedCommentAndTag(String documentId, String content, String tagName) throws Exception {
         inTransaction(() -> {
+            String userId = new DocumentDao().getById(documentId).getUserId();
+            Comment comment = new Comment();
+            comment.setDocumentId(documentId);
+            comment.setUserId(userId);
+            comment.setContent(content);
+            new CommentDao().create(comment, userId);
+            Tag tag = new Tag();
+            tag.setName(tagName);
+            tag.setColor("#ff0000");
+            tag.setUserId(userId);
+            TagDao tagDao = new TagDao();
+            tagDao.updateTagList(documentId, Set.of(tagDao.create(tag, userId)));
+            return null;
+        });
+    }
+
+    /** Files that count as processed already, so the background services of a booted context leave them alone. */
+    private void seedFiles(String documentId, String content, int count) throws Exception {
+        inTransaction(() -> {
+            String userId = new DocumentDao().getById(documentId).getUserId();
+            for (int i = 0; i < count; i++) {
+                File file = new File();
+                file.setUserId(userId);
+                file.setDocumentId(documentId);
+                file.setVersion(0);
+                file.setLatestVersion(true);
+                file.setMimeType("text/plain");
+                file.setContent(content);
+                file.setSize(1L);
+                file.setProcessed(new Date());
+                new FileDao().create(file, userId);
+            }
+            return null;
+        });
+    }
+
+    private void deleteFiles(String documentId) throws Exception {
+        inTransaction(() -> ThreadLocalContext.get().getEntityManager()
+                .createNativeQuery("delete from T_FILE where FIL_IDDOC_C = :id")
+                .setParameter("id", documentId)
+                .executeUpdate());
+    }
+
+    private String seedDocument(String titleTerm) throws Exception {
+        return inTransaction(() -> {
             String username = "recon_" + UUID.randomUUID().toString().substring(0, 12);
             User user = new User();
             user.setUsername(username);

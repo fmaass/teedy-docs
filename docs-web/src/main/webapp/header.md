@@ -62,8 +62,8 @@ In other cases (zero or more than one colon), the segment will be used as a sear
 If a search `VALUE` is considered invalid, the search result will be empty.
 
 * Content
-  * `full:VALUE`: `VALUE` is used as search criteria for all fields, including the document's files content
-  * `simple:VALUE`: `VALUE` is used as a search criteria for all fields except the document's files content
+  * `full:VALUE`: `VALUE` is used as search criteria for all fields, including the document's files content, the document's comments and the names and synonyms of its tags
+  * `simple:VALUE`: `VALUE` is used as a search criteria for all fields, including the document's comments and the names and synonyms of its tags, except the document's files content
 * Date
   * `after:VALUE`: the document must have been created after or at the `VALUE` moment, accepted format are `yyyy`, `yyyy-MM` and `yyyy-MM-dd`
   * `at:VALUE`: the document must have been created at the `VALUE` moment, accepted format are `yyyy`, `yyyy-MM` and `yyyy-MM-dd` (for `yyyy` it must be the same year, for `yyyy-MM` the same month, for `yyyy-MM-dd` the same day)

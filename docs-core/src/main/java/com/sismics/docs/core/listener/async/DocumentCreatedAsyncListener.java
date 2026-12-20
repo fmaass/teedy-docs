@@ -36,8 +36,9 @@ public class DocumentCreatedAsyncListener {
         }
 
         TransactionUtil.handle(() -> {
-            // Fetch a fresh document
-            Document document = new DocumentDao().getById(event.getDocumentId());
+            // Fetch a fresh document. Its row stays locked until the entry is written, so this pass cannot
+            // overwrite what a later event (the first comment) has already indexed.
+            Document document = new DocumentDao().getActiveByIdForUpdate(event.getDocumentId());
             if (document == null) {
                 // The document has been deleted since
                 return;
