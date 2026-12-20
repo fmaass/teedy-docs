@@ -1286,6 +1286,7 @@
       }
     },
     "sso_failed": "Single sign-on non riuscito. Puoi riprovare o accedere con un account locale.",
+    "sign_out_unconfirmed": "Il server non ha confermato la disconnessione, quindi la sessione potrebbe essere ancora aperta. Riprova prima che qualcun altro usi questo browser.",
     "document_management": "Gestione documenti",
     "actions": "Azioni",
     "trash_deleted": "Eliminato",

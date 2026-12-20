@@ -51,8 +51,8 @@ export interface UserListItem {
   requires_reassign?: boolean
 }
 
-export function getCurrentUser() {
-  return api.get<UserInfo>('/user')
+export function getCurrentUser(timeout?: number) {
+  return api.get<UserInfo>('/user', timeout ? { timeout } : undefined)
 }
 
 // `code` is the TOTP 2FA validation code. It is appended ONLY when non-empty:

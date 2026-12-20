@@ -4,7 +4,8 @@ import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
 import { useAuthStore } from '../stores/auth'
-import { replaceDocument } from '../documentReplacement'
+import { leaveDocumentFor, replaceDocument } from '../documentReplacement'
+import { askSignedInState, type SignedInState } from '../signedInState'
 import { useBrand } from '../composables/useThemeBranding'
 import { requestPasswordReset } from '../api/user'
 import { getAppInfo, type FooterLink } from '../api/app'
@@ -169,6 +170,51 @@ async function handleAvailabilityRetry() {
   }
 }
 
+// A sign-out that failed may have left the session alive, and a credential form would then say the
+// opposite to whoever uses this browser next. It is shown only once the server has said that nobody is
+// signed in. Kept in the address, so that reloading the page does not hide it.
+const signOutFailed = computed(() => route.query.signout === 'failed')
+const signedIn = ref<SignedInState | null>(null)
+const signOutOpen = computed(() => signOutFailed.value && signedIn.value !== 'nobody')
+
+async function checkSignOut() {
+  const answer = await askSignedInState()
+  // Another page may have been opened meanwhile, and the answer is not about that one.
+  if (!signOutFailed.value) return
+  signedIn.value = answer
+  // The store judges by its own, wider rule; whatever is opened from here has to ask again.
+  auth.initialized = false
+  if (answer === 'nobody') useLocalAccount()
+}
+
+watch(
+  signOutFailed,
+  (failed) => {
+    signedIn.value = null
+    if (failed) void checkSignOut()
+  },
+  { immediate: true },
+)
+
+const signingOut = ref(false)
+
+async function retrySignOut() {
+  // Nor while the documents open: the session would end under them.
+  if (signingOut.value || opening.value) return
+  signingOut.value = true
+  let logoutUrl: string | null = null
+  try {
+    logoutUrl = await auth.logout()
+  } catch (e) {
+    console.warn('The sign-out request failed again', e)
+  }
+  // Asked after a success as well: where a proxy signs in every request, there is no session to end.
+  // And a refusal may only mean that the session was gone already.
+  if (logoutUrl) leaveDocumentFor(logoutUrl)
+  else await checkSignOut()
+  signingOut.value = false
+}
+
 async function handleLogin() {
   error.value = ''
   loading.value = true
@@ -268,7 +314,20 @@ async function handleForgot() {
         Where an account has worked in this document the form never comes back: whatever of it is
         still running would reach the next account. Only the way onward, or Retry, is offered.
       -->
-      <p v-if="auth.hostsAccount && opening" class="text-muted" role="status">{{ t('loading') }}</p>
+      <p v-if="signOutOpen && !signedIn" class="text-muted" role="status">{{ t('loading') }}</p>
+      <template v-else-if="signOutOpen">
+        <ErrorState :message="t('ui.sign_out_unconfirmed')" @retry="retrySignOut" />
+        <Button
+          v-if="signedIn === 'somebody'"
+          :label="t('ui.back_to_documents')"
+          :disabled="signingOut"
+          severity="secondary"
+          text
+          class="w-full"
+          @click="openDocuments"
+        />
+      </template>
+      <p v-else-if="auth.hostsAccount && opening" class="text-muted" role="status">{{ t('loading') }}</p>
       <ErrorState
         v-else-if="auth.serverUnavailable || availabilityRetrying || auth.hostsAccount"
         class="login-unavailable"

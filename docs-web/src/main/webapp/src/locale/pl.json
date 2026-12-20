@@ -1286,6 +1286,7 @@
       }
     },
     "sso_failed": "Logowanie jednokrotne (SSO) nie powiodło się. Możesz spróbować ponownie lub zalogować się przy użyciu konta lokalnego.",
+    "sign_out_unconfirmed": "Serwer nie potwierdził wylogowania, więc sesja może być nadal otwarta. Spróbuj ponownie, zanim ktoś inny skorzysta z tej przeglądarki.",
     "document_management": "Zarządzanie dokumentami",
     "actions": "Akcje",
     "trash_deleted": "Usunięto",

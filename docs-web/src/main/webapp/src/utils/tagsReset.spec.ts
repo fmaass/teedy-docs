@@ -1,27 +1,24 @@
 import { describe, it, expect } from 'vitest'
-import { shouldResetTags } from './tagsReset'
+import { tagsToSend } from './tagsReset'
 
-// --- BL-025: DocumentEdit could not remove the LAST tag ---
-//
-// The backend PRESERVES tags on an omitted `tags` param, so an empty tags array is
-// a silent no-op on update. Clearing the last tag on an EDIT must send the explicit
-// tags_reset=true sentinel (mirrors the metadata_reset path and bulkOps). A CREATE
-// with no tags must NOT send the sentinel (there is nothing to reset).
-
-describe('shouldResetTags (BL-025)', () => {
-  it('is true when editing and the tag list is now empty', () => {
-    expect(shouldResetTags(true, 0)).toBe(true)
+describe('tagsToSend', () => {
+  it.each([
+    ['an untouched empty selection', [], [], ['auto']],
+    ['an untouched selection', ['a', 'b'], ['a', 'b'], ['a', 'b', 'auto']],
+    ['the same tags in another order', ['b', 'a'], ['a', 'b'], ['a', 'b']],
+  ])('%s is not sent', (_, chosen, known, current) => {
+    expect(tagsToSend(chosen, known, current)).toBeNull()
   })
 
-  it('is false when editing but tags remain', () => {
-    expect(shouldResetTags(true, 2)).toBe(false)
-  })
-
-  it('is false on create even with an empty tag list (nothing to reset)', () => {
-    expect(shouldResetTags(false, 0)).toBe(false)
-  })
-
-  it('is false on create with tags', () => {
-    expect(shouldResetTags(false, 3)).toBe(false)
+  it.each([
+    ['an added tag', ['a', 'b'], ['a'], ['a'], ['a', 'b']],
+    ['a removed tag', ['a'], ['a', 'b'], ['a', 'b'], ['a']],
+    ['the last tag removed', [], ['a'], ['a'], []],
+    ['an added tag next to one the server assigned', ['a'], [], ['auto'], ['auto', 'a']],
+    ['the last tag removed next to one the server assigned', [], ['a'], ['a', 'auto'], ['auto']],
+    ['an added tag the document has meanwhile', ['a'], [], ['a'], ['a']],
+    ['an added tag while a known one was removed elsewhere', ['a', 'b'], ['a'], [], ['b']],
+  ])('%s', (_, chosen, known, current, expected) => {
+    expect(tagsToSend(chosen, known, current)).toEqual(expected)
   })
 })

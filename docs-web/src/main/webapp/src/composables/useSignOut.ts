@@ -20,8 +20,11 @@ export function useSignOut() {
     try {
       logoutUrl = await auth.logout()
     } catch (e) {
-      // The store has dropped the session on this side either way, so this still ends at the login form.
+      // What this account had on screen goes either way. Whether the session is over is for the server to
+      // say, so the login screen asks it before it looks like being signed out.
       console.warn('The sign-out request failed', e)
+      router.push({ name: 'login', query: { local: '1', signout: 'failed' } })
+      return
     }
     if (logoutUrl) {
       // RP-initiated logout: hand off to the IdP end_session_endpoint so the SSO

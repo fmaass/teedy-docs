@@ -1286,6 +1286,7 @@
       }
     },
     "sso_failed": "El inicio de sesión único falló. Puede intentarlo de nuevo o iniciar sesión con una cuenta local.",
+    "sign_out_unconfirmed": "El servidor no ha confirmado el cierre de sesión, por lo que es posible que la sesión siga abierta. Inténtelo de nuevo antes de que otra persona use este navegador.",
     "document_management": "Gestión documental",
     "actions": "Acciones",
     "trash_deleted": "Eliminado",

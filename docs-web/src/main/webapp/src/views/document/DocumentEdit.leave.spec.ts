@@ -361,6 +361,45 @@ describe('what counts as unsaved', () => {
     expect(questions()).toBe(1)
   })
 
+  it('a tag chosen while the document loads joins the stored ones, and nothing stored is lost', async () => {
+    const answer = pending()
+    handlers['GET /document/doc-a'] = () => answer.promise
+    let update = new URLSearchParams()
+    handlers['POST /document/doc-a'] = (config) => {
+      update = new URLSearchParams(String(config.data))
+      return { id: 'doc-a' }
+    }
+    await open(A)
+    const picker = app.getComponent({ name: 'TagPicker' })
+    picker.vm.$emit('update:modelValue', ['tag-2'])
+    answer.resolve(
+      stored('doc-a', {
+        tags: [TAGS[0]],
+        relations: [{ id: 'rel-1', title: 'Contract', source: true }],
+        metadata: [{ id: 'm1', name: 'Note', type: 'STRING', value: 'stored' }],
+      }),
+    )
+    await settle()
+    expect(picker.props('modelValue'), 'the user sees both before saving').toEqual(['tag-1', 'tag-2'])
+    expect(leavingTheTabIsStopped()).toBe(true)
+    await save()
+    expect(update.getAll('tags')).toEqual(['tag-1', 'tag-2'])
+    expect(update.getAll('relations')).toEqual(['rel-1'])
+    expect([update.getAll('metadata_id'), update.getAll('metadata_value')]).toEqual([['m1'], ['stored']])
+  })
+
+  it('a tag chosen while the document loads is no change when it is stored already', async () => {
+    const answer = pending()
+    handlers['GET /document/doc-a'] = () => answer.promise
+    await open(A)
+    const picker = app.getComponent({ name: 'TagPicker' })
+    picker.vm.$emit('update:modelValue', ['tag-2'])
+    answer.resolve(stored('doc-a'))
+    await settle()
+    expect(picker.props('modelValue')).toEqual(['tag-1', 'tag-2'])
+    expect(leavingTheTabIsStopped()).toBe(false)
+  })
+
   it('a selected and a captured file ask; an emptied queue does not', async () => {
     await open(ADD)
     await pickFiles('scan.txt')
@@ -387,6 +426,16 @@ describe('what counts as unsaved', () => {
     await settle()
     expect(questions()).toBe(0)
     expect(address()).toBe('/document')
+  })
+})
+
+describe('a load that is answered by something else', () => {
+  it('is a failed load: no form of defaults is left that could overwrite the document', async () => {
+    await open('/settings/account', '/document')
+    handlers['GET /document/doc-a'] = () => '<html></html>'
+    await go(A)
+    expect(address()).toBe('/document')
+    expect(questions()).toBe(0)
   })
 })
 
@@ -875,6 +924,7 @@ describe('saving', () => {
       updates.push(new URLSearchParams(String(config.data)))
       return { id: 'doc-new' }
     }
+    handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [TAGS[0]] })
     await open(ADD)
     await typeTitle('New')
     await app.get('#meta-m1').setValue('value')
@@ -909,6 +959,175 @@ describe('saving', () => {
     expect(leavingTheTabIsStopped(), 'one.txt and the title are stored').toBe(false)
     await save()
     expect(uploads, 'one.txt is not sent twice').toBe(2)
+  })
+
+  describe('tags the server assigned meanwhile', () => {
+    const AUTO = { id: 'tag-auto', name: 'Scans', color: '#1976d2' }
+    const PRESERVED = { tags: [], reset: null }
+    let updates: URLSearchParams[]
+    const tagsSent = () => updates.map((u) => ({ tags: u.getAll('tags').sort(), reset: u.get('tags_reset') }))
+    const pickTags = async (...ids: string[]) => {
+      app.getComponent({ name: 'TagPicker' }).vm.$emit('update:modelValue', ids)
+      await settle()
+    }
+
+    beforeEach(() => {
+      updates = []
+      for (const id of ['doc-a', 'doc-new']) {
+        handlers[`POST /document/${id}`] = (config) => {
+          updates.push(new URLSearchParams(String(config.data)))
+          return { id }
+        }
+      }
+    })
+
+    // The first file is stored, and a rule tags the document because of it; the second one fails once.
+    async function saveWithOneFileFailing() {
+      let uploads = 0
+      handlers['PUT /file'] = (config) => {
+        if (++uploads === 2) throw refused(500, config)
+        return { id: 'file' }
+      }
+      await pickFiles('one.txt', 'two.txt')
+      await save()
+      updates = []
+    }
+
+    it.each([{ chosen: [] }, { chosen: ['tag-1'] }])('survive a retry after a creation, $chosen', async ({ chosen }) => {
+      await open(ADD)
+      await typeTitle('New')
+      await pickTags(...chosen)
+      await saveWithOneFileFailing()
+      await save()
+      expect(tagsSent(), 'the user changed no tag').toEqual([PRESERVED])
+      expect(address()).toBe('/document/view/doc-new/content')
+    })
+
+    it('survive a retry after an update of a document without tags', async () => {
+      handlers['GET /document/doc-a'] = () => stored('doc-a', { tags: [] })
+      await open(A)
+      await saveWithOneFileFailing()
+      await save()
+      expect(tagsSent()).toEqual([PRESERVED])
+    })
+
+    it('survive a retry for which the user did change the tags', async () => {
+      await open(ADD)
+      await typeTitle('New')
+      await pickTags('tag-1')
+      await saveWithOneFileFailing()
+      handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [TAGS[0], AUTO] })
+      await pickTags('tag-2')
+      await save()
+      expect(tagsSent()).toEqual([{ tags: ['tag-2', 'tag-auto'], reset: null }])
+    })
+
+    it('are not at risk when they cannot be read: the retry fails and can be repeated', async () => {
+      await open(ADD)
+      await typeTitle('New')
+      await pickTags('tag-1')
+      await saveWithOneFileFailing()
+      handlers['GET /document/doc-new'] = (config) => {
+        throw refused(503, config)
+      }
+      await pickTags()
+      await save()
+      expect(tagsSent()).toEqual([])
+      expect(address()).toBe(ADD)
+      handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [TAGS[0], AUTO] })
+      await save()
+      expect(tagsSent()).toEqual([{ tags: ['tag-auto'], reset: null }])
+    })
+
+    it.each([['<html></html>'], [{}], [{ tags: null }]])('are not at risk when the answer is %j', async (answer) => {
+      await open(ADD)
+      await typeTitle('New')
+      await pickTags('tag-1')
+      await saveWithOneFileFailing()
+      handlers['GET /document/doc-new'] = () => answer
+      await pickTags()
+      await save()
+      expect(tagsSent()).toEqual([])
+      expect(address()).toBe(ADD)
+      expect(leavingTheTabIsStopped()).toBe(true)
+      handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [TAGS[0], AUTO] })
+      await save()
+      expect(tagsSent()).toEqual([{ tags: ['tag-auto'], reset: null }])
+    })
+
+    describe('and a number still being typed', () => {
+      async function typeDigit(digit: string) {
+        const amount = app.get('#meta-m1').element as HTMLInputElement
+        amount.focus()
+        await settle()
+        amount.dispatchEvent(
+          new KeyboardEvent('keypress', { key: digit, code: `Digit${digit}`, bubbles: true, cancelable: true }),
+        )
+        await settle()
+        expect(amount.value).toBe(digit)
+      }
+      beforeEach(async () => {
+        handlers['GET /metadata'] = () => ({ metadata: [{ id: 'm1', name: 'Amount', type: 'INTEGER' }] })
+        await open(ADD)
+        await typeTitle('New')
+        await saveWithOneFileFailing()
+        await pickTags('tag-1')
+      })
+
+      it('is sent when it was typed before saving', async () => {
+        handlers['GET /document/doc-new'] = () => stored('doc-new', { tags: [AUTO] })
+        await typeDigit('7')
+        await save()
+        expect(updates.map((u) => u.getAll('metadata_value'))).toEqual([['7']])
+        expect(tagsSent()).toEqual([{ tags: ['tag-1', 'tag-auto'], reset: null }])
+        expect(address()).toBe('/document/view/doc-new/content')
+      })
+
+      it('is unsaved when it was typed while the tags were read', async () => {
+        const current = pending()
+        handlers['GET /document/doc-new'] = () => current.promise
+        await save()
+        await typeDigit('7')
+        await typeTitle('Newer')
+        current.resolve(stored('doc-new', { tags: [AUTO] }))
+        await settle()
+        expect(updates.map((u) => [u.get('title'), u.getAll('metadata_value')])).toEqual([['New', []]])
+        expect(questions(), 'the redirect would drop it').toBe(1)
+        await keepEditing()
+        await typeTitle('New')
+        expect(leavingTheTabIsStopped(), 'the number alone').toBe(true)
+        await save()
+        expect(updates[1].getAll('metadata_value')).toEqual(['7'])
+      })
+    })
+
+    it('are read before the retry, which is not sent any more once the user has left', async () => {
+      await open(ADD)
+      await typeTitle('New')
+      await saveWithOneFileFailing()
+      await pickTags('tag-1')
+      const current = pending()
+      handlers['GET /document/doc-new'] = () => current.promise
+      await save()
+      await go('/settings/account')
+      await discard()
+      current.resolve(stored('doc-new', { tags: [AUTO] }))
+      await settle()
+      expect(tagsSent()).toEqual([])
+      expect(address()).toBe('/settings/account')
+    })
+
+    it.each([
+      { name: 'no tag changed', chosen: null, expected: PRESERVED },
+      { name: 'one tag removed', chosen: ['tag-2'], expected: { tags: ['tag-2'], reset: null } },
+      { name: 'all tags removed', chosen: [], expected: { tags: [], reset: 'true' } },
+    ])('an ordinary update, $name', async ({ chosen, expected }) => {
+      await open(A)
+      await typeTitle('Changed')
+      if (chosen) await pickTags(...chosen)
+      await save()
+      expect(tagsSent()).toEqual([expected])
+    })
   })
 
   it('a file queued while the others upload is not dropped', async () => {
@@ -1021,9 +1240,9 @@ describe('signing out', () => {
   })
 
   it.each([
-    ['answered', () => ({})],
-    ['failed', () => Promise.reject(new Error('network down'))],
-  ])('asks once when the request is %s, and sends no further file', async (_, logout) => {
+    ['answered', () => ({}), '#/login?local=1'],
+    ['failed', () => Promise.reject(new Error('network down')), '#/login?local=1&signout=failed'],
+  ])('asks once when the request is %s, and sends no further file', async (_, logout, target) => {
     const first = pending()
     handlers['PUT /file'] = () => first.promise
     handlers['POST /user/logout'] = logout
@@ -1034,7 +1253,7 @@ describe('signing out', () => {
     await signOut()
     await discard()
     expect(questions()).toBe(0)
-    expect(loadedInstead()).toEqual(['#/login?local=1'])
+    expect(loadedInstead()).toEqual([target])
     expect(leavingTheTabIsStopped()).toBe(false)
     first.resolve({ id: 'file' })
     await settle()

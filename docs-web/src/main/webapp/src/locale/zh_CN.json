@@ -1286,6 +1286,7 @@
       }
     },
     "sso_failed": "单点登录失败。您可以重试，或使用本地帐号登录。",
+    "sign_out_unconfirmed": "服务器未确认退出，您可能仍处于登录状态。请在其他人使用此浏览器之前重试。",
     "document_management": "文档管理",
     "actions": "操作",
     "trash_deleted": "已删除",

@@ -128,6 +128,15 @@ describe('signing out', () => {
     expect(leaveDocumentFor).not.toHaveBeenCalled()
   })
 
+  it('leads to the warning when the server did not confirm the sign-out', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    post.mockRejectedValue({ response: { status: 502 } })
+    const { router, auth } = await open()
+    await choose('Logout')
+    expect(auth.user, 'what the account had on screen goes').toBeNull()
+    expect(router.currentRoute.value.query).toEqual({ local: '1', signout: 'failed' })
+  })
+
   it('goes to the identity provider when the session came from there', async () => {
     post.mockResolvedValue({ data: { logout_url: 'https://idp.example/end' } })
     const { router } = await open()
