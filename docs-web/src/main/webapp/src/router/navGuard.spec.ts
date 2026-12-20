@@ -69,6 +69,7 @@ describe('resolveNavGuard', () => {
     'settings-webhooks',
     'settings-ldap',
     'settings-metadata',
+    'settings-document-types',
     'settings-workflow',
     'settings-vocabulary',
     'settings-monitoring',

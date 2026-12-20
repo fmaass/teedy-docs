@@ -42,6 +42,8 @@ export const queryKeys = {
    * the numbers both of them render.
    */
   accessCounts: (id: string) => ['access-counts', id] as const,
+  /** The document types an administrator has defined. */
+  documentTypes: () => ['documentTypes'] as const,
   /** Trashed documents. */
   trash: () => ['trash'] as const,
   /** Application info. */

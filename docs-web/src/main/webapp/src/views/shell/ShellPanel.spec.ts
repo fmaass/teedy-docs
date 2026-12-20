@@ -58,6 +58,7 @@ const ADMINISTRATION = [
   ['Groups', '#/settings/groups'],
   ['LDAP authentication', '#/settings/ldap'],
   ['OIDC authentication', '#/settings/oidc'],
+  ['Document types', '#/settings/document-types'],
   ['Custom metadata', '#/settings/metadata'],
   ['Vocabularies', '#/settings/vocabulary'],
   ['Auto-tagging rules', '#/settings/tag-rules'],
@@ -381,7 +382,7 @@ describe('open sections follow the route', () => {
     expect(sections).toEqual([
       [en.ui.nav.personal, 2],
       [en.ui.nav.group_access, 4],
-      [en.ui.nav.group_content, 4],
+      [en.ui.nav.group_content, 5],
       [en.ui.nav.group_integrations, 2],
       [en.ui.nav.group_system, 5],
     ])

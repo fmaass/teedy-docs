@@ -42,6 +42,7 @@ const NEW_SHELL_SETTINGS: [string, string, string | undefined, string][] = [
   ['Access & Users', 'Groups', 'settings-groups', 'pi pi-sitemap'],
   ['Access & Users', 'LDAP authentication', 'settings-ldap', 'pi pi-server'],
   ['Access & Users', 'OIDC authentication', 'settings-oidc', 'pi pi-id-card'],
+  ['Content Model', 'Document types', 'settings-document-types', 'pi pi-clone'],
   ['Content Model', 'Custom metadata', 'settings-metadata', 'pi pi-table'],
   ['Content Model', 'Vocabularies', 'settings-vocabulary', 'pi pi-list'],
   ['Content Model', 'Auto-tagging rules', 'settings-tag-rules', 'pi pi-bolt'],
@@ -54,6 +55,9 @@ const NEW_SHELL_SETTINGS: [string, string, string | undefined, string][] = [
   ['System', 'Monitoring', 'settings-monitoring', 'pi pi-chart-line'],
   ['System', 'About', undefined, 'pi pi-info-circle'],
 ]
+
+// Settings screens that only the new shell offers; the old one sends their addresses to the hub.
+const NEW_SHELL_ONLY = ['settings-document-types']
 
 // Two destinations may share an icon only as one of these exact pairs; a third user of the same
 // icon, or a different partner, is a new ambiguity and has to fail. The new shell has none.
@@ -91,11 +95,11 @@ describe('navigation registry', () => {
     expect(entry.requiredRole === 'admin').toBe(resolved.meta.requiresAdmin ?? false)
   })
 
-  it('covers every settings screen the router knows', () => {
+  it('covers every settings screen the router knows, except those of the new shell alone', () => {
     const routed = router
       .getRoutes()
       .map((r) => String(r.name ?? ''))
-      .filter((name) => name.startsWith('settings-'))
+      .filter((name) => name.startsWith('settings-') && !NEW_SHELL_ONLY.includes(name))
     const registered = NAV_DESTINATIONS.map((d) => d.routeName).filter((name) => name.startsWith('settings-'))
     expect([...registered].sort()).toEqual(routed.sort())
   })

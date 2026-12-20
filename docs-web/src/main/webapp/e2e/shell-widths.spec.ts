@@ -64,6 +64,7 @@ const ADMINISTRATION = [
   ['Groups', 'groups', ROUTE_ROOT.settingsGroups],
   ['LDAP authentication', 'ldap', ROUTE_ROOT.settingsLdap],
   ['OIDC authentication', 'oidc', ROUTE_ROOT.settingsOidc],
+  ['Document types', 'document-types', ROUTE_ROOT.settingsDocumentTypes],
   ['Custom metadata', 'metadata', ROUTE_ROOT.settingsMetadata],
   ['Vocabularies', 'vocabulary', ROUTE_ROOT.settingsVocabulary],
   ['Auto-tagging rules', 'tag-rules', ROUTE_ROOT.settingsTagRules],

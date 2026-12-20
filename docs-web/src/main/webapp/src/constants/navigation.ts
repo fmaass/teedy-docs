@@ -115,6 +115,8 @@ const NEW_SHELL_CHANGES: Partial<Record<NavKey, Partial<Pick<SettingsDestination
 }
 
 const NEW_SHELL_SETTINGS: readonly SettingsEntry[] = [
+  // Only here, and the first of its group: the fields a type asks for are defined under Custom metadata.
+  { key: 'document-types', group: 'content', icon: 'pi pi-clone', labelKey: 'ui.document_types.title', descKey: 'ui.settings.hub.desc.document_types', routeName: 'settings-document-types', requiredRole: 'admin' },
   ...SETTINGS_DESTINATIONS.map((d) => ({ ...d, ...NEW_SHELL_CHANGES[d.key as NavKey] })),
   { key: 'about', group: 'system', icon: 'pi pi-info-circle', labelKey: 'ui.about.title', descKey: 'ui.settings.hub.desc.about', requiredRole: 'admin' },
 ]

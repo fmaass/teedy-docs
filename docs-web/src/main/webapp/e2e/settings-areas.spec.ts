@@ -10,7 +10,7 @@ test.beforeEach(({ page }) => enterNewShell(page.context()))
 const AREAS = [
   ['Personal', ['User account', 'API Keys']],
   ['Access & Users', ['Users', 'Groups', 'LDAP authentication', 'OIDC authentication']],
-  ['Content Model', ['Custom metadata', 'Vocabularies', 'Auto-tagging rules', 'Workflows']],
+  ['Content Model', ['Document types', 'Custom metadata', 'Vocabularies', 'Auto-tagging rules', 'Workflows']],
   ['Integrations', ['Mail import', 'Webhooks']],
   ['System', ['Configuration', 'Branding', 'Statistics', 'Monitoring', 'About']],
 ] as const

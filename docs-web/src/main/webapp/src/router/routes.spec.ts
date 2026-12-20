@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { forgetPageShell } from '../shellPreference'
 import { createPinia, setActivePinia } from 'pinia'
 import router from './index'
 import { useAuthStore } from '../stores/auth'
@@ -94,6 +95,15 @@ describe('route table', () => {
       ['/settings/inbox', 'settings-inbox'],
     ])('%s opens %s', async (path, name) => {
       expect((await land(path)).name).toBe(name)
+    })
+
+    it('/settings/document-types opens its page in the new shell and the hub in the old one', async () => {
+      localStorage.setItem('teedy-shell', 'new')
+      expect((await land('/settings/document-types')).name).toBe('settings-document-types')
+      await router.push('/settings/account')
+      localStorage.removeItem('teedy-shell')
+      forgetPageShell() // the next page
+      expect((await land('/settings/document-types')).name).toBe('settings-hub')
     })
   })
 

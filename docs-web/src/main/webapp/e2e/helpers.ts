@@ -103,7 +103,7 @@ const PANEL_LINKS = ['Documents', 'Manage tags', 'Trash', 'Activity history', 'S
 const PERSONAL_LINKS = ['User account', 'API Keys']
 const ADMINISTRATION_LINKS = [
   'Users', 'Groups', 'LDAP authentication', 'OIDC authentication',
-  'Custom metadata', 'Vocabularies', 'Auto-tagging rules', 'Workflows',
+  'Document types', 'Custom metadata', 'Vocabularies', 'Auto-tagging rules', 'Workflows',
   'Mail import', 'Webhooks',
   'Configuration', 'Branding', 'Statistics', 'Monitoring',
 ]
@@ -531,6 +531,7 @@ export const ROUTE_ROOT = {
   settingsGroups: '.groups-settings',
   settingsInbox: '.inbox-settings',
   settingsLdap: '.ldap-settings',
+  settingsDocumentTypes: '.document-types-settings',
   settingsMetadata: '.metadata-settings',
   settingsOidc: '.oidc-settings',
   settingsStats: '.stats-settings',

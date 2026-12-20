@@ -303,6 +303,15 @@ const router = createRouter({
               meta: { requiresAdmin: true, wideSettings: true },
             },
             {
+              path: 'document-types',
+              name: 'settings-document-types',
+              component: () => import('../views/settings/SettingsDocumentTypes.vue'),
+              meta: { requiresAdmin: true, wideSettings: true },
+              // Only the new shell has an entry for it; the old one stays as it is until it goes. The shell
+              // of this page decides, not the stored choice, which another tab may have changed.
+              beforeEnter: () => pageShell() === 'new' || { name: 'settings-hub' },
+            },
+            {
               path: 'workflow',
               name: 'settings-workflow',
               component: () => import('../views/settings/SettingsWorkflow.vue'),
