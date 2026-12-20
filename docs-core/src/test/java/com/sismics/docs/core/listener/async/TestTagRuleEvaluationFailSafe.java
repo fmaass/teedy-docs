@@ -1,6 +1,8 @@
 package com.sismics.docs.core.listener.async;
 
 import com.sismics.docs.core.model.jpa.TagMatchRule;
+import com.sismics.docs.core.util.RegexRulePolicy;
+import com.sismics.docs.core.util.TestRegexRulePolicy;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -114,5 +116,33 @@ public class TestTagRuleEvaluationFailSafe {
         bad.setPattern("[broken");
         Assertions.assertFalse(FileProcessingAsyncListener.ruleMatches(bad, "xx"));
         Assertions.assertFalse(FileProcessingAsyncListener.ruleMatches(bad, "xx"));
+    }
+
+    @Test
+    public void unavailableEvaluationDoesNotQuarantineGoodRule() throws Exception {
+        TagMatchRule rule = new TagMatchRule();
+        rule.setId("busy-rule");
+        rule.setPattern("invoice");
+        TestRegexRulePolicy.withAllWorkersAbandoned(() -> Assertions.assertTimeout(Duration.ofMillis(500), () -> {
+            Assertions.assertThrows(RegexRulePolicy.EvaluationUnavailableException.class,
+                    () -> RegexRulePolicy.find(rule.getPattern(), "Invoice"));
+            Assertions.assertFalse(FileProcessingAsyncListener.ruleMatches(rule, "Invoice"));
+        }));
+        Assertions.assertTrue(FileProcessingAsyncListener.ruleMatches(rule, "Invoice"));
+    }
+
+    @Test
+    public void interruptionDoesNotQuarantineGoodRule() {
+        TagMatchRule rule = new TagMatchRule();
+        rule.setId("interrupted-rule");
+        rule.setPattern("invoice");
+        Thread.currentThread().interrupt();
+        try {
+            Assertions.assertFalse(FileProcessingAsyncListener.ruleMatches(rule, "Invoice"));
+            Assertions.assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+        Assertions.assertTrue(FileProcessingAsyncListener.ruleMatches(rule, "Invoice"));
     }
 }

@@ -1,5 +1,12 @@
 package com.sismics.docs.core.util;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -16,18 +23,16 @@ import java.util.regex.PatternSyntaxException;
  * engine-translation layer, no dialect-divergence class (class intersection, {@code \Q..\E}
  * regions, bare-dot line-terminator behavior, case-folding tables, anchor placement) to chase.
  *
- * <p>The backtracking-DoS risk of that engine is contained by BOUNDING instead of substitution:
- * <ul>
- * <li><b>Admission</b> ({@link #validate}): the pattern must compile and is length-capped
- *     ({@value #MAX_PATTERN_LENGTH} chars).</li>
- * <li><b>Evaluation</b> ({@link #find}): the evaluated text is capped to the first
- *     {@value #MAX_EVALUATED_LENGTH} characters, and matching runs against a deadline of
- *     {@value #EVALUATION_DEADLINE_MS} ms enforced by a {@link CharSequence} wrapper that aborts
- *     the match from inside {@code charAt} — catastrophic backtracking cannot run away.</li>
- * <li><b>Fail safe</b>: a timeout ({@link EvaluationTimeoutException}) or an invalid persisted
- *     pattern surfaces as an exception; rule-evaluation callers treat both as "rule skipped"
- *     (see {@code FileProcessingAsyncListener}, which also bounds the skip logging).</li>
- * </ul>
+ * <p>Admission ({@link #validate}) checks syntax and limits patterns to {@value #MAX_PATTERN_LENGTH}
+ * characters. Evaluation ({@link #find}) uses the first {@value #MAX_EVALUATED_LENGTH} characters
+ * of the target. The caller waits at most {@value #EVALUATION_DEADLINE_MS} ms for compilation and
+ * matching on a low-priority daemon thread. Input reads check the same deadline so backtracking
+ * usually stops on its own.
+ *
+ * <p>Work that reads no input can continue after the caller leaves. At most
+ * {@value #MAX_ABANDONED_WORKERS} such workers can remain. While one is still running, the same
+ * pattern is unavailable. Persisted rules are skipped on abort and the test endpoint reports a
+ * validation error.
  *
  * @author fmaass
  */
@@ -51,13 +56,14 @@ public final class RegexRulePolicy {
      */
     public static final long EVALUATION_DEADLINE_MS = 2_000;
 
+    private static final int MAX_ABANDONED_WORKERS = 4;
+    private static final List<Evaluation> running = new ArrayList<>();
+
     private RegexRulePolicy() {
     }
 
     /**
-     * Thrown when a rule evaluation had to be aborted (deadline exceeded, or the backtracking
-     * matcher exhausted its stack). Callers evaluating persisted rules must treat it as
-     * "rule skipped"; the test endpoint reports it as a validation error.
+     * Thrown when a rule evaluation could not be completed.
      */
     public static class EvaluationAbortedException extends RuntimeException {
         private static final long serialVersionUID = 1L;
@@ -74,6 +80,17 @@ public final class RegexRulePolicy {
         private static final long serialVersionUID = 1L;
 
         public EvaluationTimeoutException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * A temporary refusal or interruption gives no reason to quarantine the rule.
+     */
+    public static class EvaluationUnavailableException extends EvaluationAbortedException {
+        private static final long serialVersionUID = 1L;
+
+        private EvaluationUnavailableException(String message) {
             super(message);
         }
     }
@@ -103,14 +120,105 @@ public final class RegexRulePolicy {
      * @param text Target text
      * @return True when the pattern occurs in the evaluated prefix of the text
      * @throws PatternSyntaxException When the pattern is invalid
-     * @throws EvaluationAbortedException When evaluation exceeds the deadline or exhausts the
-     *         matcher stack
+     * @throws EvaluationUnavailableException When no worker is available or the caller is interrupted
+     * @throws EvaluationAbortedException When evaluation times out or exhausts the matcher stack
      */
     public static boolean find(String pattern, String text) {
+        long deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(EVALUATION_DEADLINE_MS);
         CharSequence bounded = text.length() > MAX_EVALUATED_LENGTH
                 ? text.subSequence(0, MAX_EVALUATED_LENGTH)
                 : text;
-        long deadlineNanos = System.nanoTime() + EVALUATION_DEADLINE_MS * 1_000_000;
+        return evaluate(pattern, deadlineNanos, () -> match(pattern, bounded, deadlineNanos));
+    }
+
+    static boolean evaluate(String pattern, long deadlineNanos, BooleanSupplier match) {
+        Evaluation evaluation = new Evaluation(pattern, match);
+        try {
+            evaluation.reserve(deadlineNanos);
+            try {
+                Thread.ofPlatform().name("tag-rule-match").daemon(true).priority(Thread.MIN_PRIORITY)
+                        .inheritInheritableThreadLocals(false).start(evaluation);
+            } catch (RuntimeException | Error e) {
+                evaluation.cancel(false); // Release the reservation if the thread could not start.
+                throw e;
+            }
+            return evaluation.get(deadlineNanos - System.nanoTime(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            evaluation.abandon();
+            throw timeout();
+        } catch (InterruptedException e) {
+            evaluation.abandon();
+            Thread.currentThread().interrupt();
+            throw new EvaluationUnavailableException("Rule evaluation interrupted");
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof Error error) {
+                throw error;
+            }
+            throw (RuntimeException) e.getCause();
+        }
+    }
+
+    private static final class Evaluation extends FutureTask<Boolean> {
+        private final String pattern;
+        private boolean abandoned;
+
+        Evaluation(String pattern, BooleanSupplier match) {
+            super(match::getAsBoolean);
+            this.pattern = pattern;
+        }
+
+        void reserve(long deadlineNanos) throws InterruptedException {
+            // Any running match could outlive its caller. Reserve before starting so even
+            // simultaneous timeouts cannot exceed the hard limit of four abandoned workers.
+            synchronized (running) {
+                while (true) {
+                    if (Thread.interrupted()) {
+                        throw new InterruptedException();
+                    }
+                    int abandonedCount = 0;
+                    for (Evaluation other : running) {
+                        if (!other.abandoned) {
+                            continue;
+                        }
+                        if (other.pattern.equals(pattern)) {
+                            throw new EvaluationUnavailableException("This pattern is still running");
+                        }
+                        abandonedCount++;
+                    }
+                    long remaining = deadlineNanos - System.nanoTime();
+                    if (abandonedCount == MAX_ABANDONED_WORKERS || remaining <= 0) {
+                        throw new EvaluationUnavailableException("Rule evaluation unavailable");
+                    }
+                    if (running.size() < MAX_ABANDONED_WORKERS) {
+                        running.add(this);
+                        return;
+                    }
+                    TimeUnit.NANOSECONDS.timedWait(running, remaining);
+                }
+            }
+        }
+
+        void abandon() {
+            synchronized (running) {
+                abandoned = true;
+                running.notifyAll();
+            }
+        }
+
+        @Override
+        protected void done() {
+            synchronized (running) {
+                running.remove(this);
+                running.notifyAll();
+            }
+        }
+    }
+
+    private static EvaluationTimeoutException timeout() {
+        return new EvaluationTimeoutException("Rule evaluation exceeded " + EVALUATION_DEADLINE_MS + " ms");
+    }
+
+    private static boolean match(String pattern, CharSequence bounded, long deadlineNanos) {
         Matcher matcher = Pattern.compile(pattern, Pattern.CASE_INSENSITIVE)
                 .matcher(new DeadlineCharSequence(bounded, deadlineNanos));
         try {
@@ -125,10 +233,7 @@ public final class RegexRulePolicy {
     }
 
     /**
-     * CharSequence that aborts an in-flight match once a deadline passes. The matcher reads every
-     * character it examines through {@code charAt}, so a backtracking blow-up — which by nature
-     * re-reads characters — hits the deadline check no matter how the engine explores the state
-     * space. The check runs every 1024 reads to keep the fast path cheap.
+     * Check every 1024 reads to stop input-driven backtracking with little overhead.
      */
     private static final class DeadlineCharSequence implements CharSequence {
         private final CharSequence inner;
@@ -142,9 +247,8 @@ public final class RegexRulePolicy {
 
         @Override
         public char charAt(int index) {
-            if ((++reads & 0x3FF) == 0 && System.nanoTime() > deadlineNanos) {
-                throw new EvaluationTimeoutException(
-                        "Rule evaluation exceeded " + EVALUATION_DEADLINE_MS + " ms");
+            if ((++reads & 0x3FF) == 0 && System.nanoTime() - deadlineNanos >= 0) {
+                throw timeout();
             }
             return inner.charAt(index);
         }

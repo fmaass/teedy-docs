@@ -36,6 +36,9 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
 - After switching themes, some parts of the page did not appear as intended until you reloaded it. The new theme now takes effect consistently without a reload.
 - The numbers in the tag tree now match the document list when a tag with sub-tags is selected or excluded. The list already counted the sub-tags in, but the numbers looked only at the tag itself. They can therefore change after the update.
 
+### Fixed
+- Some auto-tagging rules could stall file processing or leave a rule test waiting indefinitely. Both now stop waiting after two seconds per rule.
+
 ## [3.8.11] - 2026-12-19
 
 There is no database migration. The schema level remains 70.

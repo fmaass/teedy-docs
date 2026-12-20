@@ -496,10 +496,10 @@ public class FileProcessingAsyncListener {
     /**
      * Evaluate one persisted rule against a target text under {@link RegexRulePolicy}.
      *
-     * <p>FAIL SAFE by construction: an invalid persisted pattern (a legacy or directly-inserted
-     * DB row that never went through REST validation) or an evaluation that exceeds the policy's
-     * wall-clock deadline skips the rule with a bounded warning — a pathological rule cannot
-     * stall file processing, and sibling rules are unaffected.
+     * <p>The policy bounds the wait for compilation and matching even if the matcher reads
+     * no input. Invalid patterns, timeouts and matcher stack exhaustion quarantine the rule
+     * with one warning. If evaluation is unavailable or the caller is interrupted, skip the
+     * rule silently for this file so it can still match later files.
      *
      * <p>Package-private and static so rule evaluation can be exercised directly against
      * DAO-level rule objects in unit tests.
@@ -514,6 +514,8 @@ public class FileProcessingAsyncListener {
         }
         try {
             return RegexRulePolicy.find(rule.getPattern(), target);
+        } catch (RegexRulePolicy.EvaluationUnavailableException e) {
+            return false;
         } catch (Exception e) {
             if (shouldWarnSkip(rule.getId(), rule.getPattern())) {
                 log.warn("Tag match rule {} skipped (pattern invalid or evaluation aborted): {}",

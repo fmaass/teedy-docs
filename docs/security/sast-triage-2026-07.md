@@ -31,8 +31,8 @@ old baseline), so the scheme change is a repair, not an incident response.
 |---|-------------|-----------------|----------|-------------|------------------|--------------|------------------|
 | 1 | — (fixed, not baselined) | java/implicit-cast-in-compound-assignment (high 8.1) | AppContext.java:375 `getQueuedTaskCount` | FIXED | Queued-task sum now accumulates and returns `long`; the `int` compound-assignment narrowing is gone. API meaning unchanged (`queued_tasks` remains a number). | RED `TestQueuedTaskCount.survivesCountsBeyondIntRange` (expected 5500000000, got 1205032704) → GREEN; alert closes on this branch's pushed CodeQL run | N/A |
 | 2 | java/command-line-injection@…/VideoFormatHandler.java:36:48 | java/command-line-injection (critical 9.8) | VideoFormatHandler.java:36 `generateThumbnail` | ALREADY-MITIGATED | `ProcessBuilder` argv with constant binary (`ffmpeg`) and constant flags; the only variable element is a server-side absolute file path passed as a discrete argument; no shell, and neither MIME, metadata, nor logical filename becomes command syntax. Invocation deliberately unchanged. | Invariant verified against source (argv built at :33-35, executed :36-37); N/A (no code change) | N/A |
-| 3 | java/regex-injection@…/RegexRulePolicy.java:114:43 (sink relocates there from TagMatchRuleResource.java:184 on this branch) | java/regex-injection (high 7.5) | TagMatchRuleResource.java:184 `test` | ALREADY-MITIGATED | Admin-only endpoint. Patterns compile exclusively through the shared `RegexRulePolicy`, which keeps the **`java.util.regex` engine deliberately — rule semantics stay exactly as historically authored, by construction** (no engine translation, no dialect divergence). The input-driven DoS risk is contained by BOUNDING: admission requires compilation + a 1000-char pattern cap; evaluation caps the content to the leading 512 KiB, and a 2 s wall-clock deadline is checked as the matcher reads input, which bounds backtracking over the input; a timeout or matcher stack exhaustion (StackOverflowError is caught tightly at the match call and converted to the policy abort exception) surfaces as 400 on this endpoint. Residual (stated 2026-12-17): zero-width work that reads no input — nested counted repetition of an empty group — is not bounded by the deadline; only an administrator can author or test such a pattern (see the 2026-12-17 re-triage below). The compile sink stays visible to the analyzer by design. | `TestRegexRulePolicy` (byte-identical-semantics battery vs direct `java.util.regex`; RED `execution timed out after 10000 ms` on unbounded evaluation → GREEN deadline abort ~2 s on an empirically catastrophic pattern, `(.*a){15}b`; RED raw `StackOverflowError` → GREEN policy abort on `(x|y)*` vs 5000 chars); endpoint timeout and stack exhaustion → 400 in `testHostilePatternsAreBoundedNotReinterpreted` | N/A |
-| 4 | java/regex-injection@…/RegexRulePolicy.java:92:29 (sink relocates there from TagMatchRuleResource.java:192 on this branch) | java/regex-injection (high 7.5) | TagMatchRuleResource.java:192 `validateRegex` | ALREADY-MITIGATED | Same shared bounded policy on the validation path (add/update endpoints, admin-only): syntax + length admission; runtime evaluation of persisted rules is stack-bounded and, for backtracking that reads input, deadline-bounded, with fail-safe skip (`ruleMatches`) and a bounded QUARANTINE keyed on rule id + pattern — a rule that timed out, exhausted the matcher stack, or failed to compile is skipped WITHOUT re-evaluation (and without re-logging) until its pattern changes, so a rule whose cost comes from backtracking over input cannot stall file processing, tax every upload, or amplify logs. Residual (stated 2026-12-17): a rule whose cost is zero-width work (nested counted repetition of an empty group) is not stopped by the deadline and can hold a file-processing thread; such a rule can only be persisted by an administrator (see the 2026-12-17 re-triage below). Historical semantics guaranteed — a legacy backreference rule keeps matching exactly as it always did (pinned in `TestTagRuleEvaluationFailSafe`). | Same suites as #3 plus `persistedCatastrophicRuleCannotStallEvaluation`, `stackExhaustingRuleIsSkippedNotFatal` (sibling rules unaffected) and `quarantinedRuleIsNotReEvaluated` (RED: second evaluation took 2000 ms → GREEN: skipped without evaluation) | N/A |
+| 3 | java/regex-injection@…/RegexRulePolicy.java:222:43 | java/regex-injection (high 7.5) | TagMatchRuleResource.java:185 `test` | ALREADY-MITIGATED | The admin-only test endpoint uses `java.util.regex` through the shared policy. The caller waits up to 2 s for compilation and matching, even when the matcher reads no input. An abort returns HTTP 400 with `ValidationError`. Up to four abandoned daemon workers can continue consuming CPU. | `TestRegexRulePolicy` covers Java semantics, both timeout paths and stack exhaustion. `testHostilePatternsAreBoundedNotReinterpreted` covers HTTP 400. | N/A |
+| 4 | java/regex-injection@…/RegexRulePolicy.java:109:29 | java/regex-injection (high 7.5) | TagMatchRuleResource.java:195 `validateRegex` | ALREADY-MITIGATED | Only administrators can add or update rules. Admission checks syntax and caps patterns at 1000 characters. File processing uses the same bounded evaluation as the test endpoint. Up to four abandoned workers may continue running. Invalid patterns, timeouts and matcher stack exhaustion quarantine the rule by id and pattern with one warning. Interruption and temporary unavailability skip the rule for that file. | `TestTagRuleEvaluationFailSafe` covers legacy patterns, quarantine, interruption and recovery when a worker finishes. | N/A |
 | 5 | java/polynomial-redos@…/ValidationUtil.java:101:36 | java/polynomial-redos (high 7.5) | ValidationUtil.java:101 `validateEmail` | ALREADY-MITIGATED | Sole production caller (user registration, `UserResource`) requires the ADMIN base function and length-caps the input to 100 characters *before* the regex runs; no uncapped or low-privilege input reaches it. | Caller audit: exactly one production call site (`UserResource.java:111`), cap at :108, admin check at :101; N/A (no code change) | N/A |
 | 6 | java/path-injection@…/EncryptionUtil.java:79:52 | java/path-injection (high 7.5) | EncryptionUtil.java:79 `decryptFile` | ALREADY-MITIGATED | Source is a server storage path (UUID file id under the app data directory); destination is a JVM-generated temp from `FileService.createTemporaryFile`. No request-derived string participates in either path. | Invariant verified against source; fingerprint did not re-anchor under P1's adjacent edit (pushed gate green on `d3103f32`); N/A | N/A |
 | 7 | java/path-injection@…/RasterGenerationUtil.java:174:95 | java/path-injection (high 7.5) | RasterGenerationUtil.java:174 | ALREADY-MITIGATED | Temp output path is `storageDir.resolve(fileId + "_web." + token + ".tmp")`: `fileId` is a server-generated UUID (`FileDao`), reachable only via `[a-z0-9-]`-constrained, DAO-authorized endpoints; `token` is `UUID.randomUUID()`; suffixes are literals; storage dir is app-owned (web users cannot create entries or symlinks there). | Invariant verified against source (:141, :169-171); N/A | N/A |
@@ -57,28 +57,23 @@ old baseline), so the scheme change is a repair, not an incident response.
 `baseline_id` paths are abbreviated with `…` for readability; the full ids in
 `.github/baselines/codeql-known.json` use the complete artifact uri.
 
-## Regex approach note (engine retained, input-reading evaluation bounded)
+## Regex approach note (engine retained, caller wait bounded)
 
-An engine substitution (RE2/J) was prototyped and deliberately **rejected**: successive review
-rounds kept finding constructs the two engines parse differently (class intersection, quoted
-regions, bare-dot line-terminator behavior, case-folding tables, anchor placement) — a growing
-translation surface with silent-semantic-change risk. Keeping `java.util.regex` preserves
-historically authored rule semantics **by construction**; the protection against input-driven
-ReDoS is enforced by bounds (admission syntax + length cap; per-evaluation content cap +
-wall-clock deadline with fail-safe skip and once-per-rule logging). The deadline is checked as the
-matcher reads input, so it bounds backtracking over the input but not zero-width work that reads
-none; that residual is administrator-only and is stated in the 2026-12-17 re-triage below. Consequence: the regex-injection *sink* remains in
-code and CodeQL keeps flagging it — those two findings are governed by the baseline, not fixed
-away. The sink relocates from `TagMatchRuleResource.java` to the shared `RegexRulePolicy` on this
-branch. The baseline carries ONLY the relocated anchors computed from source
-(`RegexRulePolicy.java:92:29`, `:114:43`) — the old `TagMatchRuleResource` anchors are deliberately
-NOT retained: a stale allowance there would let a regression that restores a direct
-`Pattern.compile` at those exact coordinates pass the gate silently, and historical commits carry
-their own committed baseline. This is fail-closed in both directions: if the analyzer places the
-relocated sink at different coordinates, the pushed gate turns red with the actual coordinates and
-the entry is re-anchored per the runbook (`docs/ci-pipeline.md` §5d). NOTE: these two anchors
-track `RegexRulePolicy.java` source lines — ANY future edit that shifts them must re-anchor the
-baseline entries; pushed CI enforces this fail-closed.
+Keeping `java.util.regex` preserves historical rule semantics. The RE2/J prototype differed on
+class intersection, quoted regions, line terminators, case folding and anchors. The shared policy
+checks syntax and pattern length on admission and limits the evaluated text to 524288 characters.
+A 2 s deadline covers the caller's wait for a worker, compilation and matching. The worker checks
+the same deadline every 1024 character reads to stop input-driven backtracking.
+
+A matcher that reads no input can continue consuming CPU after its caller leaves. Each evaluation
+reserves one of four places before starting a minimum-priority daemon worker. The worker releases
+its place on completion. The policy refuses a pattern while an abandoned worker is evaluating it
+and refuses all evaluations while four workers are abandoned.
+
+The two `Pattern.compile` calls remain visible to CodeQL. The baseline carries only the current
+anchors (`RegexRulePolicy.java:109:29`, `:222:43`). Keeping older coordinates would allow a new
+finding there to pass the gate silently. When these lines move, update both entries and their
+`sink_line` values per `docs/ci-pipeline.md` §5d. Pushed CI checks the coordinates.
 
 ## Verification limits
 
@@ -115,10 +110,10 @@ baseline entries; pushed CI enforces this fail-closed.
   released image): `Files.createTempFile(dir, "sismics_docs", s)` rejects `../../etc/passwd`,
   `x/y.pdf`, `/abs.pdf` and `/..` with "Invalid prefix or suffix"; `..`, `a\b.pdf` and `-flag`
   are accepted only as literal characters of a single file name directly inside `dir`.
-- **Result:** all 23 dispositions still hold → `expires` set to 2027-03-17. No entry removed,
-  no coordinate changed. The two regex-injection entries stay ALREADY-MITIGATED for input-driven
-  ReDoS, but their earlier claim that every evaluation is deadline-bounded was wrong; they now state
-  an explicit, administrator-only residual (see their rows). The six format-handler entries' stale
+- **Result:** all 23 dispositions held at re-triage and `expires` was set to 2027-03-17. The two
+  regex-injection entries remain ALREADY-MITIGATED. Their rows below reflect the subsequent change
+  that bounds the caller's wait and limits the number of abandoned workers.
+  The six format-handler entries' stale
   `FileResource.java:153` reference was corrected to the current lines.
 
 | baseline_id (abbreviated) | Invariant re-checked | Read (current tree) |
@@ -144,8 +139,8 @@ baseline entries; pushed CI enforces this fail-closed.
 | java/path-injection@…/FileResource.java:1003:31 | `storageDir.resolve(fileId + "_" + size)`: `fileId` route-regex constrained and READ-checked by `findFile`; `size` allow-listed to `web`/`thumb`/`content`, and `content` returns before any path is built. | FileResource.java:953-966, 994-1003 |
 | java/path-injection@…/FileResource.java:1005:67 | Bundled classpath resource `/image/file-<size>.png`, `size` ∈ {`web`,`thumb`} at that point. | FileResource.java:961, 1005 |
 | java/polynomial-redos@…/ValidationUtil.java:112:36 | Sole production caller is user registration: ADMIN base function, then a 100-character length cap, then the regex. | ValidationUtil.java:19, 112; UserResource.java:107, 114, 117 |
-| java/regex-injection@…/RegexRulePolicy.java:92:29 | Admission compile: reached only through the admin-only `TagMatchRuleResource` add, update and test endpoints, after the 1000-character cap; patterns are persisted only through add and update. Same residual as the next row. | RegexRulePolicy.java:87-92; TagMatchRuleResource.java:66/79/91, 109/133/143, 177-181, 194-195 |
-| java/regex-injection@…/RegexRulePolicy.java:114:43 | Evaluation compile: input capped at 512 KiB; the 2 s deadline is checked inside the wrapping `CharSequence.charAt`, on every 1024th character read; `StackOverflowError` caught at the match call; persisted rules evaluated fail-safe with quarantine. ALREADY-MITIGATED for input-driven ReDoS. **Accepted residual:** the deadline is only checked when input is read, so zero-width work is unbounded — nested counted repetition of an empty group, e.g. the 28-character `(?:(?:(?:){999}){999}){999}x` against `abc`, ran about 4.1 s on JDK 21.0.11 and 4.3 s on JDK 25.0.4 with 3 character reads, and one more nesting level (37 characters) did not finish within a 60 s limit on JDK 21. Such a pattern can hold the request thread (test endpoint) or a file-processing thread (persisted rule) past the deadline. Only an administrator can author or test a pattern, so this is self-inflicted; no anonymous or ordinary-user path reaches it. | RegexRulePolicy.java:109-124, 142-149; FileProcessingAsyncListener.java:467-480, 512-514; TagMatchRuleResource.java:66, 91, 109, 143, 177-187 |
+| java/regex-injection@…/RegexRulePolicy.java:109:29 | The admin-only add, update and test endpoints require a pattern of at most 1000 characters that compiles. Only add and update persist patterns. Evaluation has the worker limit described below. | RegexRulePolicy.java:104-113, TagMatchRuleResource.java:66/79/91, 109/133/143, 177-181, 194-195 |
+| java/regex-injection@…/RegexRulePolicy.java:222:43 | The caller waits up to 2 s for compilation and matching on the first 524288 characters. The worker checks the same deadline every 1024 reads. Matcher stack exhaustion becomes a policy abort. File processing quarantines rule failures and skips temporary refusals without quarantine. **Residual** — up to four abandoned minimum-priority daemon workers can continue consuming CPU until they finish. Each blocks another evaluation of its pattern. | RegexRulePolicy.java:59-60, 126-158, 170-214, 221-232, 249-254, FileProcessingAsyncListener.java:511-525, 537-559, TagMatchRuleResource.java:177-187 |
 
 Row #24 of the original table (ThemeResource) and the FIXED row #1 have no baseline entry and no
 result in this analysis. The `FileUtil.java` entry has no row in the 2026-07 table: it was added to

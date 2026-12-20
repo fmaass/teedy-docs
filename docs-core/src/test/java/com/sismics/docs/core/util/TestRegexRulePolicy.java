@@ -4,7 +4,17 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * Pins the shared rule-regex policy: semantics are EXACTLY {@code java.util.regex} (the dialect
@@ -116,6 +126,127 @@ public class TestRegexRulePolicy {
         Assertions.assertFalse(RegexRulePolicy.find("needle", beyondCap));
         String withinCap = "needle" + "x".repeat(RegexRulePolicy.MAX_EVALUATED_LENGTH + 100);
         Assertions.assertTrue(RegexRulePolicy.find("needle", withinCap));
+    }
+
+    // The outer count gives the worker time to outlive the caller while keeping the run finite.
+    private static final String NO_INPUT_PATTERN = "(?:(?:(?:){999}){999}){3996}x";
+
+    @Test
+    public void workWithoutInputReadsTimesOutAndCannotBeRestarted() {
+        String pattern = NO_INPUT_PATTERN;
+        Assertions.assertNull(RegexRulePolicy.validate(pattern));
+        Assertions.assertTimeout(Duration.ofMillis(RegexRulePolicy.EVALUATION_DEADLINE_MS + 750), () ->
+                Assertions.assertThrows(RegexRulePolicy.EvaluationTimeoutException.class,
+                        () -> RegexRulePolicy.find(pattern, "abc")));
+        Assertions.assertTimeout(Duration.ofMillis(500), () ->
+                Assertions.assertThrows(RegexRulePolicy.EvaluationAbortedException.class,
+                        () -> RegexRulePolicy.find(pattern, "abc")));
+    }
+
+    @Test
+    public void concurrentEvaluationsOfTheSamePatternSucceed() throws Exception {
+        int callers = 12;
+        CyclicBarrier start = new CyclicBarrier(callers);
+        try (var pool = Executors.newFixedThreadPool(callers)) {
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                results.add(pool.submit(() -> {
+                    start.await(5, TimeUnit.SECONDS);
+                    return RegexRulePolicy.find("invoice", "INVOICE");
+                }));
+            }
+            for (Future<Boolean> result : results) {
+                Assertions.assertTrue(result.get(5, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+    @Test
+    public void interruptedCallerLeavesWorkerAccountedFor() throws Exception {
+        Thread caller = Thread.currentThread();
+        AtomicReference<Thread> worker = new AtomicReference<>();
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            Assertions.assertThrows(RegexRulePolicy.EvaluationUnavailableException.class,
+                    () -> RegexRulePolicy.evaluate("interrupt", deadline(), () -> {
+                        worker.set(Thread.currentThread());
+                        caller.interrupt();
+                        return awaitRelease(release);
+                    }));
+            Assertions.assertTrue(Thread.interrupted(), "caller interrupt flag must be restored");
+            Assertions.assertTrue(worker.get().isDaemon());
+            Assertions.assertEquals(Thread.MIN_PRIORITY, worker.get().getPriority());
+            Assertions.assertThrows(RegexRulePolicy.EvaluationAbortedException.class,
+                    () -> RegexRulePolicy.find("interrupt", "interrupt"));
+        } finally {
+            Thread.interrupted();
+            release.countDown();
+        }
+        Assertions.assertTrue(worker.get().join(Duration.ofSeconds(5)));
+        Assertions.assertTrue(RegexRulePolicy.find("interrupt", "interrupt"));
+    }
+
+    @Test
+    public void workerFailuresReachCallerUnchanged() {
+        Assertions.assertThrows(PatternSyntaxException.class, () -> RegexRulePolicy.find("[", "abc"));
+        IllegalStateException exception = new IllegalStateException();
+        Assertions.assertSame(exception, Assertions.assertThrows(IllegalStateException.class,
+                () -> RegexRulePolicy.evaluate("exception", deadline(), () -> { throw exception; })));
+        StackOverflowError error = new StackOverflowError();
+        Assertions.assertSame(error, Assertions.assertThrows(StackOverflowError.class,
+                () -> RegexRulePolicy.evaluate("error", deadline(), () -> { throw error; })));
+    }
+
+    // Hold workers past a common deadline without burning CPU, then join them before testing recovery.
+    public static void withAllWorkersAbandoned(Runnable check) throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        // If the timing test ran first, let its daemon finish before taking all four places.
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
+        while (true) {
+            try {
+                RegexRulePolicy.evaluate(NO_INPUT_PATTERN, deadline(), () -> true);
+                break;
+            } catch (RegexRulePolicy.EvaluationUnavailableException e) {
+                Assertions.assertTrue(System.nanoTime() - end < 0, "previous worker still running");
+                Thread.sleep(100);
+            }
+        }
+
+        var workers = new ConcurrentLinkedQueue<Thread>();
+        try (var pool = Executors.newFixedThreadPool(5)) {
+            long deadline = deadline();
+            List<Future<?>> callers = new ArrayList<>();
+            for (int i = 0; i < 5; i++) {
+                String pattern = "busy" + i;
+                callers.add(pool.submit(() -> Assertions.assertThrows(RegexRulePolicy.EvaluationAbortedException.class,
+                        () -> RegexRulePolicy.evaluate(pattern, deadline, () -> {
+                            workers.add(Thread.currentThread());
+                            return awaitRelease(release);
+                        }))));
+            }
+            for (Future<?> caller : callers) {
+                caller.get(5, TimeUnit.SECONDS);
+            }
+            Assertions.assertEquals(4, workers.size());
+            check.run();
+        } finally {
+            release.countDown();
+            for (Thread worker : workers) {
+                Assertions.assertTrue(worker.join(Duration.ofSeconds(5)));
+            }
+        }
+    }
+
+    private static long deadline() {
+        return System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(RegexRulePolicy.EVALUATION_DEADLINE_MS);
+    }
+
+    private static boolean awaitRelease(CountDownLatch release) {
+        try {
+            return release.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
     }
 
     private static String escape(String s) {
