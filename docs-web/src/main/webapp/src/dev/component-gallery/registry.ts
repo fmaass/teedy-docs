@@ -94,7 +94,7 @@ function adminNavPanel(): ShownComponent {
       state(AdminNavPanel, 'settings, other user', { mode: 'settings', isAdmin: false }),
       state(AdminNavPanel, 'tags', { mode: 'tag', isAdmin: false, currentRouteName: 'tags' }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       {
         theme: 'light',
         states: ['settings, administrator', 'tags'],
@@ -154,7 +154,7 @@ function tagDuplicateNotice(): ShownComponent {
       state(TagDuplicateNotice, 'one duplicate', { id: 'duplicate-one', tags: all, name: 'Car' }),
       state(TagDuplicateNotice, 'more duplicates than it lists', { id: 'duplicate-many', tags: all, name: 'Archive' }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       {
         theme: 'light',
         states: ['one duplicate', 'more duplicates than it lists'],
@@ -196,7 +196,7 @@ function tagForm(): ShownComponent {
         synonymTagId: insurance.id,
       }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       toggleLabel('creating, flat', 'editing, with synonyms'),
     ],
   }
@@ -248,7 +248,7 @@ function tagTreePanel(): ShownComponent {
         ],
       }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       toggleLabel('no tags', 'tree', 'filtering, with an excluded tag', 'facets, with more than it lists'),
       {
         theme: 'light',
@@ -348,7 +348,7 @@ function documentTable(): ShownComponent {
       state(DocumentTable, 'loading', { ...common, loading: true }),
       state(DocumentTable, 'empty', { ...common, documents: [], totalRecords: 0 }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       {
         theme: 'light',
         states: ['single selection, sorted'],
@@ -381,7 +381,7 @@ function documentSlideOver(): ShownComponent {
       ),
       state(DocumentSlideOver, 'loading', { ...closed, loading: true, document: null }, extras),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       {
         theme: 'light',
         states: ['editable document'],
@@ -426,7 +426,7 @@ function defaultPasswordBanner(): ShownComponent {
         },
       }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       {
         theme: 'light',
         states: ['default password in use'],
@@ -539,7 +539,7 @@ export const registry: GalleryEntry[] = [
       state(BulkActionBar, 'applying a change', { count: 3, tags, progress: [1, 3], downloading: false }),
       state(BulkActionBar, 'preparing a download', { count: 3, tags, progress: null, downloading: true }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       {
         theme: 'light',
         states: ['documents selected'],
@@ -633,7 +633,7 @@ export const registry: GalleryEntry[] = [
         accessCounts: { [files[0].id]: 4 },
       }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       {
         theme: 'light',
         states: ['read-only', 'editable, with a cover and access counts'],
@@ -695,7 +695,7 @@ export const registry: GalleryEntry[] = [
         relatedTags: [{ tag: car, count: 12 }],
       }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       {
         theme: 'light',
         states: ['included, excluded and related tags'],
@@ -720,7 +720,7 @@ export const registry: GalleryEntry[] = [
       state(TagIconField, 'emoji', { icon: 'emoji:\u{1F4C1}', idPrefix: 'gallery-icon-emoji' }),
       state(TagIconField, 'uploaded icon', { icon: `set:${fixtures.tagIcons[0].id}`, idPrefix: 'gallery-icon-set' }),
     ],
-    contrastExceptions: [
+    oldShellExceptions: [
       toggleLabel('no icon', 'emoji', 'uploaded icon'),
     ],
   },

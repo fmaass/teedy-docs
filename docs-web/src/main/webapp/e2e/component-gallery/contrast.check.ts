@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { judgeContrast, type TextContrast } from './contrast'
+import { judgeContrast, notMeasured, type TextContrast } from './contrast'
 
 const text = (ratio: number, matches: string[], example = 'Tree / filtering'): TextContrast => ({
   example,
@@ -44,5 +44,19 @@ describe('judgeContrast', () => {
 
   it('does not let a ratio just above the minimum pass as the accepted one', () => {
     expect(judgeContrast([text(4.5, ['.faded'])], [{ ...faded, measured: 4.46 }])).toHaveLength(1)
+  })
+})
+
+describe('notMeasured', () => {
+  const tree = { example: 'Tree / filtering', selector: '.count' }
+
+  it('accepts a listed text, whatever its contrast', () => {
+    expect(notMeasured([text(1.2, []), text(9, ['.name', '.count'])], [tree])).toEqual([])
+  })
+
+  it('names a listed text that is only in another example, or not matched at all', () => {
+    expect(notMeasured([text(9, ['.count'], 'Tree / facets'), text(9, ['.name'])], [tree])).toEqual([
+      'Tree / filtering ".count"',
+    ])
   })
 })

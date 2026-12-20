@@ -11,11 +11,21 @@
   --teedy-warning-text: var(--p-yellow-700);
   --teedy-danger-bg: var(--p-red-50);
   --teedy-danger-text: var(--p-red-700);
-  /* Under a white label. Fixed colours, because the orange scale of one theme family is too bright for
-     white in every step. */
+  /* Under a white label. Fixed colours, because in one theme family most of these scales are too bright
+     for white, and its buttons get brighter still when hovered. */
   --teedy-warning-fill: #c2410c;
   --teedy-warning-fill-hover: #9a3412;
   --teedy-warning-fill-active: #7c2d12;
+  --teedy-danger-fill: #dc2626;
+  --teedy-danger-fill-hover: #b91c1c;
+  --teedy-danger-fill-active: #991b1b;
+  --teedy-success-fill: #15803d;
+  --teedy-success-fill-hover: #166534;
+  --teedy-success-fill-active: #14532d;
+  --teedy-info-fill: #0369a1;
+  --teedy-info-fill-hover: #075985;
+  --teedy-info-fill-active: #0c4a6e;
+  --teedy-danger-button-text: #b91c1c; /* a red button without a fill, also on its own pale red */
   --teedy-info-bg: var(--p-blue-50);
   --teedy-info-text: var(--p-blue-700);
   --teedy-neutral-bg: var(--p-surface-100);
@@ -102,6 +112,11 @@
   --teedy-warning-text: var(--p-yellow-300);
   --teedy-danger-bg: color-mix(in srgb, var(--p-red-500) 15%, transparent);
   --teedy-danger-text: var(--p-red-300);
+  /* Under the dark label a button has in dark mode */
+  --teedy-danger-fill: #f87171;
+  --teedy-danger-fill-hover: #fca5a5;
+  --teedy-danger-fill-active: #fecaca;
+  --teedy-danger-button-text: #f87171;
   --teedy-info-bg: color-mix(in srgb, var(--p-blue-500) 15%, transparent);
   --teedy-info-text: var(--p-blue-300);
   --teedy-neutral-bg: color-mix(in srgb, var(--p-surface-500) 15%, transparent);

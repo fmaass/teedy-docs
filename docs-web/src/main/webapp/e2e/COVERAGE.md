@@ -336,6 +336,12 @@ data and without a backend. `npm run test:gallery` checks that page in a browser
 the light and the dark theme, text reaches 4.5:1, and the interactive states work. It has its own
 configuration (`playwright.gallery.config.ts`) and Vite server, so the projects above never collect it.
 
+Contrast is measured in both shells, overlays included. The old shell keeps its look, so its faint texts are
+listed in the registry (`oldShellExceptions`), and the check fails when one of them changes. With the new
+shell's marker, in its own theme family and in Lara, there are no exceptions: every listed text has to be on
+the page and readable, and so do red buttons and the rows of the tag tree while hovered and pressed. The
+button "Old / new shell" shows that look.
+
 A new file in `src/components` needs an entry in `src/dev/component-gallery/registry.ts`, either with states
 or with the reason it is left out; a unit test fails until it has one. The gallery is not part of a
 production build, which `scripts/check-gallery-excluded.mjs` verifies after the build in CI.

@@ -411,4 +411,29 @@ function getNodeCount(node: any): number | undefined {
   font-size: 0.8125rem;
   color: var(--p-text-muted-color);
 }
+
+/* In the new shell no row is faded, because that fades its text as well. An excluded tag is still told
+   apart by its icon, the line through it and its background; a tag without a match by a ring instead of a
+   dot and a count without a background. */
+:global(.new-shell .tag-tree-node:is(.tag-excluded, .tag-dimmed)) {
+  opacity: 1;
+}
+:global(.new-shell .tag-tree-node .tag-count) {
+  color: var(--p-text-color);
+}
+:global(.new-shell .tag-tree-node.tag-dimmed:not(:hover)) {
+  color: var(--p-text-muted-color);
+}
+:global(.new-shell .tag-tree-node.tag-dimmed .tag-count) {
+  background: transparent;
+  color: inherit;
+}
+:global(.new-shell .tag-tree-node.tag-dimmed .tag-dot) {
+  /* Any opaque colour: a mask takes over its opacity only. */
+  mask: radial-gradient(closest-side, transparent 60%, var(--p-text-color) 65%);
+}
+/* Muted text is readable on the plain background only. */
+:global(.new-shell .tag-tree-node:is(:hover, .tag-active, .tag-excluded) :is(.tag-synonyms, .tag-via)) {
+  color: var(--p-text-color);
+}
 </style>

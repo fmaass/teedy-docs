@@ -33,15 +33,56 @@ a:where(:not(.new-shell .p-button)):hover {
   text-decoration: underline;
 }
 
-/* PrimeVue's light warning orange is too bright under the white label of a button. `:where`, so that a
-   configured stylesheet can still set the same tokens on :root. */
+/* Where PrimeVue's colours leave a text hard to read. In the new shell only, so that nothing changes
+   elsewhere; `:where`, so that a configured stylesheet can still set the same tokens on :root. Red needs
+   it in dark mode too, for two of the theme families. */
+:where(.new-shell) {
+  --p-button-danger-background: var(--teedy-danger-fill);
+  --p-button-danger-border-color: var(--teedy-danger-fill);
+  --p-button-danger-hover-background: var(--teedy-danger-fill-hover);
+  --p-button-danger-hover-border-color: var(--teedy-danger-fill-hover);
+  --p-button-danger-active-background: var(--teedy-danger-fill-active);
+  --p-button-danger-active-border-color: var(--teedy-danger-fill-active);
+  --p-button-text-danger-color: var(--teedy-danger-button-text);
+}
 :where(.new-shell:not(.dark-mode)) {
+  /* Too bright under the white label of a button. */
+  --p-button-success-background: var(--teedy-success-fill);
+  --p-button-success-border-color: var(--teedy-success-fill);
+  --p-button-success-hover-background: var(--teedy-success-fill-hover);
+  --p-button-success-hover-border-color: var(--teedy-success-fill-hover);
+  --p-button-success-active-background: var(--teedy-success-fill-active);
+  --p-button-success-active-border-color: var(--teedy-success-fill-active);
+  --p-button-info-background: var(--teedy-info-fill);
+  --p-button-info-border-color: var(--teedy-info-fill);
+  --p-button-info-hover-background: var(--teedy-info-fill-hover);
+  --p-button-info-hover-border-color: var(--teedy-info-fill-hover);
+  --p-button-info-active-background: var(--teedy-info-fill-active);
+  --p-button-info-active-border-color: var(--teedy-info-fill-active);
   --p-button-warn-background: var(--teedy-warning-fill);
   --p-button-warn-border-color: var(--teedy-warning-fill);
   --p-button-warn-hover-background: var(--teedy-warning-fill-hover);
   --p-button-warn-hover-border-color: var(--teedy-warning-fill-hover);
   --p-button-warn-active-background: var(--teedy-warning-fill-active);
   --p-button-warn-active-border-color: var(--teedy-warning-fill-active);
+
+  --p-button-text-secondary-color: var(--p-surface-600);
+  --p-togglebutton-color: var(--p-text-color);
+
+  /* What is chosen: an option, a page, a sorted column. Plain text on a tint of the brand colour, and not
+     the brand colour itself, so that it holds for any colour an operator sets. Both halves, because one
+     theme family fills the background instead. */
+  --p-highlight-background: var(--p-primary-50);
+  --p-highlight-color: var(--p-text-hover-color);
+  --p-highlight-focus-background: var(--p-primary-100);
+  --p-highlight-focus-color: var(--p-text-hover-color);
+}
+:where(.new-shell.dark-mode) {
+  --p-button-text-secondary-color: var(--p-surface-300);
+}
+/* The yellow of warning messages is too light to read on their own background. The icon keeps it. */
+.new-shell:not(.dark-mode) .p-message-warn .p-message-text {
+  color: var(--p-text-color);
 }
 
 /* ── Tag badges ── */

@@ -143,10 +143,21 @@ export const MINIMUM_RATIO = 4.5
 /** Room for rounding between two runs, far below a change anyone could see. */
 const TOLERANCE = 0.05
 
-export interface AcceptedContrast {
+export interface ListedText {
   example: string
   selector: string
+}
+
+export interface AcceptedContrast extends ListedText {
   measured: number
+}
+
+const isListed = ({ example, selector }: ListedText) => (text: TextContrast) =>
+  text.example === example && text.matches.includes(selector)
+
+/** The listed texts that were not measured: a text that is not there cannot be called readable. */
+export function notMeasured(texts: TextContrast[], listed: ListedText[]): string[] {
+  return listed.filter((entry) => !texts.some(isListed(entry))).map(({ example, selector }) => `${example} "${selector}"`)
 }
 
 /**
@@ -159,8 +170,7 @@ export interface AcceptedContrast {
  */
 export function judgeContrast(texts: TextContrast[], accepted: AcceptedContrast[]): string[] {
   const describe = ({ example, element, text, ratio }: TextContrast) => `${ratio} ${example} <${element}> "${text}"`
-  const matched = (exception: AcceptedContrast) =>
-    texts.filter((text) => text.example === exception.example && text.matches.includes(exception.selector))
+  const matched = (exception: AcceptedContrast) => texts.filter(isListed(exception))
   const fits = (exception: AcceptedContrast, { ratio }: TextContrast) =>
     ratio < MINIMUM_RATIO && Math.abs(ratio - exception.measured) <= TOLERANCE
 

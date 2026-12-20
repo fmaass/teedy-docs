@@ -6,15 +6,22 @@ import DesignTokens from './DesignTokens.vue'
 import GalleryExample from './GalleryExample.vue'
 import { GALLERY_MARKER } from './fixtures'
 import { registry } from './registry'
+import { useNewShellMark } from '../../composables/useShell'
+import { provideReadableTagText } from '../../composables/useReadableTagText'
+import { readShell, storeShell } from '../../shellPreference'
+import { useHouseTheme } from '../../theme/houseTheme'
 import { writeDeviceSetting } from '../../utils/deviceStorage'
-import type { LeftOutComponent, ShownComponent } from './types'
+import ShellNavLink from '../../views/shell/ShellNavLink.vue'
+import type { GalleryState, LeftOutComponent, ShownComponent } from './types'
 
 // Developer text, so it stays out of the locale files.
 const TEXT = {
   title: 'Component gallery',
   theme: 'Light / dark',
+  shell: 'Old / new shell',
   tokens: 'Design tokens',
   leftOut: 'Left out',
+  navLink: 'ShellNavLink',
   noFixtures:
     'The gallery runs on its own data. Start it with "npm run gallery"; this server passes API calls on to a real backend, which the examples would change.',
 }
@@ -24,6 +31,20 @@ const hasFixtures = import.meta.env.MODE === 'gallery'
 
 const shown = registry.filter((entry): entry is ShownComponent => 'states' in entry)
 const leftOut = registry.filter((entry): entry is LeftOutComponent => 'leftOut' in entry)
+
+// The page has no shell, so it puts on what the new one gives to everything inside it.
+const inNewShell = readShell() === 'new'
+if (inNewShell) {
+  useNewShellMark()
+  useHouseTheme()
+  provideReadableTagText()
+}
+// Not one of the shared components, but the only text the new shell itself draws on a tint.
+const currentPage: GalleryState = {
+  name: 'current page',
+  component: ShellNavLink,
+  props: { to: '/__component-gallery', label: 'Documents', icon: 'pi pi-file', current: 'page' },
+}
 
 const blockedLink = ref('')
 // The pages behind the examples' links need a backend.
@@ -37,6 +58,11 @@ function toggleTheme() {
   writeDeviceSetting('teedy-dark-mode', String(dark))
 }
 
+// The theme family of the new shell is loaded while the app starts.
+function toggleShell() {
+  if (storeShell(inNewShell ? 'old' : 'new')) window.location.reload()
+}
+
 function jumpTo(name: string) {
   document.getElementById(`gallery-${name}`)?.scrollIntoView()
 }
@@ -47,6 +73,7 @@ function jumpTo(name: string) {
     <header class="gallery-head">
       <h1>{{ TEXT.title }}</h1>
       <Button class="gallery-theme" size="small" severity="secondary" :label="TEXT.theme" @click="toggleTheme" />
+      <Button size="small" severity="secondary" :label="TEXT.shell" @click="toggleShell" />
       <output v-if="blockedLink" class="gallery-blocked-link">{{ `Link not followed: ${blockedLink}` }}</output>
     </header>
 
@@ -66,6 +93,11 @@ function jumpTo(name: string) {
       <section v-for="entry in shown" :id="`gallery-${entry.name}`" :key="entry.name" class="gallery-entry">
         <h2>{{ entry.name }}</h2>
         <GalleryExample v-for="state in entry.states" :key="state.name" :component="entry.name" :state="state" />
+      </section>
+
+      <section v-if="inNewShell" class="gallery-entry">
+        <h2>{{ TEXT.navLink }}</h2>
+        <GalleryExample component="ShellNavLink" :state="currentPage" />
       </section>
 
       <section class="gallery-left-out">

@@ -230,6 +230,10 @@ function applyLang() {
   color: var(--p-text-muted-color);
   white-space: nowrap;
 }
+/* Muted text is too faint on the grey of the bar. */
+:global(.new-shell .bulk-bar .bulk-progress-label) {
+  color: var(--p-text-color);
+}
 
 .bulk-progress-bar {
   flex: 1;

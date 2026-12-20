@@ -117,6 +117,13 @@ function isNavActive(name: string) {
   color: var(--p-primary-color);
   font-weight: 600;
 }
+/* Not the brand colour, which is too close to a tint of itself. The icon keeps it. */
+:global(.new-shell .admin-nav-link.active) {
+  color: var(--p-text-color);
+}
+:global(.new-shell .admin-nav-link.active i) {
+  color: var(--teedy-brand);
+}
 
 .admin-nav-link i {
   font-size: 0.875rem;

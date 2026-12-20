@@ -27,9 +27,9 @@ export interface GalleryState {
 }
 
 /**
- * Text the contrast check measures below 4.5:1 in an existing component. It is accepted until the
- * component is fixed: the check fails again as soon as the text passes, so the entry cannot outlive
- * the defect.
+ * Text below 4.5:1 in the old shell. It is exempt there only, because that shell keeps its exact look
+ * until the new one replaces it; in the new shell the same text has to be there and to be readable. The
+ * check of the old shell fails as soon as the text passes, so the entry cannot outlive the defect.
  */
 export interface ContrastException {
   theme: 'light' | 'dark'
@@ -45,7 +45,7 @@ export interface ContrastException {
 export interface ShownComponent {
   name: string
   states: GalleryState[]
-  contrastExceptions?: ContrastException[]
+  oldShellExceptions?: ContrastException[]
 }
 
 export interface LeftOutComponent {

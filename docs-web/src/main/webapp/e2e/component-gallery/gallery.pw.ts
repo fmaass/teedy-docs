@@ -2,13 +2,26 @@ import { expect, test as base, type Locator, type Page } from '@playwright/test'
 import type { GalleryEntry } from '../../src/dev/component-gallery/types'
 import { missingId, refusedDocumentId } from '../../src/dev/component-gallery/fixtures'
 import { gotoRouteReady } from '../helpers'
-import { judgeContrast, measureContrast, measureIconContrast, MINIMUM_RATIO, type TextContrast } from './contrast'
+import {
+  judgeContrast,
+  measureContrast,
+  measureIconContrast,
+  MINIMUM_RATIO,
+  notMeasured,
+  type TextContrast,
+} from './contrast'
 
 // Checks of the development-only component gallery (npm run test:gallery). The examples come from the
 // gallery's own registry, so a new example is covered by the first two groups without a change here.
 
 const GALLERY = '/#/__component-gallery'
 const THEMES = ['light', 'dark'] as const
+// The theme family of the new shell, and the one it replaces there unless a user has chosen it. The width
+// of the focus ring tells them apart.
+const NEW_SHELL_FAMILIES = [
+  { family: 'Aura', chosen: null, focusRing: '1px' },
+  { family: 'Lara', chosen: 'Lara', focusRing: '0' },
+]
 
 // The two answers that are meant to fail, for the states "server refuses the change" and "uploaded
 // icon that is gone". Anything else is a problem, a 501 for a call without a fixture included.
@@ -17,10 +30,17 @@ const REFUSED_ON_PURPOSE = [
   `404 GET /api/tag/icon/${missingId}/data`,
 ]
 
-const test = base.extend<{ theme: (typeof THEMES)[number]; gallery: Page }>({
+interface Options {
+  theme: (typeof THEMES)[number]
+  /** What the browser has stored before the app starts. */
+  stored: Record<string, string>
+}
+
+const test = base.extend<Options & { gallery: Page }>({
   theme: ['light', { option: true }],
+  stored: [{}, { option: true }],
   // The opened gallery. A test also fails for anything that went wrong on the page meanwhile.
-  gallery: async ({ page, baseURL, theme }, use) => {
+  gallery: async ({ page, baseURL, theme, stored }, use) => {
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`))
     page.on('console', (message) => {
@@ -39,7 +59,10 @@ const test = base.extend<{ theme: (typeof THEMES)[number]; gallery: Page }>({
       const answer = `${response.status()} ${response.request().method()} ${response.url().replace(baseURL!, '')}`
       if (!REFUSED_ON_PURPOSE.includes(answer)) problems.push(answer)
     })
-    await page.addInitScript((dark) => localStorage.setItem('teedy-dark-mode', dark), String(theme === 'dark'))
+    await page.addInitScript(
+      (settings) => Object.entries(settings).forEach(([key, value]) => localStorage.setItem(key, value)),
+      { 'teedy-dark-mode': String(theme === 'dark'), ...stored },
+    )
     await gotoRouteReady(page, GALLERY, '.component-gallery')
     await use(page)
     expect(problems, 'errors, warnings and unexpected requests').toEqual([])
@@ -62,7 +85,7 @@ function readRegistry(page: Page) {
                 rendersNothing: !!state.rendersNothing,
                 opens: !!state.rendersNothing && !!state.trigger,
               })),
-              contrastExceptions: entry.contrastExceptions ?? [],
+              oldShellExceptions: entry.oldShellExceptions ?? [],
             },
           ],
     )
@@ -156,6 +179,27 @@ async function openOverlay(page: Page, overlay: Overlay) {
   }
 }
 
+/** The contrast of every text on the page and, one after the other, in every overlay. */
+async function measureEverything(gallery: Page, selectors: string[]): Promise<TextContrast[]> {
+  // Data that arrives from the fixtures after the first paint.
+  await gallery.waitForLoadState('networkidle')
+  const texts = await measureContrast(gallery.locator('.component-gallery'), selectors)
+  for (const overlay of OVERLAYS) {
+    const { panel, close } = await openOverlay(gallery, overlay)
+    const inPanel = await measureContrast(panel, selectors)
+    if (overlay.skeletons) {
+      const skeletons = panel.locator('.p-skeleton')
+      await expect(skeletons, overlay.example).toHaveCount(overlay.skeletons)
+      for (const skeleton of await skeletons.all()) await expect(skeleton, overlay.example).toBeVisible()
+    } else {
+      expect(inPanel.length, `text in the overlay of ${overlay.example}`).toBeGreaterThan(0)
+    }
+    texts.push(...inPanel.map((text) => ({ ...text, example: overlay.example })))
+    await close()
+  }
+  return texts
+}
+
 for (const theme of THEMES) {
   test.describe(`${theme} theme`, () => {
     test.use({ theme })
@@ -184,7 +228,7 @@ for (const theme of THEMES) {
       expect(brightness > 127, `page background ${background}`).toBe(theme === 'light')
     })
 
-    test('overlays open, and text contrast is at least 4.5:1', async ({ gallery }) => {
+    test('overlays open, and text contrast is at least 4.5:1 but for the listed old text', async ({ gallery }) => {
       test.slow()
       const entries = await readRegistry(gallery)
       const opening = entries.flatMap((entry) => entry.states).filter((state) => state.opens)
@@ -192,7 +236,7 @@ for (const theme of THEMES) {
       expect(opening.map((state) => state.example).filter((name) => !opened.includes(name)), 'never opened').toEqual([])
 
       const accepted = entries.flatMap((entry) =>
-        entry.contrastExceptions
+        entry.oldShellExceptions
           .filter((exception) => exception.theme === theme)
           .flatMap(({ states, selector, measured }) =>
             states.map((state) => ({ example: `${entry.name} / ${state}`, selector, measured })),
@@ -200,25 +244,69 @@ for (const theme of THEMES) {
       )
       const selectors = [...new Set(accepted.map(({ selector }) => selector))]
 
-      // Data that arrives from the fixtures after the first paint.
-      await gallery.waitForLoadState('networkidle')
-      const texts = await measureContrast(gallery.locator('.component-gallery'), selectors)
-      for (const overlay of OVERLAYS) {
-        const { panel, close } = await openOverlay(gallery, overlay)
-        const inPanel = await measureContrast(panel, selectors)
-        if (overlay.skeletons) {
-          const skeletons = panel.locator('.p-skeleton')
-          await expect(skeletons, overlay.example).toHaveCount(overlay.skeletons)
-          for (const skeleton of await skeletons.all()) await expect(skeleton, overlay.example).toBeVisible()
-        } else {
-          expect(inPanel.length, `text in the overlay of ${overlay.example}`).toBeGreaterThan(0)
-        }
-        texts.push(...inPanel.map((text) => ({ ...text, example: overlay.example })))
-        await close()
-      }
+      const texts = await measureEverything(gallery, selectors)
       expect(judgeContrast(texts, accepted)).toEqual([])
     })
   })
+
+  for (const { family, chosen, focusRing } of NEW_SHELL_FAMILIES) {
+    test.describe(`new shell, ${family}, ${theme} theme`, () => {
+      test.use({ theme, stored: { 'teedy-shell': 'new', ...(chosen && { 'teedy-theme': chosen }) } })
+
+      test.beforeEach(async ({ gallery }) => {
+        const html = gallery.locator('html')
+        await expect(html).toHaveClass(/(^| )new-shell( |$)/)
+        await expect(html).toHaveClass(theme === 'dark' ? /dark-mode/ : /^(?!.*dark-mode)/)
+        const ring = () => html.evaluate((el) => getComputedStyle(el).getPropertyValue('--p-focus-ring-width').trim())
+        await expect.poll(ring, { message: `the theme family is ${family}` }).toBe(focusRing)
+      })
+
+      test('every text has a contrast of at least 4.5:1', async ({ gallery }) => {
+        test.slow()
+        const listed = (await readRegistry(gallery)).flatMap((entry) =>
+          entry.oldShellExceptions.flatMap(({ states, selector }) =>
+            states.map((state) => ({ example: `${entry.name} / ${state}`, selector })),
+          ),
+        )
+        listed.push({ example: 'ShellNavLink / current page', selector: '.panel-link.active .panel-link-label' })
+        const texts = await measureEverything(gallery, [...new Set(listed.map(({ selector }) => selector))])
+        expect(notMeasured(texts, listed)).toEqual([])
+        expect(judgeContrast(texts, [])).toEqual([])
+      })
+
+      test('red buttons and the rows of the tag tree are readable when hovered and pressed', async ({ gallery }) => {
+        const check = async (name: string, target: Locator) => {
+          const texts = await measureContrast(target)
+          expect(texts.length, name).toBeGreaterThan(0)
+          expect.soft(judgeContrast(texts, []), name).toEqual([])
+        }
+        const hoverAndPress = async (name: string, button: Locator) => {
+          await button.hover()
+          await check(`${name}, hovered`, button)
+          await gallery.mouse.down()
+          await check(`${name}, pressed`, button)
+          await gallery.mouse.up()
+        }
+        const bulk = example(gallery, 'BulkActionBar / documents selected').stage
+        await hoverAndPress('a filled button', bulk.locator('.p-button-danger'))
+
+        const rows = example(gallery, 'TagTreePanel / filtering, with an excluded tag').stage.locator('.tag-tree-node')
+        for (const row of await rows.all()) {
+          await row.hover()
+          await check('a row', row)
+          await expect(row).toHaveCSS('opacity', '1')
+        }
+        // Neither state is told by its colour alone.
+        const excluded = rows.and(gallery.locator('.tag-excluded'))
+        await expect(excluded.locator('.state-icon.exclude')).toBeVisible()
+        await expect(excluded).toHaveCSS('text-decoration-line', 'line-through')
+        await expect(rows.and(gallery.locator('.tag-dimmed')).locator('.tag-dot')).toHaveCSS('mask-image', /gradient/)
+
+        await openTrigger(example(gallery, 'DocumentSlideOver / editable document'))
+        await hoverAndPress('a button without a fill', gallery.locator('.slide-delete-btn'))
+      })
+    })
+  }
 }
 
 test('the contrast check measures known pairs', async ({ gallery }) => {

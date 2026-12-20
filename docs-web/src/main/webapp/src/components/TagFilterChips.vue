@@ -156,4 +156,8 @@ const emit = defineEmits<{
   font-size: 0.625rem;
   opacity: 0.7;
 }
+/* Its colour is muted already; fading it as well makes it too faint to read. */
+:global(.new-shell .related-pill .pill-count) {
+  opacity: 1;
+}
 </style>

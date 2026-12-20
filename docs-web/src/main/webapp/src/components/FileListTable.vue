@@ -504,6 +504,10 @@ defineExpose({ columns, reorderEnabled, reorderFailed, reorderPending, confirmRe
   color: var(--p-text-muted-color);
   white-space: nowrap;
 }
+/* Muted text is too faint on this grey. */
+:global(.new-shell .file-order-indicator:not(.transient, .failed)) {
+  color: var(--p-text-color);
+}
 .file-order-indicator.transient {
   background: var(--teedy-warning-bg);
   color: var(--teedy-warning-text);
