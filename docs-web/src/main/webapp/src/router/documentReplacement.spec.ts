@@ -328,6 +328,72 @@ describe('a sign-out the server did not confirm', () => {
     },
   )
 
+  const inconclusive = {
+    'a rate limit': () => Promise.reject({ response: { status: 429 } }),
+    'another refusal': () => Promise.reject({ response: { status: 404 } }),
+    'a lost connection': () => Promise.reject(new Error('network down')),
+    'a page instead of the answer': () => Promise.resolve({ data: '<html></html>' }),
+    'an answer without the fact': () => Promise.resolve({ data: {} }),
+  }
+  const asked = (name: string) =>
+    vi.mocked(getCurrentUser).mockImplementation(inconclusive[name as keyof typeof inconclusive] as never)
+
+  it.each(Object.keys(inconclusive))('%s to the question who is signed in proves nothing', async (name) => {
+    const wrapper = await signOutFails(failures['a gateway error'], () => asked(name))
+    expectWarning(wrapper)
+    expect(router.currentRoute.value.query, 'a reload warns again').toEqual({ local: '1', signout: 'failed' })
+    expect(wrapper.text(), 'no way on is offered to an unknown account').not.toContain(en.ui.back_to_documents)
+    answersWith()
+    await retry(wrapper)
+    expectWarning(wrapper)
+    serverSays(nobody)
+    await retry(wrapper)
+    expectForm(wrapper)
+  })
+
+  it.each([401, 403])('%i to that question is the answer that nobody is', async (status) => {
+    expectForm(
+      await signOutFails(failures['a gateway error'], () =>
+        vi.mocked(getCurrentUser).mockRejectedValue({ response: { status } }),
+      ),
+    )
+  })
+
+  it('a retry that succeeds without ending the sign-in keeps the warning, and the documents stay reachable', async () => {
+    // As behind a proxy that signs every request in by a header: there is no session to end.
+    const wrapper = await signOutFails(failures['a gateway error'], () => serverSays(asUser('alice')))
+    answersWith()
+    await retry(wrapper)
+    expectWarning(wrapper)
+    await go('/settings/account')
+    expect(router.currentRoute.value.name, 'by its address').toBe('settings-account')
+
+    freshDocument()
+    await go('/login?local=1&signout=failed')
+    const again = mountLogin()
+    await settle()
+    const back = again.findAll('button').find((b) => b.text() === en.ui.back_to_documents)
+    expect(back, 'by a button').toBeDefined()
+    await back!.trigger('click')
+    await settle()
+    expect(router.currentRoute.value.name).toBe('documents')
+    expect(hrefs()).toHaveLength(1)
+  })
+
+  it('an answer that comes after the page was left changes nothing there', async () => {
+    const wrapper = await signOutFails(failures['a gateway error'], () => serverSays(asUser('alice')))
+    let answer: (user: UserResponse) => void = () => {}
+    vi.mocked(getCurrentUser).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    await retry(wrapper)
+    await retry(wrapper)
+    expect(apiLogout, 'one retry at a time').toHaveBeenCalledTimes(2)
+    await go('/settings/account')
+    answer(nobody)
+    await settle()
+    expect(router.currentRoute.value.name).toBe('settings-account')
+    expect(hrefs()).toHaveLength(1)
+  })
+
   it('a retry that finds the session gone meanwhile shows the form', async () => {
     const wrapper = await signOutFails(failures['a gateway error'], () => serverSays(asUser('alice')))
     expectWarning(wrapper)
