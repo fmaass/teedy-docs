@@ -1172,6 +1172,10 @@
     },
     "nav": {
       "primary": "Main navigation",
+      "add": "Add",
+      "search": "Search",
+      "more": "More",
+      "expand": "Show full navigation",
       "settings": "Settings",
       "personal": "Personal",
       "administration": "Administration",
@@ -1413,6 +1417,7 @@
       "toggle_failed": "Could not update your favorites"
     },
     "tag_tree": {
+      "toggle_branch": "Show or hide nested tags",
       "show_synonyms": "Show synonyms",
       "synonyms_sr": "Synonyms: {list}",
       "synonyms_more": "+{count} more"

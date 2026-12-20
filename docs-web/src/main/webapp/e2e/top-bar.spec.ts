@@ -1,10 +1,12 @@
 import { test, expect, type Browser, type Locator, type Page } from './fixtures'
 import {
   accountButton,
+  addDocumentLink,
   closeNav,
   deleteDocApi,
   deleteTagApi,
   deleteUserApi,
+  enableGuestLogin,
   expectResponseOk,
   expectRouteReady,
   expectShell,
@@ -13,7 +15,6 @@ import {
   isMobileViewport,
   listSearch,
   login,
-  menuButton,
   openAbout,
   openAccountMenu,
   openNav,
@@ -110,20 +111,20 @@ test('Enter on another screen searches afresh for exactly the text typed', async
   await expect(page.locator(ROUTE_ROOT.documentList).getByText(word).first()).toBeVisible()
 })
 
-test('a user and a guest can both start a new document from the bar', async ({ page, browser, cleanup }) => {
+test('a user and a guest can both start a new document', async ({ page, browser, cleanup }) => {
   await gotoDocumentList(page)
   await expect((await openNav(page)).getByLabel('Add document'), 'the panel has no second one').toHaveCount(0)
   await closeNav(page)
-  await page.locator('.top-bar').getByRole('link', { name: 'Add document' }).click()
+  await expect(addDocumentLink(page)).toHaveAccessibleName('Add document')
+  await addDocumentLink(page).click()
   await expectRouteReady(page, '/#/document/add', ROUTE_ROOT.documentEdit)
 
-  const app = await (await page.request.get('/api/app')).json()
-  test.skip(!app.guest_login, 'this instance has no guest account')
+  await enableGuestLogin(page.request, cleanup)
   const { context, page: guest } = await openDevice(browser, 'light')
   cleanup.defer('close the guest', () => context.close())
   await expectResponseOk(await context.request.post('/api/user/login', { form: { username: 'guest' } }), 'guest sign-in')
   await gotoDocumentList(guest)
-  await expect(guest.locator('.top-bar').getByRole('link', { name: 'Add document' })).toBeVisible()
+  await expect(addDocumentLink(guest)).toBeVisible()
   // The guest account belongs to everybody, so its appearance stays on the device.
   const writes: string[] = []
   guest.on('request', (r) => {
@@ -341,11 +342,11 @@ test('a long name leaves every control of the bar in reach', async ({ page, brow
   await device.page.setViewportSize(page.viewportSize()!)
   await login(device.page, username, PASSWORD)
 
+  // On a phone Add is in the bar at the bottom, which shell-widths.spec.ts measures.
   const controls: Record<string, Locator> = {
     search: searchField(device.page),
-    add: device.page.locator('.top-bar').getByRole('link', { name: 'Add document' }),
+    ...(isMobileViewport(device.page) ? {} : { add: addDocumentLink(device.page) }),
     account: accountButton(device.page),
-    ...(isMobileViewport(device.page) ? { menu: menuButton(device.page) } : {}),
   }
   const boxes = await Promise.all(
     Object.entries(controls).map(async ([name, control]) => {

@@ -1172,6 +1172,10 @@
     },
     "nav": {
       "primary": "Navigation principale",
+      "add": "Ajouter",
+      "search": "Rechercher",
+      "more": "Plus",
+      "expand": "Afficher toute la navigation",
       "settings": "Paramètres",
       "personal": "Personnel",
       "administration": "Administration",
@@ -1413,6 +1417,7 @@
       "toggle_failed": "Impossible de mettre à jour vos favoris"
     },
     "tag_tree": {
+      "toggle_branch": "Afficher ou masquer les tags imbriqués",
       "show_synonyms": "Afficher les synonymes",
       "synonyms_sr": "Synonymes : {list}",
       "synonyms_more": "+{count} de plus"

@@ -62,17 +62,23 @@ const TAKES_TEXT = [
   '[role="menu"]',
 ].join(', ')
 
+/** False while there is no field to go to. */
+function focus(): boolean {
+  const input = form.value?.querySelector('input')
+  if (!input) return false
+  input.focus()
+  input.select()
+  return true
+}
+defineExpose({ focus })
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== '/' || event.defaultPrevented || event.isComposing) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
   if (event.target instanceof Element && event.target.closest(TAKES_TEXT)) return
   // A dialog keeps the focus until it is closed.
   if (document.querySelector('[aria-modal="true"]')) return
-  const input = form.value?.querySelector('input')
-  if (!input) return
-  event.preventDefault()
-  input.focus()
-  input.select()
+  if (focus()) event.preventDefault()
 }
 
 onMounted(() => window.addEventListener('keydown', onKeydown))
@@ -91,6 +97,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown))
         autocomplete="off"
         enterkeyhint="search"
         aria-keyshortcuts="/"
+        data-control="search"
         :aria-label="t('ui.top_bar.search')"
         :placeholder="t('ui.top_bar.search')"
         @search="onNativeSearch"

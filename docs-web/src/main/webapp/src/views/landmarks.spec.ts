@@ -203,7 +203,8 @@ describe.each(SHELLS)('landmarks of the %s shell', (shell) => {
   it('labels the navigation and marks the active link in the mobile drawer', async () => {
     useViewport(true)
     await open('/settings/users')
-    await wrapper.find(`button[aria-label="${en.ui.menu}"]`).trigger('click')
+    const opener = shell === 'new' ? '[data-control="menu"]' : `button[aria-label="${en.ui.menu}"]`
+    await wrapper.find(opener).trigger('click')
     await flushPromises()
     const navs = Array.from(document.querySelectorAll('.mobile-panel-drawer nav'))
     expect(navs.map((n) => n.getAttribute('aria-label'))).toEqual(

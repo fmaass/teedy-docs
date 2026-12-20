@@ -37,6 +37,7 @@ import router from '../../router'
 import { useAuthStore } from '../../stores/auth'
 import { useTagFilterStore } from '../../stores/tagFilter'
 import { resetSessionClientState } from '../../sessionReset'
+import { fakeViewport } from '../../testing/viewport'
 
 vi.setConfig({ testTimeout: 20_000 })
 
@@ -85,12 +86,7 @@ const shared = (id: string, name: string, query: string, hidden = 0) => ({
 
 let wrapper: VueWrapper | undefined
 
-function useViewport(narrow: boolean) {
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query: string) =>
-      ({ matches: narrow, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
-  )
-}
+const useViewport = (narrow: boolean) => void fakeViewport(narrow ? 800 : 1280)
 
 function signIn(role: Role) {
   const auth = useAuthStore()
@@ -137,7 +133,7 @@ async function open(path: string, shell: 'old' | 'new' = 'new') {
 /** The navigation, wherever this width puts it. */
 async function panel(mode: (typeof MODES)[number] = 'side panel'): Promise<HTMLElement> {
   if (mode === 'drawer' && !document.querySelector('.mobile-panel-drawer')) {
-    await wrapper!.find(`button[aria-label="${en.ui.menu}"]`).trigger('click')
+    await wrapper!.find('[data-control="menu"]').trigger('click')
     await flushPromises()
   }
   const el = document.querySelector<HTMLElement>(mode === 'drawer' ? '.mobile-panel-drawer' : 'aside.left-panel')
@@ -212,7 +208,7 @@ describe.each(MODES)('the navigation in the %s', (mode) => {
 
 describe('the focus when the drawer closes', () => {
   beforeEach(() => useViewport(true))
-  const menu = () => document.querySelector<HTMLElement>(`button[aria-label="${en.ui.menu}"]`)!
+  const menu = () => document.querySelector<HTMLElement>('[data-control="menu"]')!
   const closed = () => vi.waitFor(() => expect(document.querySelector('.mobile-panel-drawer')).toBeNull())
 
   it('returns to the menu button', async () => {

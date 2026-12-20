@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, useTemplateRef } from 'vue'
+import { computed, ref, useId, useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
@@ -21,8 +21,16 @@ const signOut = useSignOut()
 const { appearance, choose } = useAppearance()
 
 const menu = useTemplateRef('menu')
+const button = useTemplateRef<ComponentPublicInstance>('button')
 const menuId = useId()
 const isOpen = ref(false)
+
+// The menu gives the focus back itself after a key, but not when a change of the window closes it. What has
+// taken the focus out of the menu in the meantime, such as a dialog or another control, keeps it.
+function onHide() {
+  isOpen.value = false
+  if (document.getElementById(menuId)?.contains(document.activeElement)) button.value?.$el.focus()
+}
 
 const link = (key: 'account' | 'api-keys'): MenuItem => {
   const { icon, labelKey, routeName } = destination(key)
@@ -74,6 +82,7 @@ const menuParts = {
 
 <template>
   <Button
+    ref="button"
     text
     size="small"
     severity="secondary"
@@ -88,7 +97,7 @@ const menuParts = {
     <span class="account-name">{{ auth.username }}</span>
     <i class="pi pi-chevron-down account-chevron" aria-hidden="true" />
   </Button>
-  <Menu :id="menuId" ref="menu" :model="entries" :pt="menuParts" popup @show="isOpen = true" @hide="isOpen = false">
+  <Menu :id="menuId" ref="menu" :model="entries" :pt="menuParts" popup @show="isOpen = true" @hide="onHide">
     <template #start>
       <div class="account-menu-name">{{ auth.username }}</div>
     </template>
@@ -125,7 +134,7 @@ const menuParts = {
   color: inherit;
   text-decoration: none;
 }
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .account-name,
   .account-chevron {
     display: none;

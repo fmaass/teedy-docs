@@ -65,6 +65,14 @@ function installMatchMedia(target: Window) {
 
 if (typeof window !== 'undefined') installMatchMedia(window)
 
+// jsdom has no `ResizeObserver` either, and the new shell observes its frame with one. This one never
+// reports, as nothing in jsdom has a size; a spec that needs a report brings its own.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 // PrimeVue's `v-tooltip` directive is registered globally in src/main.ts, but component
 // tests mount in isolation without the full app plugin. Register a no-op tooltip stub on
 // the Vue Test Utils global config so components using `v-tooltip` don't emit

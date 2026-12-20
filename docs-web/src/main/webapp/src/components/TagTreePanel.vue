@@ -168,7 +168,10 @@ function getNodeCount(node: any): number | undefined {
       filterMode="lenient"
       :filterBy="filterBy"
       :filterPlaceholder="t('ui.tags_page.filter_placeholder')"
-      :pt="{ pcFilterInput: { root: { 'aria-label': t('ui.tags_page.filter_placeholder') } } }"
+      :pt="{
+        pcFilterInput: { root: { 'aria-label': t('ui.tags_page.filter_placeholder') } },
+        nodeToggleButton: { 'aria-label': t('ui.tag_tree.toggle_branch') },
+      }"
       class="tag-tree"
       @input="onTreeFilterInput"
     >

@@ -1,43 +1,38 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Button from 'primevue/button'
 import { destination } from '../../constants/navigation'
+import type { ShellMode } from '../../composables/useNewShell'
 import AboutDialog from '../../components/AboutDialog.vue'
 import ShellAccountMenu from './ShellAccountMenu.vue'
 import ShellSearch from './ShellSearch.vue'
 
-defineProps<{ isMobile: boolean }>()
-const emit = defineEmits<{ toggleDrawer: [] }>()
+defineProps<{ mode: ShellMode }>()
 
 const { t } = useI18n()
 const addDestination = destination('document-add')
 const aboutVisible = ref(false)
+const search = useTemplateRef('search')
+defineExpose({ focusSearch: () => search.value?.focus() })
 </script>
 
 <template>
   <header class="top-bar">
-    <Button
-      v-if="isMobile"
-      icon="pi pi-bars"
-      text
-      rounded
-      size="small"
-      class="top-bar-button"
-      :aria-label="t('ui.menu')"
-      @click="emit('toggleDrawer')"
-    />
-    <ShellSearch />
+    <ShellSearch ref="search" />
     <div class="top-bar-actions">
-      <!-- A real link, so that a new document can be started in another tab. -->
+      <!-- A real link, so that a new document can be started in another tab. On a phone it is in the bar at
+           the bottom. -->
       <Button
+        v-if="mode !== 'bar'"
         as="router-link"
         :to="{ name: addDestination.routeName }"
         :icon="addDestination.icon"
-        :label="isMobile ? undefined : t(addDestination.labelKey)"
+        :label="mode === 'panel' ? t(addDestination.labelKey) : undefined"
         :aria-label="t(addDestination.labelKey)"
         size="small"
         class="top-bar-button"
+        data-control="document-add"
       />
       <ShellAccountMenu @about="aboutVisible = true" />
     </div>
@@ -67,7 +62,7 @@ const aboutVisible = ref(false)
 .top-bar-button {
   flex-shrink: 0;
 }
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .top-bar {
     gap: var(--teedy-space-xs);
     padding: var(--teedy-space-xs) var(--teedy-space-sm);

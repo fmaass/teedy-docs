@@ -1172,6 +1172,10 @@
     },
     "nav": {
       "primary": "主导航",
+      "add": "添加",
+      "search": "搜索",
+      "more": "更多",
+      "expand": "显示完整导航",
       "settings": "设置",
       "personal": "个人",
       "administration": "管理",
@@ -1413,6 +1417,7 @@
       "toggle_failed": "无法更新您的收藏"
     },
     "tag_tree": {
+      "toggle_branch": "显示或隐藏嵌套标签",
       "show_synonyms": "显示同义词",
       "synonyms_sr": "同义词：{list}",
       "synonyms_more": "另外 {count} 个"

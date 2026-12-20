@@ -1,5 +1,6 @@
-import { test, expect, type Page, type CleanupFixture } from './fixtures'
+import { test, expect, type Locator, type Page, type CleanupFixture } from './fixtures'
 import {
+  unique,
   uniqueTag,
   isMobileViewport,
   deleteTagApi,
@@ -8,6 +9,7 @@ import {
   expectRouteReady,
   ROUTE_ROOT,
 } from './helpers'
+import { SHELL } from './shell'
 
 // TEEDY-184 — a synonym match labels its option "<tag> (via <synonym>)", which with two
 // generated names is wider than the 393 px mobile viewport. The picker's overlay is portaled to
@@ -197,3 +199,176 @@ test('rotating to portrait with the long label open keeps the panel inside the v
 
   await page.keyboard.press('Escape')
 })
+
+// The other way round the new shell brings a rail in, which pushes the field to the right and takes away
+// some of the room that the width cap was measured with.
+test('rotating to landscape with the long label open keeps the panel on its field', async ({ page, cleanup }) => {
+  test.skip(!isMobileViewport(page), 'the overlay stays open through a resize only on touch devices')
+  const portrait = page.viewportSize()!
+  const { tagName, synonym, overlay, filter } = await seedAndOpenPicker(page, cleanup)
+  const label = `${tagName} (via ${synonym})`
+  await filter.fill(synonym)
+  await expect(overlay.getByRole('option', { name: label, exact: true })).toBeVisible()
+  await expectLongLabelContained(page, label, 'before the rotation the panel fits the portrait viewport')
+
+  await page.setViewportSize({ width: portrait.height, height: portrait.width })
+  if (SHELL === 'new') await expect(page.locator('.shell-rail'), 'the rail has come in').toBeVisible()
+  await expect(overlay, 'the overlay is still open after the rotation').toBeVisible()
+  await expectLongLabelContained(page, label, 'after the rotation the panel is on its field in landscape')
+  await expect(filter).toBeFocused()
+  await expect(filter).toHaveValue(synonym)
+
+  await page.keyboard.press('Escape')
+})
+
+// The tag picker realigns itself; a plain list of PrimeVue does so at most when the window turns from upright
+// to lying, and relies on the new shell for every other change.
+const RAIL = '.shell-rail'
+const BAR = '.shell-bottom-bar'
+const PANEL = 'aside.left-panel'
+
+// All of them high enough for the list above or below its field: in a low window PrimeVue lays it on top.
+for (const [change, from, before, to, after] of [
+  ['rail to bar', { width: 700, height: 1100 }, RAIL, { width: 600, height: 1100 }, BAR],
+  ['bar to rail', { width: 600, height: 1100 }, BAR, { width: 700, height: 1100 }, RAIL],
+  ['panel to bar', { width: 1100, height: 1200 }, PANEL, { width: 600, height: 1200 }, BAR],
+  ['bar to panel', { width: 600, height: 1200 }, BAR, { width: 1100, height: 1200 }, PANEL],
+  ['panel to rail by a rotation', { width: 1180, height: 820 }, PANEL, { width: 820, height: 1180 }, RAIL],
+  ['rail to panel by a rotation', { width: 820, height: 1180 }, RAIL, { width: 1180, height: 820 }, PANEL],
+] as const) {
+  test(`an open list stays on its field: ${change}`, async ({ page, hasTouch }) => {
+    test.skip(SHELL !== 'new', 'the old shell leaves a plain list where it was opened')
+    test.skip(!hasTouch, 'the overlay stays open through a resize only on touch devices')
+    await page.setViewportSize(from)
+    await gotoRaw(page, '/#/document/add')
+    await expectRouteReady(page, '/#/document/add', ROUTE_ROOT.documentEdit)
+    await expect(page.locator(before)).toBeVisible()
+
+    const field = page.locator('#edit-lang')
+    const overlay = page.locator('.p-select-overlay')
+    const fieldBefore = (await field.boundingBox())!
+    await field.click()
+    await expect(overlay).toBeVisible()
+    await expectOnField(field, overlay, 'the list opens on its field')
+
+    await page.setViewportSize(to)
+    await expect(page.locator(after), 'the navigation has changed').toBeVisible()
+    await expect(page.locator(before)).toHaveCount(0)
+    const fieldAfter = (await field.boundingBox())!
+    expect([fieldAfter.x, fieldAfter.width], 'precondition: the field has moved').not.toEqual([fieldBefore.x, fieldBefore.width])
+    await expect(overlay, 'the list is still open').toBeVisible()
+    await expectOnField(field, overlay, 'the list is on its field in the new layout')
+
+    await page.keyboard.press('Escape')
+  })
+}
+
+// PrimeVue measures the list before it moves it. At its old place, beside a rail that is gone, the list would be
+// only as wide as the field, and where the label needs one line more than at its new place, a list above its
+// field would end up that much too high.
+test('a list above its field stays next to it when a long label wraps differently', async ({ page, hasTouch, cleanup }) => {
+  test.skip(SHELL !== 'new', 'only the new shell takes a rail away')
+  test.skip(!hasTouch, 'the overlay stays open through a resize only on touch devices')
+  test.slow()
+  const { tagName, synonym, overlay, filter } = await seedAndOpenPicker(page, cleanup)
+  const label = `${tagName} (via ${synonym})`
+  const field = page.locator('#edit-tags')
+  await page.keyboard.press('Escape')
+  await expect(overlay).toBeHidden()
+
+  // Where the label breaks depends on the font. The list can be wider than its field by the 36px beside it, so
+  // in steps of 36px no width is left out, and the change from one line to two is at one of them.
+  const wrapsDifferently: number[] = []
+  for (const width of [639, 603, 567, 531, 495, 459, 423, 393]) {
+    // Low enough that the list has no room below the field, and high enough that nothing scrolls.
+    await page.setViewportSize({ width, height: 1600 })
+    await expect(page.locator(BAR)).toBeVisible()
+    const at = (await field.boundingBox())!
+    const height = Math.ceil(at.y + at.height) + 70
+    await page.setViewportSize({ width: 700, height })
+    await expect(page.locator(RAIL)).toBeVisible()
+    await field.click()
+    await expect(overlay).toBeVisible()
+    await filter.fill(synonym)
+    await expect(overlay.getByRole('option', { name: label, exact: true })).toBeVisible()
+
+    await page.setViewportSize({ width, height })
+    await expect(page.locator(BAR)).toBeVisible()
+    await expect(overlay, 'the list is still open').toBeVisible()
+    await expectOnField(field, overlay, `the list is on its field at ${width}px`)
+    const top = (await field.boundingBox())!.y
+    const panel = (await overlay.boundingBox())!
+    expect(panel.y + panel.height, 'precondition: the list is above its field').toBeLessThanOrEqual(top + 1)
+    const tallerAtFieldWidth = await overlay.evaluate((el) => {
+      const copy = el.cloneNode(true) as HTMLElement
+      Object.assign(copy.style, { visibility: 'hidden', insetInlineStart: '0', top: '0' })
+      copy.style.width = copy.style.maxWidth = `${document.getElementById('edit-tags')!.offsetWidth}px`
+      document.body.append(copy)
+      const taller = copy.offsetHeight > (el as HTMLElement).offsetHeight
+      copy.remove()
+      return taller
+    })
+    if (tallerAtFieldWidth) wrapsDifferently.push(width)
+    await page.keyboard.press('Escape')
+    await expect(overlay).toBeHidden()
+  }
+  expect(wrapsDifferently, 'precondition: at one width the label needs more lines at the width of the field').not.toEqual([])
+})
+
+// PrimeVue writes the width a calendar has into its style each time it places it. The field here has the
+// width of the form, which is more than a phone has.
+test('an open calendar of a wide date field takes the width of a narrow window', async ({ page, hasTouch, cleanup }) => {
+  test.skip(SHELL !== 'new', 'the old shell leaves a calendar where it was opened')
+  test.skip(!hasTouch, 'the overlay stays open through a resize only on touch devices')
+  const name = unique('wide-date')
+  const res = await page.request.put('/api/metadata', { form: { name, type: 'DATE' } })
+  await expectResponseOk(res, 'create the date field')
+  const id = (await res.json()).id as string
+  cleanup.defer('delete the date field', async () => {
+    await expectResponseOk(await page.request.delete(`/api/metadata/${id}`), 'delete the date field')
+  })
+
+  // High enough that the form does not scroll on the way, which would close the calendar.
+  await page.setViewportSize({ width: 1000, height: 1600 })
+  await gotoRaw(page, '/#/document/add')
+  await page.reload()
+  await expectRouteReady(page, '/#/document/add', ROUTE_ROOT.documentEdit)
+  const input = page.locator(`#meta-${id}`)
+  const field = page.locator('.p-datepicker').filter({ has: input })
+  const overlay = page.locator('.p-datepicker-panel')
+  expect((await field.boundingBox())!.width, 'precondition: the field is wider than a phone').toBeGreaterThan(393)
+  await input.click()
+  await expect(overlay).toBeVisible()
+  await expectOnField(field, overlay, 'the calendar opens on its field')
+
+  await page.setViewportSize({ width: 393, height: 1600 })
+  await expect(page.locator(BAR), 'the navigation has changed').toBeVisible()
+  await expect(overlay, 'the calendar is still open').toBeVisible()
+  await expectOnField(field, overlay, 'the calendar is on its field and in the window')
+
+  await page.keyboard.press('Escape')
+})
+
+/** One edge in line with the field, as PrimeVue places it, and directly above or below. */
+async function expectOnField(field: Locator, overlay: Locator, message: string): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const at = (await field.boundingBox())!
+        return overlay.evaluate((el, f) => {
+          const panel = el.getBoundingClientRect()
+          const aside = Math.min(Math.abs(panel.left - f.x), Math.abs(panel.right - (f.x + f.width)))
+          // Not clamped at zero, so that a panel lying on its field is found as well.
+          const gap = Math.min(Math.abs(panel.top - (f.y + f.height)), Math.abs(f.y - panel.bottom))
+          return {
+            aside: Math.round(aside),
+            // PrimeVue leaves a narrow gap between the two.
+            adjoins: gap <= 5 || `${Math.round(gap)}px`,
+            pastViewport: Math.max(0, Math.round(panel.right - document.documentElement.clientWidth)),
+          }
+        }, at)
+      },
+      { message },
+    )
+    .toEqual({ aside: 0, adjoins: true, pastViewport: 0 })
+}

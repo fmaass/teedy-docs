@@ -1172,6 +1172,10 @@
     },
     "nav": {
       "primary": "Navigimi kryesor",
+      "add": "Shto",
+      "search": "Kërko",
+      "more": "Më shumë",
+      "expand": "Shfaq të gjithë navigimin",
       "settings": "Cilësimet",
       "personal": "Personale",
       "administration": "Administrimi",
@@ -1413,6 +1417,7 @@
       "toggle_failed": "Të preferuarat tuaja nuk mund të përditësoheshin"
     },
     "tag_tree": {
+      "toggle_branch": "Shfaq ose fshih etiketat e ndërthurura",
       "show_synonyms": "Shfaq sinonimet",
       "synonyms_sr": "Sinonimet: {list}",
       "synonyms_more": "+{count} të tjera"

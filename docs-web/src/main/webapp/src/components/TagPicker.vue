@@ -8,6 +8,7 @@ import InputText from 'primevue/inputtext'
 import { usePrimeVue } from 'primevue/config'
 import TagBadge from './TagBadge.vue'
 import type { Tag } from '../api/tag'
+import { forgetPlace } from '../composables/useAnchoredOverlays'
 import { matchTagsByName } from '../utils/tagSynonyms'
 
 /**
@@ -150,6 +151,18 @@ async function onViewportResize() {
   await nextTick()
   const instance = picker.value
   if (instance?.overlay) instance.alignOverlay()
+}
+
+// For the new shell, which calls it once its layout is complete: the cap depends on that layout, so it is
+// read again, and the panel gets it before PrimeVue measures and places it.
+async function alignOverlay() {
+  if (!picker.value?.overlay) return
+  measureOverlayCap()
+  await nextTick()
+  const instance = picker.value
+  if (!instance?.overlay) return
+  forgetPlace(instance.overlay)
+  instance.alignOverlay()
 }
 
 function onBeforeShow() {
@@ -336,7 +349,7 @@ function hide() {
   picker.value?.hide()
 }
 
-defineExpose({ show, hide })
+defineExpose({ show, hide, alignOverlay })
 </script>
 
 <template>

@@ -84,7 +84,7 @@ test.describe('mobile layout (Pixel 5 viewport)', () => {
     await expect(page.getByRole('link', { name: 'teedy' })).toHaveCount(0)
 
     // The mobile hamburger (AppHeader, v-if="isMobile", aria-label = ui.menu) IS
-    // visible. Its presence proves the isMobile branch is active.
+    // visible; the new shell has "More" in its bottom bar instead. Its presence proves the isMobile branch is active.
     const hamburger = menuButton(page)
     await expect(hamburger).toBeVisible()
     await expectWithinViewport(page, hamburger)

@@ -1172,6 +1172,10 @@
     },
     "nav": {
       "primary": "主導覽",
+      "add": "新增",
+      "search": "搜尋",
+      "more": "更多",
+      "expand": "顯示完整導覽",
       "settings": "設定",
       "personal": "個人",
       "administration": "管理",
@@ -1413,6 +1417,7 @@
       "toggle_failed": "無法更新您的我的最愛"
     },
     "tag_tree": {
+      "toggle_branch": "顯示或隱藏巢狀標籤",
       "show_synonyms": "顯示同義詞",
       "synonyms_sr": "同義詞：{list}",
       "synonyms_more": "另外 {count} 個"

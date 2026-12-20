@@ -5,7 +5,7 @@ const { brandDestination, brandName, brandLogoUrl, logoBroken } = useShellBrand(
 </script>
 
 <template>
-  <router-link :to="{ name: brandDestination.routeName }" class="panel-brand">
+  <router-link :to="{ name: brandDestination.routeName }" class="panel-brand" data-control="brand">
     <img
       v-if="brandLogoUrl && !logoBroken"
       :src="brandLogoUrl"

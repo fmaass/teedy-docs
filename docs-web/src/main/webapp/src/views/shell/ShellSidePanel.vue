@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useResizablePanel } from '../../composables/useResizablePanel'
 import ShellBrand from './ShellBrand.vue'
-import ShellNavigation from './ShellNavigation.vue'
 
 const { t } = useI18n()
 const { width, startDrag, onKeydown, reset } = useResizablePanel()
+
+// Where the shell puts the navigation.
+const navigation = useTemplateRef('navigation')
+defineExpose({ navigation })
 </script>
 
 <template>
@@ -14,7 +18,7 @@ const { width, startDrag, onKeydown, reset } = useResizablePanel()
       <ShellBrand />
     </div>
 
-    <ShellNavigation />
+    <div ref="navigation" class="panel-navigation" />
 
     <div
       class="panel-resizer"
@@ -49,6 +53,13 @@ const { width, startDrag, onKeydown, reset } = useResizablePanel()
   justify-content: space-between;
   gap: var(--teedy-space-sm);
   padding: var(--teedy-space-md) var(--teedy-space-lg);
+}
+
+.panel-navigation {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .panel-resizer {

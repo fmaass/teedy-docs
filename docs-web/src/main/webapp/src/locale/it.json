@@ -1172,6 +1172,10 @@
     },
     "nav": {
       "primary": "Navigazione principale",
+      "add": "Aggiungi",
+      "search": "Cerca",
+      "more": "Altro",
+      "expand": "Mostra tutta la navigazione",
       "settings": "Impostazioni",
       "personal": "Personale",
       "administration": "Amministrazione",
@@ -1413,6 +1417,7 @@
       "toggle_failed": "Impossibile aggiornare i tuoi preferiti"
     },
     "tag_tree": {
+      "toggle_branch": "Mostra o nascondi i tag annidati",
       "show_synonyms": "Mostra sinonimi",
       "synonyms_sr": "Sinonimi: {list}",
       "synonyms_more": "+{count} altri"

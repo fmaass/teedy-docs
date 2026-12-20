@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { useRoute } from 'vue-router'
+import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
 import { useTagFilterStore } from '../../stores/tagFilter'
 import { destination, settingsSections } from '../../constants/navigation'
 import { useShellNavigation } from '../../composables/useShell'
+import { useShellPlaces } from '../../composables/useNewShell'
 import TagTreePanel from '../../components/TagTreePanel.vue'
 import ShellNavLink from './ShellNavLink.vue'
 import ShellSavedFilters from './ShellSavedFilters.vue'
@@ -14,35 +14,13 @@ import ShellSavedFilters from './ShellSavedFilters.vue'
 // that covers the page that the user has chosen something and wants to see it.
 const emit = defineEmits<{ navigate: [] }>()
 
-const route = useRoute()
 const { t } = useI18n()
 const auth = useAuthStore()
 const tf = useTagFilterStore()
 const { modeOptions, footerLinks, appVersion } = useShellNavigation()
+const { places, current, inSettings, inTags } = useShellPlaces()
 const headingId = useId()
-
-const documents = destination('documents')
 const tags = destination('tags')
-const settings = destination('settings-hub')
-const trash = destination('document-trash')
-const history = destination('history')
-
-// What is open and what is marked comes from the route alone, so that a direct visit, the back button
-// and a click end with the same panel. Names and not paths: an unknown address such as /tagged only
-// looks like a section.
-const routeName = computed(() => String(route.name ?? ''))
-const inSettings = computed(() => routeName.value.startsWith('settings-'))
-const inTags = computed(() => ['tags', 'tag-edit'].includes(routeName.value))
-
-// "page" is the screen itself, "true" the section it belongs to.
-function current(own: string, inSection = false): 'page' | 'true' | undefined {
-  return routeName.value === own ? 'page' : inSection ? 'true' : undefined
-}
-const inDocument = computed(() => /^document-(add|edit|view)/.test(routeName.value))
-
-// With the filter that was set, so that a look at the settings does not cost it. The brand leads to the
-// unfiltered list.
-const listAsLeft = computed(() => tf.listAsLeft())
 
 function selectTag(tagId: string) {
   tf.toggleTag(tagId)
@@ -53,27 +31,14 @@ function selectTag(tagId: string) {
 <template>
   <div class="shell-navigation">
     <nav class="panel-middle" :aria-label="t('ui.nav.primary')">
-      <ShellNavLink
-        :to="listAsLeft"
-        :icon="documents.icon"
-        :label="t(documents.labelKey)"
-        :current="current(documents.routeName, inDocument)"
-        @click="emit('navigate')"
-      />
+      <ShellNavLink v-bind="places.documents" @click="emit('navigate')" />
 
       <ShellSavedFilters @navigate="emit('navigate')" />
 
       <div class="panel-tags" :class="{ open: !inTags && !inSettings }">
         <div class="panel-tags-head">
           <span :id="headingId" class="panel-heading">{{ t(tags.labelKey) }}</span>
-          <ShellNavLink
-            :to="{ name: tags.routeName }"
-            :icon="tags.icon"
-            :label="t(tags.actionLabelKey ?? tags.labelKey)"
-            :current="current(tags.routeName, inTags)"
-            class="panel-tags-manage"
-            @click="emit('navigate')"
-          />
+          <ShellNavLink v-bind="places.tags" class="panel-tags-manage" @click="emit('navigate')" />
         </div>
         <!-- Not beside the tag management, which shows the same tags as a tree to edit. -->
         <div v-if="!inTags && !inSettings" role="group" :aria-labelledby="headingId" class="panel-tags-tree">
@@ -95,19 +60,9 @@ function selectTag(tagId: string) {
       </div>
 
       <ShellNavLink
-        v-for="item in [trash, history]"
-        :key="item.key"
-        :to="{ name: item.routeName }"
-        :icon="item.icon"
-        :label="t(item.labelKey)"
-        :current="current(item.routeName)"
-        @click="emit('navigate')"
-      />
-      <ShellNavLink
-        :to="{ name: settings.routeName }"
-        :icon="settings.icon"
-        :label="t(settings.labelKey)"
-        :current="current(settings.routeName, inSettings)"
+        v-for="place in [places.trash, places.history, places.settings]"
+        :key="place.control"
+        v-bind="place"
         @click="emit('navigate')"
       />
       <div v-if="inSettings" class="panel-settings">

@@ -1172,6 +1172,10 @@
     },
     "nav": {
       "primary": "Navegación principal",
+      "add": "Añadir",
+      "search": "Buscar",
+      "more": "Más",
+      "expand": "Mostrar toda la navegación",
       "settings": "Ajustes",
       "personal": "Personal",
       "administration": "Administración",
@@ -1413,6 +1417,7 @@
       "toggle_failed": "No se pudieron actualizar sus favoritos"
     },
     "tag_tree": {
+      "toggle_branch": "Mostrar u ocultar las etiquetas anidadas",
       "show_synonyms": "Mostrar sinónimos",
       "synonyms_sr": "Sinónimos: {list}",
       "synonyms_more": "+{count} más"

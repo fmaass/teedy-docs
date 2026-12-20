@@ -460,12 +460,12 @@ test.describe('German layout — no overflow (functional)', () => {
   // The bar of the new shell has other controls, and the rest is in its account menu.
   async function expectGermanTopBarFits(page: Page): Promise<void> {
     const bar = page.locator('.top-bar')
-    const add = bar.getByRole('link', { name: 'Dokument hinzufügen', exact: true })
     const account = bar.getByRole('button', { name: /^Kontomenü: / })
     const controls: [string, Locator][] = [
-      ...(isMobileViewport(page) ? [['Menü', menuButton(page, 'Menü')] as [string, Locator]] : []),
       ['Dokumente suchen', bar.getByRole('searchbox', { name: 'Dokumente suchen', exact: true })],
-      ['Dokument hinzufügen', add],
+      ...(isMobileViewport(page)
+        ? []
+        : [['Dokument hinzufügen', bar.getByRole('link', { name: 'Dokument hinzufügen', exact: true })] as [string, Locator]]),
       ['Kontomenü', account],
     ]
     let previousRight = 0
@@ -481,6 +481,14 @@ test.describe('German layout — no overflow (functional)', () => {
     expect((await bar.boundingBox())!.width, 'the bar is no wider than the window').toBeLessThanOrEqual(
       page.viewportSize()!.width + 1,
     )
+
+    if (isMobileViewport(page)) {
+      const labels = page.locator('.shell-bottom-bar .bar-label')
+      await expect(labels).toHaveText(['Dokumente', 'Suchen', 'Hinzufügen', 'Mehr'])
+      for (const label of await labels.all()) {
+        expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth), 'no label is cut off').toBeLessThanOrEqual(0)
+      }
+    }
 
     await account.click()
     const menu = page.getByRole('menu')

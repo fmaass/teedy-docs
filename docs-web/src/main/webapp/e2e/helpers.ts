@@ -7,6 +7,7 @@ import {
   type Page,
 } from '@playwright/test'
 import { createHmac } from 'node:crypto'
+import type { CleanupFixture } from './fixtures'
 import { expectedShell, SHELL, type ShellName } from './shell'
 
 // Shared e2e helpers. Kept selector-light and user-facing to match the harness
@@ -67,9 +68,35 @@ export async function expectNoShell(page: Page): Promise<void> {
 // The development-only component gallery opens its page with these helpers too.
 const PUBLIC_ADDRESS = /^#\/(login|password-?reset|share|__component-gallery)([/?]|$)/
 
-/** The button that opens the navigation on a narrow screen; `name` for a run in another language. */
+/**
+ * The button that opens the navigation on a narrow screen; `name` for a run of the old shell in another
+ * language. The new shell has it in the rail or, on a phone, as "More" in the bar at the bottom.
+ */
 export function menuButton(page: Page, name = 'Menu'): Locator {
+  if (inNewShell(page)) return page.locator('[data-shell] [data-control="menu"]')
   return page.getByRole('button', { name, exact: true })
+}
+
+/**
+ * Lets guests in for the rest of this test. The instance is shared, so the way back is registered at once and
+ * checked; no other test is disturbed, because the suite has one worker (playwright.config.ts).
+ */
+export async function enableGuestLogin(
+  request: APIRequestContext,
+  cleanup: CleanupFixture,
+): Promise<void> {
+  const set = async (enabled: boolean) => {
+    const res = await request.post('/api/app/guest_login', { form: { enabled } })
+    await expectResponseOk(res, `set guest_login to ${enabled}`)
+    expect((await (await request.get('/api/app')).json()).guest_login, 'guest_login').toBe(enabled)
+  }
+  cleanup.defer('disable guest login and verify it is off', () => set(false))
+  await set(true)
+}
+
+/** The one link of the new shell that starts a document: at the top, or on a phone at the bottom. */
+export function addDocumentLink(page: Page): Locator {
+  return page.locator('[data-shell] [data-control="document-add"]')
 }
 
 const PANEL_LINKS = ['Documents', 'Manage tags', 'Trash', 'Activity history', 'Settings']
@@ -162,16 +189,18 @@ export function listSearch(page: Page): Locator {
 // ("Manage tags" / "Settings") render inside WHICHEVER container is active.
 //
 // So a spec that clicks a tag node or a footer nav link must, on mobile, open the
-// Drawer first. These helpers hide that difference: pass a Page, get back a Locator
+// Drawer first. The new shell has limits of its own (composables/useNewShell.ts): the panel from 1024px, a
+// rail of icons from 640px and a bar at the bottom below that. The last two open the same Drawer, so for a
+// spec they are one case; shell-widths.spec.ts is about the difference. These helpers hide it: pass a Page, get back a Locator
 // scoped to the live nav container regardless of viewport. Specs route their nav
 // through them and work identically at both sizes — NO desktop/mobile spec forks.
 
 // True when running under the mobile project (viewport narrower than the app's
-// 1024px isMobile breakpoint). Driven by the real viewport the project sets, so it
+// isMobile breakpoint: 1024px in the old shell, 1023px in the new one). Driven by the real viewport the project sets, so it
 // needs no env var and stays correct if the breakpoint is ever tuned.
 export function isMobileViewport(page: Page): boolean {
   const vp = page.viewportSize()
-  return !!vp && vp.width <= 1024
+  return !!vp && vp.width <= (inNewShell(page) ? 1023 : 1024)
 }
 
 // Open the mobile navigation Drawer if it isn't already open (no-op on desktop).

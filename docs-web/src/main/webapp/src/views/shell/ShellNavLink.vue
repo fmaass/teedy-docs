@@ -1,15 +1,25 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
+import type { NavKey } from '../../constants/navigation'
 
 // `current` is always handed to the link, also when it is undefined: the router compares paths only, so
 // left to itself it would call every link to the document list the current page, whatever its filter.
-defineProps<{ to: RouteLocationRaw; label: string; icon?: string; current?: 'page' | 'true' }>()
+defineProps<{
+  to: RouteLocationRaw
+  label: string
+  icon?: string
+  current?: 'page' | 'true'
+  /** Names the control, so that the focus finds its counterpart when the width exchanges the navigation. */
+  control?: NavKey
+  /** The label is only read out. */
+  iconOnly?: boolean
+}>()
 </script>
 
 <template>
-  <router-link :to="to" class="panel-link" :class="{ active: current }" :aria-current="current">
+  <router-link :to="to" class="panel-link" :class="{ active: current }" :aria-current="current" :data-control="control">
     <i v-if="icon" :class="icon" aria-hidden="true" />
-    <span class="panel-link-label">{{ label }}</span>
+    <span :class="iconOnly ? 'p-hidden-accessible' : 'panel-link-label'">{{ label }}</span>
   </router-link>
 </template>
 

@@ -1,9 +1,15 @@
 <script setup lang="ts">
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
-import { useNewShellMark, useShellViewport, useSkipLink } from '../../composables/useShell'
+import { useNewShellMark, useSkipLink } from '../../composables/useShell'
+import { useFocusAcrossModes, useNewShellViewport } from '../../composables/useNewShell'
+import { useAnchoredOverlays } from '../../composables/useAnchoredOverlays'
 import DefaultPasswordBanner from '../../components/DefaultPasswordBanner.vue'
+import ShellBottomBar from './ShellBottomBar.vue'
 import ShellDrawer from './ShellDrawer.vue'
+import ShellNavigation from './ShellNavigation.vue'
+import ShellRail from './ShellRail.vue'
 import ShellSidePanel from './ShellSidePanel.vue'
 import ShellTopBar from './ShellTopBar.vue'
 import { provideReadableTagText } from '../../composables/useReadableTagText'
@@ -13,27 +19,56 @@ import { useHouseTheme } from '../../theme/houseTheme'
 // replaced on its own.
 const { t } = useI18n()
 const auth = useAuthStore()
-const { isMobile, drawerOpen } = useShellViewport()
+const { mode, drawerOpen } = useNewShellViewport()
 const { mainEl, skipToContent } = useSkipLink()
 useNewShellMark()
 useHouseTheme()
 provideReadableTagText()
+
+const shellEl = useTemplateRef('shell')
+const topBar = useTemplateRef('topBar')
+const sidePanel = useTemplateRef('sidePanel')
+const drawer = useTemplateRef('drawer')
+useFocusAcrossModes(mode, shellEl, mainEl)
+// Both, because the navigation can take room from the screen without a change of the window.
+useAnchoredOverlays(shellEl, mainEl)
+
+// There is one navigation for the panel and the drawer, and it moves between them. A second one would come
+// up without what has been typed into the search of the tags and without the tags that were opened. With
+// neither of them on screen it waits outside of the page, and before its first use there is none.
+const waiting = document.createElement('div')
+const navigationHost = computed(() => sidePanel.value?.navigation ?? drawer.value?.navigation ?? null)
+const navigationAt = shallowRef<HTMLElement | null>(null)
+watch(navigationHost, (host) => {
+  if (host || navigationAt.value) navigationAt.value = host ?? waiting
+})
 </script>
 
 <template>
-  <div v-if="!auth.isAnonymous" class="app-shell" data-shell="new">
+  <div v-if="!auth.isAnonymous" ref="shell" class="app-shell" data-shell="new">
     <a href="#main-content" class="skip-link" @click.prevent="skipToContent">{{ t('ui.skip_to_content') }}</a>
-    <ShellTopBar :isMobile="isMobile" @toggle-drawer="drawerOpen = !drawerOpen" />
+    <ShellTopBar ref="topBar" :mode="mode" />
 
     <div class="app-body">
-      <ShellSidePanel v-if="!isMobile" />
-      <ShellDrawer v-else v-model:visible="drawerOpen" />
+      <ShellSidePanel v-if="mode === 'panel'" ref="sidePanel" />
+      <ShellRail v-if="mode === 'rail'" :drawerOpen="drawerOpen" @open-drawer="drawerOpen = true" />
+      <ShellDrawer v-if="mode !== 'panel'" ref="drawer" v-model:visible="drawerOpen" />
+      <Teleport v-if="navigationAt" :to="navigationAt">
+        <ShellNavigation @navigate="drawerOpen = false" />
+      </Teleport>
 
       <main id="main-content" ref="mainEl" class="app-content" tabindex="-1">
         <DefaultPasswordBanner />
         <router-view />
       </main>
     </div>
+
+    <ShellBottomBar
+      v-if="mode === 'bar'"
+      :drawerOpen="drawerOpen"
+      @search="topBar?.focusSearch()"
+      @open-drawer="drawerOpen = true"
+    />
   </div>
 
   <!-- The session ended and its document is about to be replaced: no chrome, only the screen. -->
