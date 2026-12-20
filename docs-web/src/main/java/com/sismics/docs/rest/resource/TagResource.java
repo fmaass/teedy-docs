@@ -1040,7 +1040,7 @@ public class TagResource extends BaseResource {
      * @param tagsParam Comma-separated tag IDs (optional, empty = all tags)
      * @param modeParam Tag combination mode: "and" (default) or "or"
      * @param excludeParams Excluded tag IDs (optional, repeated). Documents carrying any
-     *                      excluded tag are removed from the facet and total counts, mirroring
+     *                      excluded tag or one of its sub-tags are removed from the facet and total counts, mirroring
      *                      the SPA's {@code !tag:} filter. Empty/blank ids are ignored.
      * @return Response with facet counts and total matching documents
      */
@@ -1072,11 +1072,10 @@ public class TagResource extends BaseResource {
 
         boolean orMode = "or".equalsIgnoreCase(modeParam);
 
-        TagDao tagDao = new TagDao();
-        java.util.List<String> selectedTagIds = new java.util.ArrayList<>();
+        Set<String> selectedTagIds = Sets.newHashSet();
         if (tagsParam != null && !tagsParam.isBlank()) {
             for (String id : tagsParam.split(",")) {
-                String trimmed = id.trim();
+                String trimmed = id.strip();
                 if (!trimmed.isEmpty()) {
                     selectedTagIds.add(trimmed);
                 }
@@ -1085,14 +1084,14 @@ public class TagResource extends BaseResource {
 
         // Excluded tag ids arrive as repeated ?exclude=<id> params; each value may itself be a
         // comma-separated list. Sanitise the same way as the selected ids (drop blanks, trim).
-        java.util.List<String> excludeTagIds = new java.util.ArrayList<>();
+        Set<String> excludeTagIds = Sets.newHashSet();
         if (excludeParams != null) {
             for (String param : excludeParams) {
                 if (param == null) {
                     continue;
                 }
                 for (String id : param.split(",")) {
-                    String trimmed = id.trim();
+                    String trimmed = id.strip();
                     if (!trimmed.isEmpty()) {
                         excludeTagIds.add(trimmed);
                     }
@@ -1100,26 +1099,11 @@ public class TagResource extends BaseResource {
             }
         }
 
-        java.util.List<String> targetIdList = getTargetIdList(null);
-        java.util.Map<String, Long> counts = orMode
-                ? tagDao.getCoOccurringTagCountsOr(selectedTagIds, targetIdList, excludeTagIds)
-                : tagDao.getCoOccurringTagCounts(selectedTagIds, targetIdList, excludeTagIds);
-        long total = selectedTagIds.isEmpty() ? 0
-                : orMode ? tagDao.countDocumentsWithAnyTag(selectedTagIds, targetIdList, excludeTagIds)
-                         : tagDao.countDocumentsWithAllTags(selectedTagIds, targetIdList, excludeTagIds);
-
-        java.util.Map<String, Long> subtreeCounts =
-                TagUtil.subtreeFacets(selectedTagIds, targetIdList, excludeTagIds, orMode);
-        // The selected tags' own documents took part in the union above (a selected child still
-        // fills its parent's subtree); like `facets`, the answer names no selected tag itself.
-        for (String selectedTagId : selectedTagIds) {
-            subtreeCounts.remove(selectedTagId);
-        }
-
+        TagUtil.FacetCounts counts = TagUtil.facets(selectedTagIds, getTargetIdList(null), excludeTagIds, orMode);
         return Response.ok().entity(Json.createObjectBuilder()
-                .add("facets", countObject(counts))
-                .add("subtree_facets", countObject(subtreeCounts))
-                .add("total", total).build()).build();
+                .add("facets", countObject(counts.direct()))
+                .add("subtree_facets", countObject(counts.subtree()))
+                .add("total", counts.total()).build()).build();
     }
 
     /**
