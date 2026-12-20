@@ -4,10 +4,11 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
 import { useAppInfo } from '../../composables/useAppInfo'
 import { useBrand } from '../../composables/useThemeBranding'
-import { settingsSections } from '../../constants/navigation'
+import { useSurroundingShell } from '../../composables/useSurroundingShell'
+import { newShellSettingsSections, settingsSections } from '../../constants/navigation'
 
 // #64: the /settings landing hub — a GROUPED, ANNOTATED list (NOT a card grid, no
-// search, no widgets, no recents). The Personal section is always shown; the three
+// search, no widgets, no recents). The Personal section is always shown; the
 // admin groups render only for an admin. Each entry carries its nav icon, its title and
 // a one-line description — the description is what makes the hub worth more than the
 // left nav, which renders the same registry sections without it.
@@ -15,7 +16,9 @@ import { settingsSections } from '../../constants/navigation'
 const { t } = useI18n()
 const auth = useAuthStore()
 
-const sections = computed(() => settingsSections(auth.isAdmin))
+const shell = useSurroundingShell()
+
+const sections = computed(() => (shell ? newShellSettingsSections : settingsSections)(auth.isAdmin))
 
 // #64 nice-to-have: a subtle version line at the top, from the SHARED app-info query
 // (same cached key AdminNavPanel/AboutDialog use — no new fetch).
@@ -42,13 +45,21 @@ const { brandName } = useBrand()
       <nav :aria-label="t(section.labelKey)">
         <ul class="hub-list">
           <li v-for="entry in section.destinations" :key="entry.key">
-            <router-link :to="{ name: entry.routeName }" class="hub-entry">
+            <component
+              :is="entry.routeName ? 'router-link' : 'button'"
+              v-bind="
+                entry.routeName
+                  ? { to: { name: entry.routeName } }
+                  : { type: 'button', 'aria-haspopup': 'dialog', onClick: shell?.openAbout }
+              "
+              class="hub-entry"
+            >
               <i :class="entry.icon" class="hub-entry-icon" aria-hidden="true" />
               <span class="hub-entry-text">
                 <span class="hub-entry-title">{{ t(entry.labelKey) }}</span>
                 <span class="hub-entry-desc">{{ t(entry.descKey) }}</span>
               </span>
-            </router-link>
+            </component>
           </li>
         </ul>
       </nav>
@@ -112,6 +123,13 @@ const { brandName } = useBrand()
   color: var(--p-text-color);
   background: var(--p-content-background);
   transition: background 0.12s, border-color 0.12s;
+}
+
+button.hub-entry {
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
 .hub-entry:hover {

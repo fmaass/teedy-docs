@@ -6,7 +6,7 @@
 // i18n keys stay written out as string literals: the unused-key scan (scripts/check-i18n-parity.mjs)
 // only recognises a key it can read in the source.
 
-export type SettingsGroupKey = 'personal' | 'access' | 'content' | 'system'
+export type SettingsGroupKey = 'personal' | 'access' | 'content' | 'integrations' | 'system'
 
 interface NavRecord {
   key: string
@@ -29,6 +29,13 @@ export interface SettingsDestination extends NavRecord {
   group: SettingsGroupKey
   descKey: string
 }
+
+/** An entry of the settings that opens a dialog and therefore has no route. */
+interface SettingsDialogEntry extends Omit<SettingsDestination, 'routeName'> {
+  routeName?: undefined
+}
+
+export type SettingsEntry = SettingsDestination | SettingsDialogEntry
 
 export type NavDestination = MainDestination | SettingsDestination
 
@@ -73,21 +80,46 @@ const SETTINGS_GROUPS: ReadonlyArray<{ key: SettingsGroupKey; labelKey: string }
   { key: 'personal', labelKey: 'ui.nav.personal' },
   { key: 'access', labelKey: 'ui.nav.group_access' },
   { key: 'content', labelKey: 'ui.nav.group_content' },
+  { key: 'integrations', labelKey: 'ui.nav.group_integrations' },
   { key: 'system', labelKey: 'ui.nav.group_system' },
 ]
 
-export interface SettingsSection {
+export interface SettingsSection<Entry extends SettingsEntry = SettingsDestination> {
   key: SettingsGroupKey
   labelKey: string
-  destinations: SettingsDestination[]
+  destinations: Entry[]
+}
+
+const SETTINGS_DESTINATIONS = NAV_DESTINATIONS.filter((d): d is SettingsDestination => d.group !== 'main')
+
+function sectionsOf<Entry extends SettingsEntry>(entries: readonly Entry[], isAdmin: boolean): SettingsSection<Entry>[] {
+  return SETTINGS_GROUPS.map((group) => ({
+    ...group,
+    destinations: entries.filter((d) => d.group === group.key && (isAdmin || d.requiredRole === 'user')),
+  })).filter((section) => section.destinations.length > 0)
 }
 
 /** The settings screens this user may open, under their section headings; empty sections are left out. */
 export function settingsSections(isAdmin: boolean): SettingsSection[] {
-  return SETTINGS_GROUPS.map((group) => ({
-    ...group,
-    destinations: NAV_DESTINATIONS.filter(
-      (d): d is SettingsDestination => d.group === group.key && (isAdmin || d.requiredRole === 'user'),
-    ),
-  })).filter((section) => section.destinations.length > 0)
+  return sectionsOf(SETTINGS_DESTINATIONS, isAdmin)
+}
+
+// Where the new shell differs. Kept apart from the records, because the old shell stays as it is for as
+// long as it exists.
+const NEW_SHELL_CHANGES: Partial<Record<NavKey, Partial<Pick<SettingsDestination, 'group' | 'icon' | 'labelKey'>>>> = {
+  metadata: { icon: 'pi pi-table' },
+  workflow: { icon: 'pi pi-directions' },
+  config: { icon: 'pi pi-sliders-h' },
+  inbox: { group: 'integrations', labelKey: 'ui.mail_import.title' },
+  webhooks: { group: 'integrations' },
+}
+
+const NEW_SHELL_SETTINGS: readonly SettingsEntry[] = [
+  ...SETTINGS_DESTINATIONS.map((d) => ({ ...d, ...NEW_SHELL_CHANGES[d.key as NavKey] })),
+  { key: 'about', group: 'system', icon: 'pi pi-info-circle', labelKey: 'ui.about.title', descKey: 'ui.settings.hub.desc.about', requiredRole: 'admin' },
+]
+
+/** The same for the new shell. An entry without a route opens the About dialog. */
+export function newShellSettingsSections(isAdmin: boolean): SettingsSection<SettingsEntry>[] {
+  return sectionsOf(NEW_SHELL_SETTINGS, isAdmin)
 }

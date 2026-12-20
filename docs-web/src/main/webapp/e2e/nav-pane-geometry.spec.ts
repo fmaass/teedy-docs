@@ -17,6 +17,7 @@ import {
   uniqueTag,
   SHELL_PARTS,
 } from './helpers'
+import { SHELL } from './shell'
 
 // #299 — THE LEFT NAVIGATION PANE MUST SCROLL ON ITS OWN IN A SHORT WINDOW.
 //
@@ -208,11 +209,20 @@ test.describe('left navigation pane geometry (#299)', () => {
       afterWheel.viewportHeight + 1,
     )
 
-    // (4) It is reachable as a CONTROL, not merely as pixels: it takes a real click and routes.
-    // ROUTE_ROOT has no key for the monitoring leaf, so its own root class is named here.
+    // (4) It is reachable as a CONTROL, not merely as pixels: it takes a real click and does what it says.
     await expect(last).toBeVisible()
     await last.click()
-    await expectRouteReady(page, '/#/settings/monitoring', '.monitoring-settings')
+    if (SHELL === 'new') {
+      // The last entry there is About, which opens over the screen.
+      const about = page.getByRole('dialog', { name: 'About', exact: true })
+      await expect(about).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(about).toBeHidden()
+      await expectRouteReady(page, '/#/settings', ROUTE_ROOT.settingsHub)
+    } else {
+      // ROUTE_ROOT has no key for the monitoring leaf, so its own root class is named here.
+      await expectRouteReady(page, '/#/settings/monitoring', '.monitoring-settings')
+    }
 
     // (5) The fix must not buy that scroll by moving something else. The footer nav stays
     // pinned and visible while the pane scrolls…

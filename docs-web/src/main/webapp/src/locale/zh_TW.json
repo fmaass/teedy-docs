@@ -1079,6 +1079,11 @@
       "saved": "已儲存收件匣設定",
       "failed_save": "儲存收件匣設定失敗"
     },
+    "mail_import": {
+      "title": "郵件匯入",
+      "enabled": "郵件匯入已啟用",
+      "disabled": "郵件匯入已停用"
+    },
     "ldap": {
       "title": "LDAP 驗證",
       "description": "啟用時，使用者可以使用其 LDAP 目錄憑證登入。首次登入時會自動建立帳號。本機帳號仍可繼續使用。",
@@ -1181,6 +1186,7 @@
       "administration": "管理",
       "group_access": "存取與使用者",
       "group_content": "內容模型",
+      "group_integrations": "整合",
       "group_system": "系統"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "從 IMAP 信箱自動匯入文件。",
           "webhooks": "在文件變更時通知外部服務。",
           "stats": "使用統計資料和每位使用者的儲存空間用量。",
-          "monitoring": "檢查伺服器日誌和執行階段健康狀況。"
+          "monitoring": "檢查伺服器日誌和執行階段健康狀況。",
+          "about": "已安裝的版本、新功能以及回報問題所需的資訊。"
         }
       }
     },

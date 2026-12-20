@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import router from '../router'
 import en from '../locale/en.json'
-import { NAV_DESTINATIONS, destination, settingsSections } from './navigation'
+import { NAV_DESTINATIONS, destination, newShellSettingsSections, settingsSections } from './navigation'
 
 // The fixed list is written out here on purpose: adding, dropping or regrouping a destination has
 // to be a deliberate edit in two places, never a side effect of touching the registry.
@@ -33,8 +33,30 @@ const EXPECTED: Row[] = [
   ['monitoring', 'system', 'settings-monitoring', 'admin', 'pi pi-chart-line', 'ui.monitoring.title', 'ui.settings.hub.desc.monitoring'],
 ]
 
+// The settings of the new shell, as an administrator reads them. Written out for the same reason.
+// [group, label, route name, icon]; no route name for an entry that opens a dialog.
+const NEW_SHELL_SETTINGS: [string, string, string | undefined, string][] = [
+  ['Personal', 'User account', 'settings-account', 'pi pi-user'],
+  ['Personal', 'API Keys', 'settings-api-keys', 'pi pi-key'],
+  ['Access & Users', 'Users', 'settings-users', 'pi pi-users'],
+  ['Access & Users', 'Groups', 'settings-groups', 'pi pi-sitemap'],
+  ['Access & Users', 'LDAP authentication', 'settings-ldap', 'pi pi-server'],
+  ['Access & Users', 'OIDC authentication', 'settings-oidc', 'pi pi-id-card'],
+  ['Content Model', 'Custom metadata', 'settings-metadata', 'pi pi-table'],
+  ['Content Model', 'Vocabularies', 'settings-vocabulary', 'pi pi-list'],
+  ['Content Model', 'Auto-tagging rules', 'settings-tag-rules', 'pi pi-bolt'],
+  ['Content Model', 'Workflows', 'settings-workflow', 'pi pi-directions'],
+  ['Integrations', 'Mail import', 'settings-inbox', 'pi pi-inbox'],
+  ['Integrations', 'Webhooks', 'settings-webhooks', 'pi pi-link'],
+  ['System', 'Configuration', 'settings-config', 'pi pi-sliders-h'],
+  ['System', 'Branding', 'settings-branding', 'pi pi-palette'],
+  ['System', 'Statistics', 'settings-stats', 'pi pi-chart-bar'],
+  ['System', 'Monitoring', 'settings-monitoring', 'pi pi-chart-line'],
+  ['System', 'About', undefined, 'pi pi-info-circle'],
+]
+
 // Two destinations may share an icon only as one of these exact pairs; a third user of the same
-// icon, or a different partner, is a new ambiguity and has to fail.
+// icon, or a different partner, is a new ambiguity and has to fail. The new shell has none.
 const SHARED_ICONS = [
   ['config', 'settings-hub'],
   ['groups', 'workflow'],
@@ -115,6 +137,53 @@ describe('navigation registry', () => {
         ['ui.nav.group_content', ['metadata', 'vocabulary', 'tag-rules', 'workflow']],
         ['ui.nav.group_system', ['config', 'branding', 'inbox', 'webhooks', 'stats', 'monitoring']],
       ])
+    })
+
+    it('hands the old shell the records themselves, whatever the new one does with them', () => {
+      newShellSettingsSections(true)
+      const rows = settingsSections(true).flatMap((s) =>
+        s.destinations.map((d) => [d.key, s.key, d.routeName, d.requiredRole, d.icon, d.labelKey, d.descKey]),
+      )
+      expect(rows).toEqual(EXPECTED.filter(([, group]) => group !== 'main'))
+    })
+  })
+
+  describe('settings sections of the new shell', () => {
+    const rows = (isAdmin: boolean) =>
+      newShellSettingsSections(isAdmin).flatMap((s) =>
+        s.destinations.map((d) => [englishText(s.labelKey), englishText(d.labelKey), d.routeName, d.icon]),
+      )
+
+    it('are exactly the fixed table for an administrator', () => {
+      expect(rows(true)).toEqual(NEW_SHELL_SETTINGS)
+    })
+
+    it('are only the personal ones for everybody else', () => {
+      expect(newShellSettingsSections(false).map((s) => englishText(s.labelKey))).toEqual(['Personal'])
+      expect(rows(false)).toEqual(NEW_SHELL_SETTINGS.slice(0, 2))
+    })
+
+    it('lead to every settings route the router knows', () => {
+      const routed = router
+        .getRoutes()
+        .map((r) => String(r.name ?? ''))
+        .filter((name) => /^settings-(?!hub$)/.test(name))
+      const offered = rows(true).flatMap(([, , name]) => (name ? [name] : []))
+      expect(offered.sort()).toEqual(routed.sort())
+    })
+
+    it('share no icon with each other or with a main place', () => {
+      const icons = [
+        ...NAV_DESTINATIONS.filter((d) => d.group === 'main').map((d) => d.icon),
+        ...newShellSettingsSections(true).flatMap((s) => s.destinations.map((d) => d.icon)),
+      ]
+      expect(icons.filter((icon, i) => icons.indexOf(icon) !== i)).toEqual([])
+    })
+
+    it('have a description that exists', () => {
+      for (const d of newShellSettingsSections(true).flatMap((s) => s.destinations)) {
+        expect(typeof englishText(d.descKey), d.descKey).toBe('string')
+      }
     })
   })
 })

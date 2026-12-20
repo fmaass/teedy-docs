@@ -1079,6 +1079,11 @@
       "saved": "Configuração da caixa de entrada guardada",
       "failed_save": "Falha ao guardar a configuração da caixa de entrada"
     },
+    "mail_import": {
+      "title": "Importação de correio",
+      "enabled": "A importação de correio está ativada",
+      "disabled": "A importação de correio está desativada"
+    },
     "ldap": {
       "title": "Autenticação LDAP",
       "description": "Quando ativada, os utilizadores podem iniciar sessão com as suas credenciais do diretório LDAP. Uma conta é criada automaticamente no primeiro início de sessão. As contas locais continuam a funcionar.",
@@ -1181,6 +1186,7 @@
       "administration": "Administração",
       "group_access": "Acesso e Utilizadores",
       "group_content": "Modelo de Conteúdo",
+      "group_integrations": "Integrações",
       "group_system": "Sistema"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "Importe documentos automaticamente a partir de uma caixa de correio IMAP.",
           "webhooks": "Notifique serviços externos quando os documentos são alterados.",
           "stats": "Estatísticas de utilização e consumo de armazenamento por utilizador.",
-          "monitoring": "Inspecione o registo do servidor e o estado de execução."
+          "monitoring": "Inspecione o registo do servidor e o estado de execução.",
+          "about": "Versão instalada, novidades e dados para reportar um erro."
         }
       }
     },

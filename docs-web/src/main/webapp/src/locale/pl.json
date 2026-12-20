@@ -1079,6 +1079,11 @@
       "saved": "Zapisano konfigurację skrzynki odbiorczej",
       "failed_save": "Nie udało się zapisać konfiguracji skrzynki odbiorczej"
     },
+    "mail_import": {
+      "title": "Import poczty",
+      "enabled": "Import poczty jest włączony",
+      "disabled": "Import poczty jest wyłączony"
+    },
     "ldap": {
       "title": "Uwierzytelnianie LDAP",
       "description": "Po włączeniu użytkownicy mogą logować się przy użyciu danych uwierzytelniających katalogu LDAP. Konto jest tworzone automatycznie przy pierwszym logowaniu. Konta lokalne nadal działają.",
@@ -1181,6 +1186,7 @@
       "administration": "Administracja",
       "group_access": "Dostęp i użytkownicy",
       "group_content": "Model treści",
+      "group_integrations": "Integracje",
       "group_system": "System"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "Importuj dokumenty automatycznie ze skrzynki IMAP.",
           "webhooks": "Powiadamiaj usługi zewnętrzne, gdy dokumenty się zmieniają.",
           "stats": "Statystyki użytkowania i zużycie pamięci na użytkownika.",
-          "monitoring": "Sprawdź dziennik serwera i kondycję środowiska uruchomieniowego."
+          "monitoring": "Sprawdź dziennik serwera i kondycję środowiska uruchomieniowego.",
+          "about": "Zainstalowana wersja, nowości i dane do zgłoszenia błędu."
         }
       }
     },

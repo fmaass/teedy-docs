@@ -1079,6 +1079,11 @@
       "saved": "Configuration de la boîte de réception enregistrée",
       "failed_save": "Échec de l'enregistrement de la configuration de la boîte de réception"
     },
+    "mail_import": {
+      "title": "Import d'e-mails",
+      "enabled": "L'import d'e-mails est activé",
+      "disabled": "L'import d'e-mails est désactivé"
+    },
     "ldap": {
       "title": "Authentification LDAP",
       "description": "Lorsqu'elle est activée, les utilisateurs peuvent se connecter avec leurs identifiants d'annuaire LDAP. Un compte est créé automatiquement lors de la première connexion. Les comptes locaux continuent de fonctionner.",
@@ -1181,6 +1186,7 @@
       "administration": "Administration",
       "group_access": "Accès et utilisateurs",
       "group_content": "Modèle de contenu",
+      "group_integrations": "Intégrations",
       "group_system": "Système"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "Importer automatiquement des documents depuis une boîte aux lettres IMAP.",
           "webhooks": "Notifier des services externes lorsque des documents changent.",
           "stats": "Statistiques d'utilisation et consommation de stockage par utilisateur.",
-          "monitoring": "Inspecter le journal du serveur et l'état d'exécution."
+          "monitoring": "Inspecter le journal du serveur et l'état d'exécution.",
+          "about": "Version installée, nouveautés et informations pour signaler un bug."
         }
       }
     },

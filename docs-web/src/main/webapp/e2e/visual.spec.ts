@@ -567,9 +567,9 @@ test.describe('German layout — no overflow (functional)', () => {
     await expectRouteReady(page, '/#/settings', ROUTE_ROOT.settingsHub)
     await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible()
     const vw = page.viewportSize()!.width
-    // Each hub nav link card must sit within the viewport width (long German labels
+    // Each hub card, a link or the button for About, must sit within the viewport width (long German labels
     // like "Automatische Verschlagwortung" are the overflow risk here).
-    const cards = page.locator('.hub-section a, .hub-section [role="link"]')
+    const cards = page.locator('.hub-section a, .hub-section button')
     const n = await cards.count()
     expect(n, 'settings hub has nav cards').toBeGreaterThan(0)
     for (let i = 0; i < n; i++) {

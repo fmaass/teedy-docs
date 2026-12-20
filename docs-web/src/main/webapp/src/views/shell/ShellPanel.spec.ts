@@ -62,10 +62,10 @@ const ADMINISTRATION = [
   ['Vocabularies', '#/settings/vocabulary'],
   ['Auto-tagging rules', '#/settings/tag-rules'],
   ['Workflows', '#/settings/workflow'],
+  ['Mail import', '#/settings/inbox'],
+  ['Webhooks', '#/settings/webhooks'],
   ['Configuration', '#/settings/config'],
   ['Branding', '#/settings/branding'],
-  ['Inbox scanning', '#/settings/inbox'],
-  ['Webhooks', '#/settings/webhooks'],
   ['Statistics', '#/settings/stats'],
   ['Monitoring', '#/settings/monitoring'],
 ]
@@ -206,6 +206,100 @@ describe.each(MODES)('the navigation in the %s', (mode) => {
   })
 })
 
+describe('the settings of the new shell', () => {
+  const PLACES = { 'side panel': '.panel-settings', hub: '.settings-hub' } as const
+  const headings = (root: Element) =>
+    Array.from(root.querySelectorAll('.panel-heading, h2'), (el) => el.textContent!.trim())
+  const about = (root: Element) =>
+    Array.from(root.querySelectorAll<HTMLElement>('button')).filter((el) => el.textContent!.trim().startsWith('About'))
+  const dialog = () => document.querySelector('.p-dialog .about-body')
+  async function closeDialog() {
+    document.querySelector<HTMLElement>('.p-dialog-close-button')!.click()
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+  }
+
+  it.each(Object.entries(PLACES))('are in four areas below the personal ones in the %s', async (_place, selector) => {
+    await open('/settings')
+    expect(headings(document.querySelector(selector)!)).toEqual([
+      'Personal', 'Access & Users', 'Content Model', 'Integrations', 'System',
+    ])
+  })
+
+  it.each(Object.entries(PLACES))('end with About in the %s, which opens the dialog', async (_place, selector) => {
+    await open('/settings')
+    const root = document.querySelector(selector)!
+    const [entry, ...others] = about(root)
+    expect(others).toEqual([])
+    expect(Array.from(root.querySelectorAll('a, button')).at(-1)).toBe(entry)
+    entry.focus()
+    entry.click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    expect(router.currentRoute.value.fullPath).toBe('/settings')
+    await closeDialog()
+    await vi.waitFor(() => expect(document.activeElement).toBe(entry))
+  })
+
+  it.each(Object.entries(PLACES))('have no About in the %s without the administrator role', async (_place, selector) => {
+    signIn('user')
+    await open('/settings')
+    const root = document.querySelector(selector)!
+    expect(headings(root)).toEqual(['Personal'])
+    expect(about(root)).toEqual([])
+  })
+
+  it('open About from the drawer, which makes way and gives the focus to the menu button', async () => {
+    useViewport(true)
+    await open('/settings')
+    const root = await panel('drawer')
+    await vi.waitFor(() => expect(root.contains(document.activeElement)).toBe(true))
+    about(root)[0].focus()
+    about(root)[0].click()
+    await vi.waitFor(() => expect(dialog()).not.toBeNull())
+    await vi.waitFor(() => expect(document.querySelector('.mobile-panel-drawer')).toBeNull())
+    expect(dialog()!.closest('.p-dialog')!.contains(document.activeElement), 'the dialog has the focus').toBe(true)
+    await closeDialog()
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-control="menu"]')))
+  })
+
+  it.each([
+    ['new', 'Mail import', true, 'Mail import is enabled'],
+    ['new', 'Mail import', false, 'Mail import is disabled'],
+    ['old', 'Inbox scanning', true, 'Inbox scanning is enabled'],
+    ['old', 'Inbox scanning', false, 'Inbox scanning is disabled'],
+  ] as const)('in the %s shell the page is called %s, and with enabled=%s it says so', async (shell, title, enabled, state) => {
+    http.responses.set('/app/config_inbox', { enabled })
+    await open('/settings/inbox', shell)
+    const page = document.querySelector('.inbox-settings')!
+    expect(page.querySelector('h1')!.textContent).toBe(title)
+    expect(page.querySelector('.enable-toggle')!.textContent!.trim()).toBe(state)
+  })
+
+  it('are in the old shell what they have always been', async () => {
+    await open('/settings', 'old')
+    const hub = document.querySelector('.settings-hub')!
+    expect(headings(hub)).toEqual(['Personal', 'Access & Users', 'Content Model', 'System'])
+    expect(Array.from(hub.querySelectorAll('.hub-entry'), (el) => el.getAttribute('href'))).toEqual([
+      '#/settings/account',
+      '#/settings/api-keys',
+      '#/settings/users',
+      '#/settings/groups',
+      '#/settings/ldap',
+      '#/settings/oidc',
+      '#/settings/metadata',
+      '#/settings/vocabulary',
+      '#/settings/tag-rules',
+      '#/settings/workflow',
+      '#/settings/config',
+      '#/settings/branding',
+      '#/settings/inbox',
+      '#/settings/webhooks',
+      '#/settings/stats',
+      '#/settings/monitoring',
+    ])
+    expect(about(hub)).toEqual([])
+  })
+})
+
 describe('the focus when the drawer closes', () => {
   beforeEach(() => useViewport(true))
   const menu = () => document.querySelector<HTMLElement>('[data-control="menu"]')!
@@ -282,13 +376,14 @@ describe('open sections follow the route', () => {
     const root = await panel()
     const sections = Array.from(root.querySelectorAll('.panel-settings ul'), (ul) => [
       document.getElementById(ul.getAttribute('aria-labelledby')!)!.textContent!.trim(),
-      ul.querySelectorAll('a').length,
+      ul.querySelectorAll('a, button').length,
     ])
     expect(sections).toEqual([
       [en.ui.nav.personal, 2],
       [en.ui.nav.group_access, 4],
       [en.ui.nav.group_content, 4],
-      [en.ui.nav.group_system, 6],
+      [en.ui.nav.group_integrations, 2],
+      [en.ui.nav.group_system, 5],
     ])
   })
 })

@@ -234,7 +234,7 @@ describe.each(SHELLS)('one page heading per screen in the %s shell', (shell) => 
     ['/settings/workflow', en.ui.workflow_admin.title],
     ['/settings/config', en.ui.config.title],
     ['/settings/branding', en.ui.branding.title],
-    ['/settings/inbox', en.ui.inbox.title],
+    ['/settings/inbox', shell === 'new' ? 'Mail import' : 'Inbox scanning'],
     ['/settings/webhooks', en.ui.webhooks.title],
     ['/settings/stats', en.ui.stats.title],
     ['/settings/monitoring', en.ui.monitoring.title],

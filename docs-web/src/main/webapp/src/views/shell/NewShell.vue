@@ -3,7 +3,7 @@ import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
 import { useNewShellMark, useSkipLink } from '../../composables/useShell'
-import { useFocusAcrossModes, useNewShellViewport } from '../../composables/useNewShell'
+import { focusMenuControl, useFocusAcrossModes, useNewShellViewport } from '../../composables/useNewShell'
 import { useAnchoredOverlays } from '../../composables/useAnchoredOverlays'
 import DefaultPasswordBanner from '../../components/DefaultPasswordBanner.vue'
 import ShellBottomBar from './ShellBottomBar.vue'
@@ -13,6 +13,7 @@ import ShellRail from './ShellRail.vue'
 import ShellSidePanel from './ShellSidePanel.vue'
 import ShellTopBar from './ShellTopBar.vue'
 import { provideReadableTagText } from '../../composables/useReadableTagText'
+import { provideSurroundingShell } from '../../composables/useSurroundingShell'
 import { useHouseTheme } from '../../theme/houseTheme'
 
 // The frame only: what goes into the top bar, the side panel and the drawer is theirs, so each can be
@@ -29,6 +30,15 @@ const shellEl = useTemplateRef('shell')
 const topBar = useTemplateRef('topBar')
 const sidePanel = useTemplateRef('sidePanel')
 const drawer = useTemplateRef('drawer')
+
+function openAbout() {
+  // When it closes, the dialog gives the focus back to what had it, and an entry of the drawer is gone by then.
+  if (drawerOpen.value) focusMenuControl()
+  drawerOpen.value = false
+  topBar.value?.openAbout()
+}
+provideSurroundingShell({ openAbout })
+
 useFocusAcrossModes(mode, shellEl, mainEl)
 // Both, because the navigation can take room from the screen without a change of the window.
 useAnchoredOverlays(shellEl, mainEl)
@@ -54,7 +64,7 @@ watch(navigationHost, (host) => {
       <ShellRail v-if="mode === 'rail'" :drawerOpen="drawerOpen" @open-drawer="drawerOpen = true" />
       <ShellDrawer v-if="mode !== 'panel'" ref="drawer" v-model:visible="drawerOpen" />
       <Teleport v-if="navigationAt" :to="navigationAt">
-        <ShellNavigation @navigate="drawerOpen = false" />
+        <ShellNavigation @navigate="drawerOpen = false" @about="openAbout" />
       </Teleport>
 
       <main id="main-content" ref="mainEl" class="app-content" tabindex="-1">

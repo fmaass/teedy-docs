@@ -1079,6 +1079,11 @@
       "saved": "Inbox configuration saved",
       "failed_save": "Failed to save inbox configuration"
     },
+    "mail_import": {
+      "title": "Mail import",
+      "enabled": "Mail import is enabled",
+      "disabled": "Mail import is disabled"
+    },
     "ldap": {
       "title": "LDAP authentication",
       "description": "When enabled, users can sign in with their LDAP directory credentials. An account is created automatically on first login. Local accounts continue to work.",
@@ -1181,6 +1186,7 @@
       "administration": "Administration",
       "group_access": "Access & Users",
       "group_content": "Content Model",
+      "group_integrations": "Integrations",
       "group_system": "System"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "Import documents automatically from an IMAP mailbox.",
           "webhooks": "Notify external services when documents change.",
           "stats": "Usage statistics and per-user storage consumption.",
-          "monitoring": "Inspect the server log and runtime health."
+          "monitoring": "Inspect the server log and runtime health.",
+          "about": "Installed version, what's new and details for a bug report."
         }
       }
     },

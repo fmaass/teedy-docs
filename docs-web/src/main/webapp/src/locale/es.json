@@ -1079,6 +1079,11 @@
       "saved": "Configuración de la bandeja de entrada guardada",
       "failed_save": "No se pudo guardar la configuración de la bandeja de entrada"
     },
+    "mail_import": {
+      "title": "Importación de correo",
+      "enabled": "La importación de correo está activada",
+      "disabled": "La importación de correo está desactivada"
+    },
     "ldap": {
       "title": "Autenticación LDAP",
       "description": "Cuando está activada, los usuarios pueden iniciar sesión con las credenciales de su directorio LDAP. Se crea una cuenta automáticamente en el primer inicio de sesión. Las cuentas locales siguen funcionando.",
@@ -1181,6 +1186,7 @@
       "administration": "Administración",
       "group_access": "Acceso y usuarios",
       "group_content": "Modelo de contenido",
+      "group_integrations": "Integraciones",
       "group_system": "Sistema"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "Importe documentos automáticamente desde un buzón IMAP.",
           "webhooks": "Notifique a servicios externos cuando los documentos cambian.",
           "stats": "Estadísticas de uso y consumo de almacenamiento por usuario.",
-          "monitoring": "Inspeccione el registro del servidor y el estado en tiempo de ejecución."
+          "monitoring": "Inspeccione el registro del servidor y el estado en tiempo de ejecución.",
+          "about": "Versión instalada, novedades y datos para informar de un error."
         }
       }
     },

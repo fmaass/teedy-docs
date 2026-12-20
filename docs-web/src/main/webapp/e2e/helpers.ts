@@ -104,7 +104,8 @@ const PERSONAL_LINKS = ['User account', 'API Keys']
 const ADMINISTRATION_LINKS = [
   'Users', 'Groups', 'LDAP authentication', 'OIDC authentication',
   'Custom metadata', 'Vocabularies', 'Auto-tagging rules', 'Workflows',
-  'Configuration', 'Branding', 'Inbox scanning', 'Webhooks', 'Statistics', 'Monitoring',
+  'Mail import', 'Webhooks',
+  'Configuration', 'Branding', 'Statistics', 'Monitoring',
 ]
 
 /**

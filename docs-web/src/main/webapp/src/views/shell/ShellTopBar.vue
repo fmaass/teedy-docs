@@ -14,7 +14,7 @@ const { t } = useI18n()
 const addDestination = destination('document-add')
 const aboutVisible = ref(false)
 const search = useTemplateRef('search')
-defineExpose({ focusSearch: () => search.value?.focus() })
+defineExpose({ focusSearch: () => search.value?.focus(), openAbout: () => (aboutVisible.value = true) })
 </script>
 
 <template>

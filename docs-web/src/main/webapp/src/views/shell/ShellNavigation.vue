@@ -3,7 +3,7 @@ import { useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '../../stores/auth'
 import { useTagFilterStore } from '../../stores/tagFilter'
-import { destination, settingsSections } from '../../constants/navigation'
+import { destination, newShellSettingsSections } from '../../constants/navigation'
 import { useShellNavigation } from '../../composables/useShell'
 import { useShellPlaces } from '../../composables/useNewShell'
 import TagTreePanel from '../../components/TagTreePanel.vue'
@@ -12,7 +12,7 @@ import ShellSavedFilters from './ShellSavedFilters.vue'
 
 // The navigation itself, the same in the side panel and in the drawer. `navigate` tells a container
 // that covers the page that the user has chosen something and wants to see it.
-const emit = defineEmits<{ navigate: [] }>()
+const emit = defineEmits<{ navigate: []; about: [] }>()
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -66,16 +66,24 @@ function selectTag(tagId: string) {
         @click="emit('navigate')"
       />
       <div v-if="inSettings" class="panel-settings">
-        <template v-for="section in settingsSections(auth.isAdmin)" :key="section.key">
+        <template v-for="section in newShellSettingsSections(auth.isAdmin)" :key="section.key">
           <div :id="`${headingId}-${section.key}`" class="panel-heading">{{ t(section.labelKey) }}</div>
           <ul :aria-labelledby="`${headingId}-${section.key}`" class="panel-settings-list">
             <li v-for="item in section.destinations" :key="item.key">
               <ShellNavLink
+                v-if="item.routeName"
                 :to="{ name: item.routeName }"
                 :icon="item.icon"
                 :label="t(item.labelKey)"
                 :current="current(item.routeName)"
                 @click="emit('navigate')"
+              />
+              <ShellNavLink
+                v-else
+                :icon="item.icon"
+                :label="t(item.labelKey)"
+                aria-haspopup="dialog"
+                @click="emit('about')"
               />
             </li>
           </ul>

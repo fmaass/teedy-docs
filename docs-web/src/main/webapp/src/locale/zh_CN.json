@@ -1079,6 +1079,11 @@
       "saved": "收件箱配置已保存",
       "failed_save": "保存收件箱配置失败"
     },
+    "mail_import": {
+      "title": "邮件导入",
+      "enabled": "邮件导入已启用",
+      "disabled": "邮件导入已禁用"
+    },
     "ldap": {
       "title": "LDAP 身份验证",
       "description": "启用后，用户可以使用其 LDAP 目录凭据登录。首次登录时会自动创建帐号。本地帐号仍可继续使用。",
@@ -1181,6 +1186,7 @@
       "administration": "管理",
       "group_access": "访问与用户",
       "group_content": "内容模型",
+      "group_integrations": "集成",
       "group_system": "系统"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "从 IMAP 邮箱自动导入文档。",
           "webhooks": "当文档更改时通知外部服务。",
           "stats": "使用统计和每位用户的存储消耗。",
-          "monitoring": "检查服务器日志和运行时健康状况。"
+          "monitoring": "检查服务器日志和运行时健康状况。",
+          "about": "已安装的版本、新功能以及报告问题所需的信息。"
         }
       }
     },

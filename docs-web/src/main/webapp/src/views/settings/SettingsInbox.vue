@@ -5,6 +5,7 @@ import { useQuery, useMutation } from '@tanstack/vue-query'
 import { getInboxConfig, saveInboxConfig, testInbox, type InboxConfig } from '../../api/app'
 import { isSaveAndTestDisabled, runSaveThenTest, SaveThenTestError } from '../../utils/inboxTestFlow'
 import { useInboxTestResult } from '../../composables/useInboxTestResult'
+import { useSurroundingShell } from '../../composables/useSurroundingShell'
 import Card from 'primevue/card'
 import ToggleSwitch from 'primevue/toggleswitch'
 import InputText from 'primevue/inputtext'
@@ -16,6 +17,8 @@ import { useToast } from 'primevue/usetoast'
 
 const { t } = useI18n()
 const toast = useToast()
+// The page has the name its entry in the navigation has, and that one is new only in the new shell.
+const isRenamed = useSurroundingShell() !== undefined
 
 // The IMAP password is write-only: the GET never returns it and there is no
 // password_set flag. Keep the field blank and show a "leave blank to keep" hint.
@@ -111,13 +114,14 @@ async function onSaveAndTest() {
 
 <template>
   <div class="inbox-settings">
-    <h1 class="settings-title">{{ t('ui.inbox.title') }}</h1>
+    <h1 class="settings-title">{{ isRenamed ? t('ui.mail_import.title') : t('ui.inbox.title') }}</h1>
     <p class="section-hint">{{ t('ui.inbox.description') }}</p>
 
     <Card class="mb-4" style="max-width: 560px"><template #content>
       <div class="enable-toggle">
         <ToggleSwitch v-model="form.enabled" inputId="inbox-enabled" :disabled="isLoading" />
-        <span>{{ form.enabled ? t('ui.inbox.enabled') : t('ui.inbox.disabled') }}</span>
+        <span v-if="isRenamed">{{ form.enabled ? t('ui.mail_import.enabled') : t('ui.mail_import.disabled') }}</span>
+        <span v-else>{{ form.enabled ? t('ui.inbox.enabled') : t('ui.inbox.disabled') }}</span>
       </div>
 
       <template v-if="form.enabled">

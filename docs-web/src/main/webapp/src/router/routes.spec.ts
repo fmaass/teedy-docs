@@ -72,6 +72,31 @@ describe('route table', () => {
     })
   })
 
+  // Bookmarks and the documentation link to these, so no regrouping of the settings may move them.
+  describe('settings addresses', () => {
+    it.each([
+      ['/settings', 'settings-hub'],
+      ['/settings/account', 'settings-account'],
+      ['/settings/api-keys', 'settings-api-keys'],
+      ['/settings/config', 'settings-config'],
+      ['/settings/branding', 'settings-branding'],
+      ['/settings/users', 'settings-users'],
+      ['/settings/groups', 'settings-groups'],
+      ['/settings/tag-rules', 'settings-tag-rules'],
+      ['/settings/webhooks', 'settings-webhooks'],
+      ['/settings/ldap', 'settings-ldap'],
+      ['/settings/oidc', 'settings-oidc'],
+      ['/settings/metadata', 'settings-metadata'],
+      ['/settings/workflow', 'settings-workflow'],
+      ['/settings/vocabulary', 'settings-vocabulary'],
+      ['/settings/stats', 'settings-stats'],
+      ['/settings/monitoring', 'settings-monitoring'],
+      ['/settings/inbox', 'settings-inbox'],
+    ])('%s opens %s', async (path, name) => {
+      expect((await land(path)).name).toBe(name)
+    })
+  })
+
   describe('current routes the legacy redirect must not capture', () => {
     it.each([
       ['/document', 'documents'],

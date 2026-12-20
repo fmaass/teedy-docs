@@ -1079,6 +1079,11 @@
       "saved": "Konfigurimi i kutisë hyrëse u ruajt",
       "failed_save": "Ruajtja e konfigurimit të kutisë hyrëse dështoi"
     },
+    "mail_import": {
+      "title": "Importimi i postës",
+      "enabled": "Importimi i postës është i aktivizuar",
+      "disabled": "Importimi i postës është i çaktivizuar"
+    },
     "ldap": {
       "title": "Vërtetimi LDAP",
       "description": "Kur aktivizohet, përdoruesit mund të hyjnë me kredencialet e drejtorisë së tyre LDAP. Një llogari krijohet automatikisht në hyrjen e parë. Llogaritë lokale vazhdojnë të funksionojnë.",
@@ -1181,6 +1186,7 @@
       "administration": "Administrimi",
       "group_access": "Qasja dhe Përdoruesit",
       "group_content": "Modeli i Përmbajtjes",
+      "group_integrations": "Integrimet",
       "group_system": "Sistemi"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "Importoni dokumente automatikisht nga një kuti postare IMAP.",
           "webhooks": "Njoftoni shërbime të jashtme kur dokumentet ndryshojnë.",
           "stats": "Statistika përdorimi dhe konsumi i hapësirës ruajtëse për çdo përdorues.",
-          "monitoring": "Inspektoni regjistrin e serverit dhe shëndetin e ekzekutimit."
+          "monitoring": "Inspektoni regjistrin e serverit dhe shëndetin e ekzekutimit.",
+          "about": "Versioni i instaluar, çfarë ka të re dhe të dhëna për raportimin e një gabimi."
         }
       }
     },

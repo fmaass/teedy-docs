@@ -2,10 +2,11 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { NavKey } from '../../constants/navigation'
 
+// Without `to` it is a button of the same looks, for an entry that opens something over the screen.
 // `current` is always handed to the link, also when it is undefined: the router compares paths only, so
 // left to itself it would call every link to the document list the current page, whatever its filter.
 defineProps<{
-  to: RouteLocationRaw
+  to?: RouteLocationRaw
   label: string
   icon?: string
   current?: 'page' | 'true'
@@ -17,10 +18,17 @@ defineProps<{
 </script>
 
 <template>
-  <router-link :to="to" class="panel-link" :class="{ active: current }" :aria-current="current" :data-control="control">
+  <component
+    :is="to ? 'router-link' : 'button'"
+    v-bind="to ? { to } : { type: 'button' }"
+    class="panel-link"
+    :class="{ active: current }"
+    :aria-current="current"
+    :data-control="control"
+  >
     <i v-if="icon" :class="icon" aria-hidden="true" />
     <span :class="iconOnly ? 'p-hidden-accessible' : 'panel-link-label'">{{ label }}</span>
-  </router-link>
+  </component>
 </template>
 
 <style scoped>
@@ -37,6 +45,14 @@ defineProps<{
   color: var(--p-text-muted-color);
   text-decoration: none;
   transition: background var(--teedy-duration-sm), color var(--teedy-duration-sm);
+}
+button.panel-link {
+  width: 100%;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 .panel-link:hover {
   background: var(--p-content-hover-background);

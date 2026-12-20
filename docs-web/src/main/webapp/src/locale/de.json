@@ -1079,6 +1079,11 @@
       "saved": "Posteingang-Konfiguration gespeichert",
       "failed_save": "Posteingang-Konfiguration konnte nicht gespeichert werden"
     },
+    "mail_import": {
+      "title": "E-Mail-Import",
+      "enabled": "Der E-Mail-Import ist aktiviert",
+      "disabled": "Der E-Mail-Import ist deaktiviert"
+    },
     "ldap": {
       "title": "LDAP-Authentifizierung",
       "description": "Ist LDAP aktiviert, können sich Benutzer mit ihren LDAP-Zugangsdaten anmelden. Bei der ersten Anmeldung wird automatisch ein Konto angelegt. Lokale Konten funktionieren weiterhin.",
@@ -1181,6 +1186,7 @@
       "administration": "Administration",
       "group_access": "Zugriff & Benutzer",
       "group_content": "Inhaltsmodell",
+      "group_integrations": "Integrationen",
       "group_system": "System"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "Dokumente automatisch aus einem IMAP-Postfach importieren.",
           "webhooks": "Externe Dienste benachrichtigen, wenn sich Dokumente ändern.",
           "stats": "Nutzungsstatistiken und Speicherverbrauch pro Benutzer.",
-          "monitoring": "Server-Protokoll und Laufzeitzustand einsehen."
+          "monitoring": "Server-Protokoll und Laufzeitzustand einsehen.",
+          "about": "Installierte Version, Neuerungen und Angaben für einen Fehlerbericht."
         }
       }
     },

@@ -11,6 +11,7 @@ import {
   gotoRouteReady,
   SHELL_PARTS,
 } from './helpers'
+import { SHELL } from './shell'
 
 // Documentation screenshot capture (D3). Runs against the REAL e2e Docker
 // container (scripts/e2e-run.sh boots the prod WAR on port 8080, embedded H2,
@@ -486,7 +487,7 @@ test('settings webhooks with the event dropdown open', async ({ page }) => {
 // ============================================================================
 test('settings inbox with the connection fields revealed', async ({ page }) => {
   await gotoRouteReady(page, '/#/settings/inbox', ROUTE_ROOT.settingsInbox)
-  await expect(page.getByRole('heading', { name: /Inbox/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: SHELL === 'new' ? 'Mail import' : /Inbox/i })).toBeVisible()
 
   // Turn scanning on to reveal the IMAP fields, then fill a plausible host so the
   // shot is realistic (config is not saved).

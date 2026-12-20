@@ -68,10 +68,10 @@ const ADMINISTRATION = [
   ['Vocabularies', 'vocabulary', ROUTE_ROOT.settingsVocabulary],
   ['Auto-tagging rules', 'tag-rules', ROUTE_ROOT.settingsTagRules],
   ['Workflows', 'workflow', ROUTE_ROOT.settingsWorkflow],
+  ['Mail import', 'inbox', ROUTE_ROOT.settingsInbox],
+  ['Webhooks', 'webhooks', ROUTE_ROOT.settingsWebhooks],
   ['Configuration', 'config', ROUTE_ROOT.settingsConfig],
   ['Branding', 'branding', ROUTE_ROOT.settingsBranding],
-  ['Inbox scanning', 'inbox', ROUTE_ROOT.settingsInbox],
-  ['Webhooks', 'webhooks', ROUTE_ROOT.settingsWebhooks],
   ['Statistics', 'stats', ROUTE_ROOT.settingsStats],
   ['Monitoring', 'monitoring', '.monitoring-settings'],
 ] as const
@@ -117,7 +117,9 @@ async function walk(page: Page, chrome: string, settings: readonly (readonly [st
     await expectRouteReady(page, address, root)
   }
   const entries = page.locator(`${ROUTE_ROOT.settingsHub} .hub-entry-title`)
-  await expect(entries, 'the settings this account may open').toHaveText(settings.map(([name]) => name))
+  // About opens a dialog, so there is no address to follow; settings-areas.spec.ts opens it.
+  const dialogs = settings.length > PERSONAL.length ? ['About'] : []
+  await expect(entries, 'the settings this account may open').toHaveText([...settings.map(([name]) => name), ...dialogs])
   for (const [name, path, root] of settings) {
     await page.locator('.hub-entry').filter({ has: page.getByText(name, { exact: true }) }).click()
     await expectRouteReady(page, `/#/settings/${path}`, root)

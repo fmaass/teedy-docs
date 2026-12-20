@@ -1079,6 +1079,11 @@
       "saved": "Configurazione della posta in arrivo salvata",
       "failed_save": "Impossibile salvare la configurazione della posta in arrivo"
     },
+    "mail_import": {
+      "title": "Importazione e-mail",
+      "enabled": "L'importazione e-mail è abilitata",
+      "disabled": "L'importazione e-mail è disabilitata"
+    },
     "ldap": {
       "title": "Autenticazione LDAP",
       "description": "Quando abilitata, gli utenti possono accedere con le credenziali della loro directory LDAP. Un account viene creato automaticamente al primo accesso. Gli account locali continuano a funzionare.",
@@ -1181,6 +1186,7 @@
       "administration": "Amministrazione",
       "group_access": "Accessi e utenti",
       "group_content": "Modello di contenuto",
+      "group_integrations": "Integrazioni",
       "group_system": "Sistema"
     },
     "settings": {
@@ -1203,7 +1209,8 @@
           "inbox": "Importa automaticamente i documenti da una casella di posta IMAP.",
           "webhooks": "Notifica servizi esterni quando i documenti cambiano.",
           "stats": "Statistiche di utilizzo e consumo di archiviazione per utente.",
-          "monitoring": "Ispeziona il log del server e lo stato di runtime."
+          "monitoring": "Ispeziona il log del server e lo stato di runtime.",
+          "about": "Versione installata, novità e dati per segnalare un bug."
         }
       }
     },
