@@ -391,7 +391,18 @@ test('the bar is below the screen, hides nothing of it, and is covered by what o
   // The table is wider than a phone and scrolls sideways, so a whole row never fits: its height has to.
   const lastRow = page.locator(ROUTE_ROOT.documentList).getByRole('row').last()
   const lastTitle = lastRow.locator('.doc-title')
-  await page.locator(SHELL_PARTS.scroller).evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await expect(lastTitle, 'the documents are in the list').toBeVisible()
+  // The password warning above the list unfolds when the page opens and would push the row back under the
+  // bar. Endless animations (spinners) never finish and are not waited for.
+  await page.locator(SHELL_PARTS.scroller).evaluate(async (el) => {
+    await Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime as number))
+        .map((animation) => animation.finished.catch(() => undefined)),
+    )
+    el.scrollTo(0, el.scrollHeight)
+  })
   await lastTitle.scrollIntoViewIfNeeded()
   const row = (await lastRow.boundingBox())!
   expect(row.y, 'the last row starts below the top bar').toBeGreaterThanOrEqual(content.y - 0.5)
