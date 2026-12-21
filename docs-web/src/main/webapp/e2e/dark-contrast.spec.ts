@@ -72,8 +72,13 @@ test('the code samples of the search help stand out in the dark theme', async ({
   // The default-password banner slides in above the search bar as the page opens, which moves
   // the help button. A click while it moves is retried, and the retry scrolls the button into view
   // again; the popover binds its scroll listener as it opens, receives that scroll a frame later and
-  // closes. Clicking once the banner has fully appeared leaves nothing to scroll.
-  await expect(page.locator('.default-password-banner')).toHaveCSS('opacity', '1')
+  // closes. Clicking once the banner has fully appeared leaves nothing to scroll. The server decides
+  // whether the banner shows at all: an instance started with its own admin password has none.
+  const user = await page.request.get('/api/user')
+  expect(user.ok(), 'read the signed-in user').toBeTruthy()
+  if (((await user.json()) as { is_default_password?: boolean }).is_default_password) {
+    await expect(page.locator('.default-password-banner')).toHaveCSS('opacity', '1')
+  }
   await page.getByRole('button', { name: 'Search help' }).click()
   const help = page.locator('.search-help')
   await expect(help).toContainText('tag:invoice')
