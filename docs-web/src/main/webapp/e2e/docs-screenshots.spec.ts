@@ -5,6 +5,8 @@ import {
   unique,
   uniqueTag,
   ROUTE_ROOT,
+  deleteUserApi,
+  expectResponseOk,
   expectRouteReady,
   gotoDocumentList,
   gotoRaw,
@@ -501,7 +503,8 @@ test('settings inbox with the connection fields revealed', async ({ page }) => {
 
 // ============================================================================
 // 10. Settings → OIDC: enabled with a masked secret; and the login screen with
-//     the "Login with SSO" button + footer links (config is left DISABLED after).
+//     the "Login with SSO" button + footer links. Deferred cleanups switch OIDC off, clear the
+//     footer links and delete the demo user; the provider values stay stored but unused.
 // ============================================================================
 test('OIDC settings, SSO login screen, footer links, and the users list', async ({ page, request, cleanup }) => {
   // --- OIDC settings shot: enable + fill fields, masked secret ---
@@ -523,10 +526,19 @@ test('OIDC settings, SSO login screen, footer links, and the users list', async 
   await shootViewport(page, 'oidc-settings')
 
   // Save so oidc_enabled flips true → the login screen renders the SSO button.
+  // While it is on, the login page sends every visitor to a provider that does not exist, so a test
+  // that stops half way must not leave it on: each later test that signs in would fail as well.
+  cleanup.defer('switch OIDC off and verify it is off', async () => {
+    await expectResponseOk(await request.post('/api/app/config_oidc', { form: { enabled: false } }), 'switch OIDC off')
+    expect((await (await request.get('/api/app')).json()).oidc_enabled, 'oidc_enabled').toBe(false)
+  })
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByText('OIDC configuration saved')).toBeVisible()
 
   // --- Footer links: set two via the admin API so they render on login ---
+  cleanup.defer('clear the footer links', async () =>
+    expectResponseOk(await request.post('/api/app/footer_links', { form: { links: '[]' } }), 'clear the footer links'),
+  )
   await request.post('/api/app/footer_links', {
     form: { links: JSON.stringify([
       { label: 'Imprint', url: 'https://example.com/imprint' },
@@ -536,6 +548,7 @@ test('OIDC settings, SSO login screen, footer links, and the users list', async 
 
   // --- Users list shot: create an extra user so the list is realistic ---
   const userName = unique('jdoe').replace(/[^a-z0-9]/gi, '').toLowerCase()
+  cleanup.defer('delete the demo user', () => deleteUserApi(request, userName))
   const userRes = await request.put('/api/user', {
     // Password must satisfy strength rules (upper+lower+digit) or the create 400s.
     form: { username: userName, password: 'Password123', email: `${userName}@example.com`, storage_quota: '1000000000' },
@@ -543,7 +556,9 @@ test('OIDC settings, SSO login screen, footer links, and the users list', async 
   expect(userRes.ok(), 'create demo user').toBeTruthy()
   await gotoRouteReady(page, '/#/settings/users', ROUTE_ROOT.settingsUsers)
   await expect(page.getByRole('heading', { name: 'Users' })).toBeVisible()
-  await expect(page.getByRole('row', { name: /admin/ })).toBeVisible()
+  // By the username alone: the buttons of other rows name the administrators group.
+  const adminRow = page.getByRole('row').filter({ has: page.locator('.user-name', { hasText: /^\s*admin(\s|$)/ }) })
+  await expect(adminRow).toBeVisible()
   await expect(page.getByRole('row', { name: new RegExp(userName) })).toBeVisible()
   await page.waitForLoadState('networkidle')
   await shootViewport(page, 'users-list')
@@ -573,18 +588,6 @@ test('OIDC settings, SSO login screen, footer links, and the users list', async 
   await anon.waitForLoadState('networkidle')
   await anon.setViewportSize(VIEWPORT)
   if (UPDATE_SCREENSHOTS) await anon.screenshot({ path: shotPath('login-sso'), animations: 'disabled' })
-
-  // Cleanup the global config so a re-run / other specs see defaults.
-  await request.post('/api/app/footer_links', { form: { links: JSON.stringify([]) } }).catch(() => {})
-  // Disable OIDC again (save a disabled config).
-  await gotoRouteReady(page, '/#/settings/oidc', ROUTE_ROOT.settingsOidc)
-  await expect(page.getByRole('heading', { name: 'OIDC authentication' })).toBeVisible()
-  const enabledToggle = page.locator('#oidc-enabled')
-  // If it's on, click to turn off.
-  if (await page.locator('#oidc-issuer').count()) {
-    await enabledToggle.click()
-  }
-  await page.getByRole('button', { name: 'Save', exact: true }).click().catch(() => {})
 })
 
 // ============================================================================
