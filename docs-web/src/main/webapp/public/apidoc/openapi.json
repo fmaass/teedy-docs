@@ -2570,7 +2570,36 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "description": "Group ID. The seeded administrators group keeps the ID administrators when it is renamed"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "parent": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Name of the group this one sits inside"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2612,6 +2641,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "400": {
+            "description": "LastAdministratorError when the change would leave no enabled administrator. Administrators are counted as sign-in counts them: by the account's own role or by a group it belongs to, directly or because its group sits inside another; disabled accounts, the guest account and any other account named exactly guest do not count; GuestAdministratorError when the change would give the guest account the administrator right, by putting it in a group that gives the right or by moving a group that holds it into one"
           }
         }
       },
@@ -2634,6 +2666,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "400": {
+            "description": "LastAdministratorError when the change would leave no enabled administrator. Administrators are counted as sign-in counts them: by the account's own role or by a group it belongs to, directly or because its group sits inside another; disabled accounts, the guest account and any other account named exactly guest do not count"
           }
         }
       },
@@ -2661,6 +2696,14 @@
                 "properties": {
                   "username": {
                     "type": "string"
+                  },
+                  "group_id": {
+                    "type": "string",
+                    "description": "Optional. The id the caller expects the group to have"
+                  },
+                  "user_id": {
+                    "type": "string",
+                    "description": "Optional. The id the caller expects the user to have"
                   }
                 }
               }
@@ -2670,6 +2713,9 @@
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "400": {
+            "description": "StaleTargetError when group_id or user_id is given and the name now belongs to another group or user, because it was renamed, or deleted and made again, since the caller read it. GuestAdministratorError when the change would give the guest account the administrator right, by putting it in a group that gives the right or by moving a group that holds it into one"
           }
         }
       },
@@ -2691,7 +2737,36 @@
         ],
         "responses": {
           "200": {
-            "description": "Success"
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "parent": {
+                      "type": "string"
+                    },
+                    "members": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Usernames of the members"
+                    },
+                    "member_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "User IDs of the members, in the order of members"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -2718,12 +2793,82 @@
             "required": true,
             "schema": {
               "type": "string"
+            },
+            "description": "Username. Any name without a slash, including directory names outside the local registration pattern; percent-encode reserved characters. A name such as \".\" or \"..\" does not survive in a URL path; remove such a member through /group/{groupName}/member/{userId}"
+          },
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": false,
+            "description": "Optional. The id the caller expects the group to have",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "description": "Optional. The id the caller expects the user to have",
+            "schema": {
+              "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
             "description": "Success"
+          },
+          "400": {
+            "description": "StaleTargetError when group_id or user_id is given and the name now belongs to another group or user, because it was renamed, or deleted and made again, since the caller read it. LastAdministratorError when the change would leave no enabled administrator. Administrators are counted as sign-in counts them: by the account's own role or by a group it belongs to, directly or because its group sits inside another; disabled accounts, the guest account and any other account named exactly guest do not count"
+          }
+        }
+      }
+    },
+    "/group/{groupName}/member/{userId}": {
+      "delete": {
+        "tags": [
+          "group"
+        ],
+        "summary": "Remove a user named by id from a group",
+        "operationId": "delete_group_groupName_member_userId",
+        "parameters": [
+          {
+            "name": "groupName",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "User ID, which never changes; works for every username",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": false,
+            "description": "Optional. The id the caller expects the group to have",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "StaleTargetError when group_id is given and the group name now belongs to another group. LastAdministratorError when the change would leave no enabled administrator. Administrators are counted as sign-in counts them: by the account's own role or by a group it belongs to, directly or because its group sits inside another; disabled accounts, the guest account and any other account named exactly guest do not count"
+          },
+          "404": {
+            "description": "No active user has this id, or no group has this name"
           }
         }
       }
@@ -4651,6 +4796,9 @@
           },
           "403": {
             "description": "Not authenticated, or the caller does not have the ADMIN base function; a device token never has it"
+          },
+          "400": {
+            "description": "LastAdministratorError when the change would leave no enabled administrator. Administrators are counted as sign-in counts them: by the account's own role or by a group it belongs to, directly or because its group sits inside another; disabled accounts, the guest account and any other account named exactly guest do not count. Only a change to disabled is checked"
           }
         }
       },
@@ -4684,7 +4832,7 @@
             "description": "Success"
           },
           "400": {
-            "description": "ReassignRequired when the departing user still owns documents or tags and no target was supplied; ValidationError when the supplied target is empty, inactive, unknown, or is the departing user itself; UserNotFound when no active user has this username; ForbiddenError when the target of the deletion is the guest user or an administrator"
+            "description": "ReassignRequired when the departing user still owns documents or tags and no target was supplied; ValidationError when the supplied target is empty, inactive, unknown, or is the departing user itself; UserNotFound when no active user has this username; ForbiddenError when the target of the deletion is the guest user, named in any letter case, or an administrator; LastAdministratorError when the change would leave no enabled administrator. Administrators are counted as sign-in counts them: by the account's own role or by a group it belongs to, directly or because its group sits inside another; disabled accounts, the guest account and any other account named exactly guest do not count"
           },
           "403": {
             "description": "Not authenticated, or the caller does not have the ADMIN base function; a device token never has it"
@@ -4743,7 +4891,7 @@
                     },
                     "requires_reassign": {
                       "type": "boolean",
-                      "description": "True when deleting this user requires a reassignment target because they still own active documents or tags; present for admin callers only (#180)"
+                      "description": "True when deleting this user requires a reassignment target because they still own active documents or tags; present for admin callers only (#180); never sent to a device token"
                     }
                   }
                 }
@@ -4911,14 +5059,26 @@
                             "format": "int64"
                           },
                           "admin": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "True if the user's own role holds the administrator right; a right through a group is in admin_effective"
                           },
                           "disabled": {
                             "type": "boolean"
                           },
                           "requires_reassign": {
                             "type": "boolean",
-                            "description": "True when deleting this user requires a reassignment target because they still own active documents or tags; present for admin callers only (#180)"
+                            "description": "True when deleting this user requires a reassignment target because they still own active documents or tags; present for admin callers only (#180); never sent to a device token"
+                          },
+                          "admin_effective": {
+                            "type": "boolean",
+                            "description": "True if the user holds the administrator right once signed in, by the own role or through a group, counted as sign-in counts it; always false for the guest account; present for admin callers only, never for a device token"
+                          },
+                          "admin_groups": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Names of the user's own groups that give the administrator right, either themselves or because they sit inside a group that does; present for admin callers only, never for a device token"
                           }
                         }
                       }

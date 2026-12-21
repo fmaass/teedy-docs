@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { listUsers, createUser, updateUser, deleteUser, disableUserTotp, type UserListItem } from '../../api/user'
+import { listGroups, getGroup, addGroupMember, removeGroupMemberById, ADMINISTRATORS_GROUP_ID } from '../../api/group'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import InputNumber from 'primevue/inputnumber'
@@ -14,6 +15,7 @@ import Select from 'primevue/select'
 import Message from 'primevue/message'
 import { useToast } from 'primevue/usetoast'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
+import { useOwnRightsRecheck } from '../../composables/useOwnRightsRecheck'
 import { formatDate, formatStorage, BYTES_PER_GB } from '../../utils/formatters'
 import { apiErrorMessage } from '../../utils/apiError'
 import EmptyState from '../../components/EmptyState.vue'
@@ -30,6 +32,31 @@ const { data: usersData, isLoading: loading, isError, isFetching: usersFetching,
 })
 
 const users = computed(() => usersData.value ?? [])
+const recheckOwnRights = useOwnRightsRecheck()
+
+// The server sends who is an administrator only to an administrator. Without those fields nothing is known
+// about anybody's right, so the page shows nothing about it rather than "not an administrator".
+const administratorFieldsKnown = computed(
+  () => users.value.length > 0 && users.value.every((u) => u.admin_effective !== undefined),
+)
+
+// The seeded administrators group, found by its id because an administrator may have renamed it. The
+// same query key and shape as the Groups page, so a change made there shows here too.
+const { data: groupsData } = useQuery({
+  queryKey: ['groups'],
+  queryFn: () => listGroups().then((r) => r.data.groups),
+})
+const administratorsGroupName = computed(
+  () => groupsData.value?.find((g) => g.id === ADMINISTRATORS_GROUP_ID)?.name ?? null,
+)
+// Who is DIRECTLY in that group: the only membership this page adds or removes. Somebody who is an
+// administrator through another group keeps that, and the page says so.
+const { data: administratorsGroupMembers } = useQuery({
+  queryKey: ['groups', 'members', administratorsGroupName],
+  // By account id: an account deleted and made again under a member's name is not a member.
+  queryFn: () => getGroup(administratorsGroupName.value!).then((r) => r.data.member_ids ?? []),
+  enabled: computed(() => administratorsGroupName.value !== null),
+})
 
 // The API stores/expects the storage quota in bytes; admins think in GB. These
 // helpers convert only at the UI boundary — the form models stay in bytes so the
@@ -207,7 +234,7 @@ async function handleDelete() {
       toast.add({
         severity: 'error',
         summary: t('ui.users.failed_delete'),
-        detail: apiErrorMessage(error),
+        detail: refusalDetail(error),
         life: 3000,
       })
     }
@@ -241,12 +268,74 @@ async function setDisabled(user: UserListItem, disabled: boolean) {
       summary: disabled ? t('ui.users.user_disabled') : t('ui.users.user_enabled'),
       life: 2000,
     })
-  } catch {
+  } catch (error: unknown) {
     toast.add({
       severity: 'error',
       summary: disabled ? t('ui.users.failed_disable_user') : t('ui.users.failed_enable_user'),
+      detail: refusalDetail(error),
       life: 3000,
     })
+  }
+}
+
+function isAdministratorsGroupMember(user: UserListItem): boolean {
+  return administratorsGroupMembers.value?.includes(user.id) ?? false
+}
+
+// The server refuses to make the guest an administrator, so the page never offers it.
+function canChangeAdministrator(user: UserListItem): boolean {
+  return administratorFieldsKnown.value
+    && administratorsGroupName.value !== null && administratorsGroupMembers.value !== undefined
+    && user.username !== GUEST_USERNAME
+}
+
+function toggleAdministrator(user: UserListItem) {
+  const group = administratorsGroupName.value
+  if (!group) return
+  const member = isAdministratorsGroupMember(user)
+  confirmDanger({
+    message: t(member ? 'ui.users.revoke_admin_message' : 'ui.users.grant_admin_message', { username: user.username, group }),
+    header: t(member ? 'ui.users.revoke_admin_title' : 'ui.users.grant_admin_title'),
+    icon: 'pi pi-key',
+    accept: () => setAdministratorsGroupMember(user, group, !member),
+  })
+}
+
+async function setAdministratorsGroupMember(user: UserListItem, group: string, member: boolean) {
+  try {
+    if (member) {
+      await addGroupMember(group, user.username, { groupId: ADMINISTRATORS_GROUP_ID, userId: user.id })
+    } else {
+      await removeGroupMemberById(group, user.id, ADMINISTRATORS_GROUP_ID)
+    }
+    toast.add({
+      severity: 'success',
+      summary: t(member ? 'ui.users.admin_granted' : 'ui.users.admin_revoked', { group }),
+      life: 2000,
+    })
+    // The person may have taken the right from themselves.
+    if (!member) await recheckOwnRights()
+  } catch (error: unknown) {
+    toast.add({ severity: 'error', summary: t('ui.users.failed_admin_change'), detail: refusalDetail(error), life: 4000 })
+  } finally {
+    // Also after a refusal: the list may have been stale, and the server's answer is the truth.
+    queryClient.invalidateQueries({ queryKey: ['users'] })
+    queryClient.invalidateQueries({ queryKey: ['groups'] })
+  }
+}
+
+// The two refusals that protect the administrator right, in the reader's language; any other one carries
+// the server's own reason.
+function refusalDetail(error: unknown): string | undefined {
+  switch (getErrorType(error)) {
+    case 'LastAdministratorError':
+      return t('ui.users.last_admin_refused')
+    case 'GuestAdministratorError':
+      return t('ui.users.guest_admin_refused')
+    case 'StaleTargetError':
+      return t('ui.users.stale_target_refused')
+    default:
+      return apiErrorMessage(error)
   }
 }
 
@@ -341,12 +430,20 @@ function canDelete(data: UserListItem): boolean {
           </span>
         </template>
       </Column>
+      <Column v-if="administratorFieldsKnown" :header="t('ui.users.administrator')">
+        <template #body="{ data }">
+          <span v-if="data.admin_effective" class="user-admin">
+            <span v-if="data.admin">{{ t('ui.users.admin_by_role') }}</span>
+            <span v-if="data.admin_groups?.length">{{ t('ui.users.admin_by_groups', { groups: data.admin_groups.join(', ') }) }}</span>
+          </span>
+        </template>
+      </Column>
       <Column :header="t('ui.users.created')">
         <template #body="{ data }">
           <span class="user-date">{{ formatDate(data.create_date) }}</span>
         </template>
       </Column>
-      <Column header="" style="width: 160px">
+      <Column header="" style="width: 200px">
         <template #body="{ data }">
           <span class="user-actions">
             <Button v-if="data.totp_enabled" icon="pi pi-shield" text rounded size="small" severity="warn" @click="confirmDisableTotp(data)" v-tooltip="t('ui.users.disable_totp_btn')" :aria-label="t('ui.users.disable_totp_btn')" />
@@ -358,6 +455,15 @@ function canDelete(data: UserListItem): boolean {
               @click="toggleDisabled(data)"
               v-tooltip="data.disabled ? t('ui.users.enable_user_btn') : t('ui.users.disable_user_btn')"
               :aria-label="data.disabled ? t('ui.users.enable_user_btn') : t('ui.users.disable_user_btn')"
+            />
+            <Button
+              v-if="canChangeAdministrator(data)"
+              :icon="isAdministratorsGroupMember(data) ? 'pi pi-user-minus' : 'pi pi-key'"
+              text rounded size="small"
+              :severity="isAdministratorsGroupMember(data) ? 'warn' : 'secondary'"
+              @click="toggleAdministrator(data)"
+              v-tooltip="isAdministratorsGroupMember(data) ? t('ui.users.revoke_admin_btn', { group: administratorsGroupName }) : t('ui.users.grant_admin_btn', { group: administratorsGroupName })"
+              :aria-label="isAdministratorsGroupMember(data) ? t('ui.users.revoke_admin_btn', { group: administratorsGroupName }) : t('ui.users.grant_admin_btn', { group: administratorsGroupName })"
             />
             <Button icon="pi pi-pencil" text rounded size="small" severity="secondary" @click="openEditDialog(data)" v-tooltip="t('edit')" :aria-label="t('edit')" />
             <Button v-if="canDelete(data)" icon="pi pi-trash" text rounded size="small" severity="danger" @click="openDeleteDialog(data)" v-tooltip="t('delete')" :aria-label="t('delete')" />
@@ -524,6 +630,12 @@ function canDelete(data: UserListItem): boolean {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.user-admin {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--teedy-font-size-sm);
 }
 
 .user-actions {

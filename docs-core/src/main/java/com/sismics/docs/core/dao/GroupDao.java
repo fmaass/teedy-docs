@@ -27,6 +27,12 @@ import java.util.*;
  */
 public class GroupDao {
     /**
+     * How many parent edges a recursive search follows from each of a person's own groups. Sign-in takes its
+     * groups from that search, so whatever explains its result must stop at the same depth.
+     */
+    public static final int MAX_PARENT_DEPTH = 10;
+
+    /**
      * Returns a group by name.
      * 
      * @param name Name
@@ -433,7 +439,7 @@ public class GroupDao {
      * @param depth Depth
      */
     private void findGroupParentHierarchy(Set<GroupDto> parentGroupDtoSet, List<GroupDto> groupDtoList, GroupDto userGroupDto, int depth) {
-        if (userGroupDto.getParentId() == null || depth == 10) { // Max depth 10 to avoid infinite loop
+        if (userGroupDto.getParentId() == null || depth == MAX_PARENT_DEPTH) { // Bounded to avoid an infinite loop
             return;
         }
         

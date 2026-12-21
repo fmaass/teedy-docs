@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import {
@@ -9,7 +9,7 @@ import {
   updateGroup,
   deleteGroup,
   addGroupMember,
-  removeGroupMember,
+  removeGroupMemberById,
   type GroupListItem,
   type GroupDetail,
 } from '../../api/group'
@@ -22,6 +22,7 @@ import DataTable from 'primevue/datatable'
 import Column from 'primevue/column'
 import { useToast } from 'primevue/usetoast'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
+import { useOwnRightsRecheck } from '../../composables/useOwnRightsRecheck'
 import EmptyState from '../../components/EmptyState.vue'
 import ErrorState from '../../components/ErrorState.vue'
 
@@ -29,6 +30,7 @@ const { t } = useI18n()
 const toast = useToast()
 const { confirmDanger } = useConfirmDanger()
 const queryClient = useQueryClient()
+const recheckOwnRights = useOwnRightsRecheck()
 
 const { data: groupsData, isLoading: loading, isError, refetch } = useQuery({
   queryKey: ['groups'],
@@ -42,7 +44,6 @@ const { data: usersData } = useQuery({
   queryFn: () => listUsers().then((r) => r.data.users),
 })
 
-const usernameOptions = computed(() => (usersData.value ?? []).map((u) => u.username))
 
 // Add group dialog
 const showAddDialog = ref(false)
@@ -64,6 +65,7 @@ async function handleAdd() {
   addLoading.value = true
   try {
     await createGroup(addForm.value.name, addForm.value.parent || undefined)
+    // A new group has no members yet, so nobody's rights change.
     queryClient.invalidateQueries({ queryKey: ['groups'] })
     showAddDialog.value = false
     toast.add({ severity: 'success', summary: t('ui.groups.group_created'), life: 2000 })
@@ -99,7 +101,7 @@ async function handleEdit() {
   editLoading.value = true
   try {
     await updateGroup(editTarget.value.name, editForm.value.name, editForm.value.parent || undefined)
-    queryClient.invalidateQueries({ queryKey: ['groups'] })
+    groupsChanged()
     showEditDialog.value = false
     toast.add({ severity: 'success', summary: t('ui.groups.group_updated'), life: 2000 })
   } catch (error: unknown) {
@@ -116,7 +118,7 @@ function confirmDelete(group: GroupListItem) {
     accept: async () => {
       try {
         await deleteGroup(group.name)
-        queryClient.invalidateQueries({ queryKey: ['groups'] })
+        groupsChanged()
         toast.add({ severity: 'success', summary: t('ui.groups.group_deleted'), life: 2000 })
       } catch (error: unknown) {
         toast.add({ severity: 'error', summary: getMutationError(error, t('ui.groups.failed_delete')), life: 3000 })
@@ -130,12 +132,21 @@ const showMembersDialog = ref(false)
 const membersTarget = ref<GroupListItem | null>(null)
 const memberDetail = ref<GroupDetail | null>(null)
 const membersLoading = ref(false)
+// The chosen account's id, so a name that now belongs to another account is never added in its place.
 const memberToAdd = ref<string | null>(null)
 const addMemberLoading = ref(false)
 
 const availableUsers = computed(() =>
-  usernameOptions.value.filter((u) => !(memberDetail.value?.members ?? []).includes(u)),
+  (usersData.value ?? [])
+    .filter((u) => !(memberDetail.value?.member_ids ?? []).includes(u.id))
+    .map((u) => ({ label: u.username, value: u.id })),
 )
+
+// After the lists are read again, a chosen account that is no longer offered (gone, or already a member)
+// is no choice at all.
+watch(availableUsers, (options) => {
+  if (memberToAdd.value && !options.some((o) => o.value === memberToAdd.value)) memberToAdd.value = null
+})
 
 async function openMembersDialog(group: GroupListItem) {
   membersTarget.value = group
@@ -159,35 +170,72 @@ async function loadMembers() {
 }
 
 async function handleAddMember() {
-  if (!membersTarget.value || !memberToAdd.value) return
+  const chosen = usersData.value?.find((u) => u.id === memberToAdd.value)
+  if (!membersTarget.value || !chosen) {
+    memberToAdd.value = null
+    return
+  }
   addMemberLoading.value = true
   try {
-    await addGroupMember(membersTarget.value.name, memberToAdd.value)
+    await addGroupMember(membersTarget.value.name, chosen.username, { groupId: membersTarget.value.id, userId: chosen.id })
+    groupsChanged()
     memberToAdd.value = null
     await loadMembers()
     toast.add({ severity: 'success', summary: t('ui.groups.member_added'), life: 2000 })
   } catch (error: unknown) {
     toast.add({ severity: 'error', summary: getMutationError(error, t('ui.groups.failed_add_member')), life: 3000 })
+    refreshAfterRefusal(error)
   } finally {
     addMemberLoading.value = false
   }
 }
 
 async function handleRemoveMember(username: string) {
-  if (!membersTarget.value) return
+  if (!membersTarget.value || !memberDetail.value) return
+  const userId = memberDetail.value.member_ids?.[memberDetail.value.members.indexOf(username)]
+  if (!userId) {
+    toast.add({ severity: 'error', summary: t('ui.groups.failed_remove_member'), life: 3000 })
+    return
+  }
   try {
-    await removeGroupMember(membersTarget.value.name, username)
+    await removeGroupMemberById(membersTarget.value.name, userId, membersTarget.value.id)
+    groupsChanged()
     await loadMembers()
     toast.add({ severity: 'success', summary: t('ui.groups.member_removed'), life: 2000 })
   } catch (error: unknown) {
     toast.add({ severity: 'error', summary: getMutationError(error, t('ui.groups.failed_remove_member')), life: 3000 })
+    refreshAfterRefusal(error)
   }
 }
 
+// The group or the account changed since the dialog read them: show what the server has now.
+function refreshAfterRefusal(error: unknown) {
+  if (errorType(error) !== 'StaleTargetError') return
+  groupsChanged()
+  void loadMembers()
+}
+
+// Users shows who is an administrator and through which group, and which members the administrators group
+// has. A membership, a move, a rename or a deletion here changes those, so its cached lists are outdated;
+// the ['groups'] key covers the member list Users keeps under it.
+function groupsChanged() {
+  queryClient.invalidateQueries({ queryKey: ['groups'] })
+  queryClient.invalidateQueries({ queryKey: ['users'] })
+  // A removal, a move or a deletion can take the right from the person making it.
+  void recheckOwnRights()
+}
+
+function errorType(error: unknown): string | undefined {
+  return (error as { response?: { data?: { type?: string } } })?.response?.data?.type
+}
+
 function getMutationError(error: unknown, fallback: string): string {
-  const type = (error as { response?: { data?: { type?: string } } })?.response?.data?.type
+  const type = errorType(error)
   if (type === 'GroupAlreadyExists') return t('ui.groups.name_taken')
   if (type === 'ParentGroupNotFound') return t('ui.groups.parent_not_found')
+  if (type === 'LastAdministratorError') return t('ui.users.last_admin_refused')
+  if (type === 'GuestAdministratorError') return t('ui.users.guest_admin_refused')
+  if (type === 'StaleTargetError') return t('ui.users.stale_target_refused')
   return fallback
 }
 </script>
@@ -275,7 +323,7 @@ function getMutationError(error: unknown, fallback: string): string {
     <!-- Manage members dialog -->
     <Dialog v-model:visible="showMembersDialog" :header="t('ui.groups.members_of', { name: membersTarget?.name })" :style="{ width: '440px' }" modal>
       <div class="members-add">
-        <Select v-model="memberToAdd" :options="availableUsers" :placeholder="t('ui.groups.select_user')" filter class="w-full" :aria-label="t('ui.groups.select_user')" />
+        <Select v-model="memberToAdd" :options="availableUsers" optionLabel="label" optionValue="value" :placeholder="t('ui.groups.select_user')" filter class="w-full" :aria-label="t('ui.groups.select_user')" />
         <Button :label="t('ui.groups.add_member')" icon="pi pi-plus" size="small" :loading="addMemberLoading" :disabled="!memberToAdd" @click="handleAddMember" />
       </div>
 

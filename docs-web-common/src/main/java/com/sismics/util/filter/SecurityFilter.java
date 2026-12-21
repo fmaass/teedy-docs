@@ -1,14 +1,10 @@
 package com.sismics.util.filter;
 
-import com.google.common.collect.Sets;
 import com.sismics.docs.core.constant.AuditLogType;
 import com.sismics.docs.core.dao.AuditLogDao;
-import com.sismics.docs.core.dao.GroupDao;
-import com.sismics.docs.core.dao.RoleBaseFunctionDao;
-import com.sismics.docs.core.dao.criteria.GroupCriteria;
-import com.sismics.docs.core.dao.dto.GroupDto;
 import com.sismics.docs.core.model.jpa.AuditLog;
 import com.sismics.docs.core.model.jpa.User;
+import com.sismics.docs.core.util.EffectiveRightsUtil;
 import com.sismics.docs.core.util.TransactionUtil;
 import com.sismics.security.AnonymousPrincipal;
 import com.sismics.security.UserPrincipal;
@@ -23,9 +19,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.time.ZoneId;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 import com.sismics.docs.core.constant.Constants;
 
@@ -182,26 +175,10 @@ public abstract class SecurityFilter implements Filter {
     private void injectAuthenticatedUser(HttpServletRequest request, User user) {
         UserPrincipal userPrincipal = new UserPrincipal(user.getId(), user.getUsername());
 
-        // Add groups
-        GroupDao groupDao = new GroupDao();
-        Set<String> groupRoleIdSet = new HashSet<>();
-        List<GroupDto> groupDtoList = groupDao.findByCriteria(new GroupCriteria()
-                .setUserId(user.getId())
-                .setRecursive(true), null);
-        Set<String> groupIdSet = Sets.newHashSet();
-        for (GroupDto groupDto : groupDtoList) {
-            groupIdSet.add(groupDto.getId());
-            if (groupDto.getRoleId() != null) {
-                groupRoleIdSet.add(groupDto.getRoleId());
-            }
-        }
-        userPrincipal.setGroupIdSet(groupIdSet);
-
-        // Add base functions
-        groupRoleIdSet.add(user.getRoleId());
-        RoleBaseFunctionDao userBaseFunction = new RoleBaseFunctionDao();
-        Set<String> baseFunctionSet = userBaseFunction.findByRoleId(groupRoleIdSet);
-        userPrincipal.setBaseFunctionSet(baseFunctionSet);
+        // Groups and base functions, by the one rule the last-administrator check counts with as well
+        EffectiveRightsUtil.EffectiveRights rights = EffectiveRightsUtil.resolve(user.getId(), user.getRoleId());
+        userPrincipal.setGroupIdSet(rights.groupIds());
+        userPrincipal.setBaseFunctionSet(rights.baseFunctions());
 
         // Add email
         userPrincipal.setEmail(user.getEmail());

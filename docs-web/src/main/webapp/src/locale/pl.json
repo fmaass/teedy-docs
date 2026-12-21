@@ -658,7 +658,22 @@
       "disable_hint": "Wyłączenie zachowuje dokumenty użytkownika (usuwanie przenosi je do kosza). Jest to miękka blokada przy każdym żądaniu: ponowne włączenie przywraca stare sesje i klucze API.",
       "storage_quota": "Limit pamięci (GB)",
       "storage_quota_unit": "GB",
-      "storage_quota_hint": "Maksymalna pamięć dla tego konta ({human})."
+      "storage_quota_hint": "Maksymalna pamięć dla tego konta ({human}).",
+      "administrator": "Administrator",
+      "admin_by_role": "Przez własną rolę",
+      "admin_by_groups": "Przez grupę: {groups}",
+      "grant_admin_btn": "Nadaj uprawnienia administratora (grupa {group})",
+      "revoke_admin_btn": "Usuń z grupy {group}",
+      "grant_admin_title": "Nadaj uprawnienia administratora",
+      "grant_admin_message": "Dodać „{username}” do grupy {group}? Jej członkowie są administratorami: mogą zmienić każde ustawienie i każde konto.",
+      "revoke_admin_title": "Usuń z administratorów",
+      "revoke_admin_message": "Usunąć „{username}” z grupy {group}? Pozostanie administratorem, jeśli własna rola lub inna grupa daje mu to prawo.",
+      "admin_granted": "Dodano do grupy {group}",
+      "admin_revoked": "Usunięto z grupy {group}",
+      "failed_admin_change": "Nie udało się zmienić członkostwa w grupie",
+      "last_admin_refused": "Nie zostałby nikt, kto może zalogować się jako administrator.",
+      "guest_admin_refused": "Konto gościa nie może być administratorem.",
+      "stale_target_refused": "Grupa lub użytkownik zmienili się od wczytania listy. Lista została wczytana ponownie."
     },
     "groups": {
       "title": "Grupy",

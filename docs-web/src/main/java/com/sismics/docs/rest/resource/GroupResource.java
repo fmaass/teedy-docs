@@ -2,6 +2,7 @@ package com.sismics.docs.rest.resource;
 
 import com.google.common.base.Strings;
 import com.google.common.collect.Sets;
+import com.sismics.docs.core.constant.Constants;
 import com.sismics.docs.core.dao.GroupDao;
 import com.sismics.docs.core.dao.RoleBaseFunctionDao;
 import com.sismics.docs.core.dao.UserDao;
@@ -13,6 +14,7 @@ import com.sismics.docs.core.exception.InactiveGroupException;
 import com.sismics.docs.core.model.jpa.Group;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.model.jpa.UserGroup;
+import com.sismics.docs.core.util.EffectiveRightsUtil;
 import com.sismics.docs.core.util.PrincipalDeletionUtil;
 import com.sismics.docs.core.util.RouteModelStepUtil;
 import com.sismics.docs.core.util.jpa.SortCriteria;
@@ -29,6 +31,7 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Response;
 import java.text.MessageFormat;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -110,6 +113,8 @@ public class GroupResource extends BaseResource {
      * @apiError (client) GroupAlreadyExists This group already exists
      * @apiError (client) ParentGroupNotFound Parent group not found
      * @apiError (client) NotFound Group not found
+     * @apiError (client) LastAdministratorError The change would leave no enabled administrator
+     * @apiError (client) GuestAdministratorError The change would give the guest account the administrator right
      * @apiPermission admin
      * @apiVersion 1.5.0
      *
@@ -174,12 +179,20 @@ public class GroupResource extends BaseResource {
             throw new ClientException("ValidationError", e.getMessage());
         }
 
+        // Moving a group moves the rights of everybody in it, the guest's included.
+        boolean moved = !Objects.equals(group.getParentId(), parentId);
+        Set<String> guestAdministratorGroups = moved ? guestAdministratorGroups() : Set.of();
+
         // Update the group FIRST, then apply the repair: applying re-syncs the derived
         // T_ROUTE_MODEL_TARGET index from the repaired blob, whose new group name only resolves once
         // the rename is visible to this transaction.
         groupDao.update(group.setName(name)
                 .setParentId(parentId), principal.getId());
         RouteModelStepUtil.applyGroupRenameRepair(repairPlan);
+        if (moved) {
+            requireEnabledAdministrator(null);
+            refuseNewGuestAdministratorPath(guestAdministratorGroups);
+        }
 
         // Return OK plus the warning payload naming any route models that referenced this group.
         JsonObjectBuilder response = Json.createObjectBuilder()
@@ -198,6 +211,7 @@ public class GroupResource extends BaseResource {
      * @apiSuccess {String} status Status OK
      * @apiError (client) ForbiddenError Access denied
      * @apiError (client) NotFound Group not found
+     * @apiError (client) LastAdministratorError The change would leave no enabled administrator
      * @apiPermission admin
      * @apiVersion 1.5.0
      *
@@ -258,8 +272,9 @@ public class GroupResource extends BaseResource {
         List<String> affectedRouteModels = PrincipalDeletionUtil.findAffectedRouteModelNames(group.getId());
         PrincipalDeletionUtil.cancelRoutesTargetingPrincipal(group.getId(), principal.getId());
 
-        // Delete the group
+        // Delete the group. Its members, and the members of the groups inside it, lose what it gave them.
         groupDao.delete(group.getId(), principal.getId());
+        requireEnabledAdministrator(null);
 
         // Return OK plus a warning payload naming any route models that referenced this group.
         JsonObjectBuilder response = Json.createObjectBuilder()
@@ -276,21 +291,29 @@ public class GroupResource extends BaseResource {
      * @apiGroup Group
      * @apiParam {String} name Group name
      * @apiParam {String} username Username
+     * @apiParam {String} [group_id] Id the caller expects the group to have
+     * @apiParam {String} [user_id] Id the caller expects the user to have
      * @apiSuccess {String} status Status OK
      * @apiError (client) ForbiddenError Access denied
      * @apiError (client) ValidationError Validation error
      * @apiError (client) NotFound Group or user not found
+     * @apiError (client) StaleTargetError The group or the user now has another id than the one expected
+     * @apiError (client) GuestAdministratorError The change would give the guest account the administrator right
      * @apiPermission admin
      * @apiVersion 1.5.0
      *
      * @param groupName Group name
      * @param username Username
+     * @param groupId Expected group ID (optional)
+     * @param userId Expected user ID (optional)
      * @return Response
      */
     @PUT
     @Path("{groupName: [a-zA-Z0-9_]+}")
     public Response addMember(@PathParam("groupName") String groupName,
-            @FormParam("username") String username) {
+            @FormParam("username") String username,
+            @FormParam("group_id") String groupId,
+            @FormParam("user_id") String userId) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -313,6 +336,8 @@ public class GroupResource extends BaseResource {
         if (user == null) {
             throw new NotFoundException();
         }
+        refuseStaleTarget(groupId, group.getId());
+        refuseStaleTarget(userId, user.getId());
         
         // Avoid duplicates -- FAST PATH ONLY. This unlocked read cannot serialize anything (#190): two
         // concurrent adds of the same pair both see "not a member" and both proceed. The authoritative
@@ -327,6 +352,9 @@ public class GroupResource extends BaseResource {
         }
 
         if (!found) {
+            boolean guest = Constants.GUEST_USER_ID.equals(user.getId());
+            Set<String> guestAdministratorGroups = guest ? guestAdministratorGroups() : Set.of();
+
             // Add the membership
             UserGroup userGroup = new UserGroup();
             userGroup.setGroupId(group.getId());
@@ -337,6 +365,9 @@ public class GroupResource extends BaseResource {
                 // The group was deleted between the read above and the membership lock. Same outcome as
                 // the non-racy path: the already-declared "group not found" error, not a 500.
                 throw new NotFoundException();
+            }
+            if (guest) {
+                refuseNewGuestAdministratorPath(guestAdministratorGroups);
             }
         }
 
@@ -354,21 +385,32 @@ public class GroupResource extends BaseResource {
      * @apiGroup Group
      * @apiParam {String} name Group name
      * @apiParam {String} username Username
+     * @apiParam {String} [group_id] Id the caller expects the group to have
+     * @apiParam {String} [user_id] Id the caller expects the user to have
      * @apiSuccess {String} status Status OK
      * @apiError (client) ForbiddenError Access denied
      * @apiError (client) ValidationError Validation error
      * @apiError (client) NotFound Group or user not found
+     * @apiError (client) StaleTargetError The group or the user now has another id than the one expected
+     * @apiError (client) LastAdministratorError The change would leave no enabled administrator
      * @apiPermission admin
      * @apiVersion 1.5.0
      *
      * @param groupName Group name
      * @param username Username
+     * @param groupId Expected group ID (optional)
+     * @param userId Expected user ID (optional)
      * @return Response
      */
     @DELETE
-    @Path("{groupName: [a-zA-Z0-9_]+}/{username: [a-zA-Z0-9_@.-]+}")
+    // Any name but a slash: directory sign-in stores names outside the local registration pattern, and the
+    // form-based add takes them, so the removal must take them as well. Names such as "." are dropped from a
+    // URL before it arrives; removeMemberById takes the account by its id instead.
+    @Path("{groupName: [a-zA-Z0-9_]+}/{username: [^/]+}")
     public Response removeMember(@PathParam("groupName") String groupName,
-            @PathParam("username") String username) {
+            @PathParam("username") String username,
+            @QueryParam("group_id") String groupId,
+            @QueryParam("user_id") String userId) {
         if (!authenticate()) {
             throw new ForbiddenClientException();
         }
@@ -391,9 +433,12 @@ public class GroupResource extends BaseResource {
         if (user == null) {
             throw new NotFoundException();
         }
+        refuseStaleTarget(groupId, group.getId());
+        refuseStaleTarget(userId, user.getId());
         
         // Remove the membership
         groupDao.removeMember(group.getId(), user.getId());
+        requireEnabledAdministrator(null);
         
         // Always return OK
         JsonObjectBuilder response = Json.createObjectBuilder()
@@ -401,6 +446,46 @@ public class GroupResource extends BaseResource {
         return Response.ok().entity(response.build()).build();
     }
     
+    /**
+     * Remove a user, named by id, from a group.
+     *
+     * @api {delete} /group/:name/member/:id Remove a user named by id from a group
+     * @apiName DeleteGroupMemberById
+     * @apiGroup Group
+     * @apiParam {String} name Group name
+     * @apiParam {String} id User ID
+     * @apiParam {String} [group_id] Id the caller expects the group to have
+     * @apiSuccess {String} status Status OK
+     * @apiError (client) ForbiddenError Access denied
+     * @apiError (client) ValidationError Validation error
+     * @apiError (client) NotFound Group or user not found
+     * @apiError (client) StaleTargetError The group now has another id than the one expected
+     * @apiError (client) LastAdministratorError The change would leave no enabled administrator
+     * @apiPermission admin
+     * @apiVersion 3.9.0
+     *
+     * @param groupName Group name
+     * @param userId User ID
+     * @param groupId Expected group ID (optional)
+     * @return Response
+     */
+    @DELETE
+    @Path("{groupName: [a-zA-Z0-9_]+}/member/{userId: [a-zA-Z0-9_-]+}")
+    public Response removeMemberById(@PathParam("groupName") String groupName,
+            @PathParam("userId") String userId,
+            @QueryParam("group_id") String groupId) {
+        if (!authenticate()) {
+            throw new ForbiddenClientException();
+        }
+        checkBaseFunction(BaseFunction.ADMIN);
+
+        String username = EffectiveRightsUtil.activeUsername(userId);
+        if (username == null) {
+            throw new NotFoundException();
+        }
+        return removeMember(groupName, username, groupId, userId);
+    }
+
     /**
      * Returns all active groups.
      *
@@ -410,6 +495,7 @@ public class GroupResource extends BaseResource {
      * @apiParam {Number} sort_column Column index to sort on
      * @apiParam {Boolean} asc If true, sort in ascending order
      * @apiSuccess {Object[]} groups List of groups
+     * @apiSuccess {String} groups.id ID. The seeded administrators group keeps the ID administrators when renamed
      * @apiSuccess {String} groups.name Name
      * @apiSuccess {String} groups.parent Parent name
      * @apiError (client) ForbiddenError Access denied
@@ -435,6 +521,7 @@ public class GroupResource extends BaseResource {
         List<GroupDto> groupDtoList = groupDao.findByCriteria(new GroupCriteria(), sortCriteria);
         for (GroupDto groupDto : groupDtoList) {
             groups.add(Json.createObjectBuilder()
+                    .add("id", groupDto.getId())
                     .add("name", groupDto.getName())
                     .add("parent", JsonUtil.nullable(groupDto.getParentName())));
         }
@@ -454,6 +541,7 @@ public class GroupResource extends BaseResource {
      * @apiSuccess {String} name Group name
      * @apiSuccess {String} parent Parent name
      * @apiSuccess {String[]} members List of members
+     * @apiSuccess {String[]} member_ids IDs of the members, in the same order
      * @apiError (client) ForbiddenError Access denied
      * @apiError (client) NotFound Group not found
      * @apiPermission user
@@ -490,10 +578,13 @@ public class GroupResource extends BaseResource {
         JsonArrayBuilder members = Json.createArrayBuilder();
         UserDao userDao = new UserDao();
         List<UserDto> userDtoList = userDao.findByCriteria(new UserCriteria().setGroupId(group.getId()), new SortCriteria(1, true));
+        JsonArrayBuilder memberIds = Json.createArrayBuilder();
         for (UserDto userDto : userDtoList) {
             members.add(userDto.getUsername());
+            memberIds.add(userDto.getId());
         }
         response.add("members", members);
+        response.add("member_ids", memberIds);
         
         return Response.ok().entity(response.build()).build();
     }

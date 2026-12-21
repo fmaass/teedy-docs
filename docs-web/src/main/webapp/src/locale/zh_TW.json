@@ -658,7 +658,22 @@
       "disable_hint": "停用會保留使用者的文件（刪除則會移至垃圾桶）。這是一種依每次請求的軟性封鎖：重新啟用會復原原有的工作階段和 API 金鑰。",
       "storage_quota": "儲存空間配額 (GB)",
       "storage_quota_unit": "GB",
-      "storage_quota_hint": "此帳號的儲存空間上限（{human}）。"
+      "storage_quota_hint": "此帳號的儲存空間上限（{human}）。",
+      "administrator": "管理員",
+      "admin_by_role": "透過自身角色",
+      "admin_by_groups": "透過群組：{groups}",
+      "grant_admin_btn": "設為管理員（群組 {group}）",
+      "revoke_admin_btn": "從群組 {group} 移除",
+      "grant_admin_title": "設為管理員",
+      "grant_admin_message": "將「{username}」加入群組 {group}？其成員都是管理員：可以變更所有設定與所有帳戶。",
+      "revoke_admin_title": "從管理員中移除",
+      "revoke_admin_message": "將「{username}」從群組 {group} 移除？如果其自身角色或其他群組授予此權限，此人仍是管理員。",
+      "admin_granted": "已加入群組 {group}",
+      "admin_revoked": "已從群組 {group} 移除",
+      "failed_admin_change": "無法變更群組成員資格",
+      "last_admin_refused": "將沒有任何人能以管理員身分登入。",
+      "guest_admin_refused": "訪客帳戶不能成為管理員。",
+      "stale_target_refused": "自清單載入以來，該群組或使用者已變更。清單已重新載入。"
     },
     "groups": {
       "title": "群組",

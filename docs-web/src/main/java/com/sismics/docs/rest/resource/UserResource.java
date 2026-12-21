@@ -18,6 +18,7 @@ import com.sismics.docs.core.model.context.AppContext;
 import com.sismics.docs.core.model.jpa.*;
 import com.sismics.docs.core.util.ConfigUtil;
 import com.sismics.docs.core.util.CredentialLifecycleUtil;
+import com.sismics.docs.core.util.EffectiveRightsUtil;
 import com.sismics.docs.core.util.authentication.AuthenticationUtil;
 import com.sismics.docs.core.util.PasswordRecoveryUtil;
 import com.sismics.docs.core.util.PrincipalDeletionUtil;
@@ -337,6 +338,7 @@ public class UserResource extends BaseResource {
      * @apiError (client) ForbiddenError Access denied
      * @apiError (client) ValidationError Validation error
      * @apiError (client) UserNotFound User not found
+     * @apiError (client) LastAdministratorError The change would leave no enabled administrator
      * @apiPermission admin
      * @apiVersion 1.5.0
      *
@@ -388,7 +390,8 @@ public class UserResource extends BaseResource {
             // Cannot disable the admin user or the guest user
             RoleBaseFunctionDao userBaseFuction = new RoleBaseFunctionDao();
             Set<String> baseFunctionSet = userBaseFuction.findByRoleId(Sets.newHashSet(user.getRoleId()));
-            if (Constants.GUEST_USER_ID.equals(username) || baseFunctionSet.contains(BaseFunction.ADMIN.name())) {
+            // The account the name resolved to: on a case-insensitive database "GUEST" finds the guest as well.
+            if (Constants.GUEST_USER_ID.equals(user.getId()) || baseFunctionSet.contains(BaseFunction.ADMIN.name())) {
                 disabled = false;
             }
 
@@ -412,6 +415,10 @@ public class UserResource extends BaseResource {
             } else if (!disabled && currentlyDisabled) {
                 // Emptying the disabled date (a re-enable does NOT bump, per #110)
                 lockedUser.setDisableDate(null);
+            }
+            // The rule above protects an administrator by role only; one by group is protected here.
+            if (disableTransition) {
+                requireEnabledAdministrator(null);
             }
         }
 
@@ -510,8 +517,12 @@ public class UserResource extends BaseResource {
         User user = null;
         if (Constants.GUEST_USER_ID.equals(username)) {
             if (ConfigUtil.getConfigBooleanValue(ConfigType.GUEST_LOGIN)) {
-                // Login as guest
+                // Login as guest: only the seeded guest account. An account that took the name after it was
+                // deleted is somebody else, so sign-in fails instead.
                 user = userDao.getActiveByUsername(Constants.GUEST_USER_ID);
+                if (user != null && !Constants.GUEST_USER_ID.equals(user.getId())) {
+                    user = null;
+                }
             }
         } else {
             // Login as a normal user
@@ -789,6 +800,7 @@ public class UserResource extends BaseResource {
      * @apiError (client) UserNotFound The user does not exist
      * @apiError (client) ReassignRequired The departing user still owns documents or tags, so a reassignment target must be supplied
      * @apiError (client) ValidationError The supplied reassignment target is inactive or the departing user itself
+     * @apiError (client) LastAdministratorError The change would leave no enabled administrator
      * @apiPermission admin
      * @apiVersion 1.5.0
      *
@@ -805,8 +817,9 @@ public class UserResource extends BaseResource {
         }
         checkBaseFunction(BaseFunction.ADMIN);
 
-        // Cannot delete the guest user
-        if (Constants.GUEST_USER_ID.equals(username)) {
+        // Cannot delete the guest user. The name is compared here without case, before the lookup, because
+        // whether a lookup of "GUEST" finds the guest depends on the database's comparison of names.
+        if (Constants.GUEST_USER_ID.equalsIgnoreCase(username)) {
             throw new ClientException("ForbiddenError", "The guest user cannot be deleted");
         }
 
@@ -817,12 +830,19 @@ public class UserResource extends BaseResource {
             throw new ClientException("UserNotFound", "The user does not exist");
         }
 
+        // Nor under any other name that finds it
+        if (Constants.GUEST_USER_ID.equals(user.getId())) {
+            throw new ClientException("ForbiddenError", "The guest user cannot be deleted");
+        }
+
         // Ensure that the admin user is not deleted
         RoleBaseFunctionDao roleBaseFunctionDao = new RoleBaseFunctionDao();
         Set<String> baseFunctionSet = roleBaseFunctionDao.findByRoleId(Sets.newHashSet(user.getRoleId()));
         if (baseFunctionSet.contains(BaseFunction.ADMIN.name())) {
             throw new ClientException("ForbiddenError", "The admin user cannot be deleted");
         }
+        // The rule above protects an administrator by role only; one by group is protected here.
+        requireEnabledAdministrator(user.getId());
 
         // #180: the reassignment target is OPTIONAL. "Not supplied" means the query parameter is
         // ABSENT (null) — an explicitly EMPTY or blank value is a supplied-but-invalid target and
@@ -1180,7 +1200,8 @@ public class UserResource extends BaseResource {
         // #180: whether deleting this user would require a reassignment target. Only an admin can delete
         // a user, so the flag — which discloses that the account still owns content — is emitted for
         // admin callers only; any other caller sees the response unchanged.
-        if (hasBaseFunction(BaseFunction.ADMIN)) {
+        // A device token never acts as an administrator, so it does not see what only one may.
+        if (hasBaseFunction(BaseFunction.ADMIN) && !isDeviceTokenRequest()) {
             response.add("requires_reassign", CredentialLifecycleUtil.requiresReassignment(user.getId()));
         }
         return Response.ok().entity(response.build()).build();
@@ -1205,6 +1226,8 @@ public class UserResource extends BaseResource {
      * @apiSuccess {Number} users.create_date Create date (timestamp)
      * @apiSuccess {Number} users.disabled True if the user is disabled
      * @apiSuccess {Boolean} users.requires_reassign True if deleting this user requires a reassignment target (admin callers only)
+     * @apiSuccess {Boolean} users.admin_effective True if the user holds the administrator right once signed in, by role or group (admin callers only)
+     * @apiSuccess {String[]} users.admin_groups The user's own groups that give the administrator right (admin callers only)
      * @apiError (client) ForbiddenError Access denied
      * @apiPermission user
      * @apiVersion 1.5.0
@@ -1256,7 +1279,8 @@ public class UserResource extends BaseResource {
         // user, so the flag — which discloses that an account still owns content — is computed and
         // emitted for admin callers only; a non-admin caller gets the response unchanged and pays
         // nothing for it. A client that does not see the flag must assume a target is required.
-        boolean adminCaller = hasBaseFunction(BaseFunction.ADMIN);
+        // A device token never acts as an administrator, so it does not see what only one may.
+        boolean adminCaller = hasBaseFunction(BaseFunction.ADMIN) && !isDeviceTokenRequest();
         Set<String> userIdsRequiringReassign = adminCaller
                 ? CredentialLifecycleUtil.findUserIdsRequiringReassignment(
                         userDtoList.stream().map(UserDto::getId).collect(Collectors.toSet()))
@@ -1276,6 +1300,16 @@ public class UserResource extends BaseResource {
                     .add("disabled", userDto.getDisableTimestamp() != null);
             if (adminCaller) {
                 userBuilder.add("requires_reassign", userIdsRequiringReassign.contains(userDto.getId()));
+                // `admin` above is the account's own role only. Whether it holds the right once signed in,
+                // and through which of its groups, is worked out by the rule sign-in itself uses.
+                EffectiveRightsUtil.EffectiveRights rights =
+                        EffectiveRightsUtil.resolve(userDto.getId(), userDto.getRoleId());
+                JsonArrayBuilder adminGroups = Json.createArrayBuilder();
+                for (String adminGroupName : EffectiveRightsUtil.administratorGroupNames(userDto.getId(), rights)) {
+                    adminGroups.add(adminGroupName);
+                }
+                userBuilder.add("admin_effective", rights.isAdministrator())
+                        .add("admin_groups", adminGroups);
             }
             users.add(userBuilder);
         }

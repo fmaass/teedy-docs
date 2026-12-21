@@ -19,7 +19,7 @@ import {
   updateGroup,
   deleteGroup,
   addGroupMember,
-  removeGroupMember,
+  removeGroupMemberById,
 } from './group'
 
 function bodyOf(call: unknown[]): Record<string, string> {
@@ -78,14 +78,14 @@ describe('group api client', () => {
     expect(mock.delete).toHaveBeenCalledWith('/group/editors')
   })
 
-  it('addGroupMember PUTs /group/:name with username', () => {
-    addGroupMember('editors', 'alice')
+  it('addGroupMember PUTs /group/:name with the username and the group and account the page showed', () => {
+    addGroupMember('editors', 'alice', { groupId: 'g1', userId: 'u1' })
     expect(mock.put.mock.calls[0][0]).toBe('/group/editors')
-    expect(bodyOf(mock.put.mock.calls[0])).toEqual({ username: 'alice' })
+    expect(bodyOf(mock.put.mock.calls[0])).toEqual({ username: 'alice', group_id: 'g1', user_id: 'u1' })
   })
 
-  it('removeGroupMember DELETEs /group/:name/:username', () => {
-    removeGroupMember('editors', 'alice')
-    expect(mock.delete).toHaveBeenCalledWith('/group/editors/alice')
+  it('removeGroupMemberById DELETEs /group/:name/member/:userId with the group id the page showed', () => {
+    removeGroupMemberById('editors', 'u1', 'g1')
+    expect(mock.delete).toHaveBeenCalledWith('/group/editors/member/u1', { params: { group_id: 'g1' } })
   })
 })

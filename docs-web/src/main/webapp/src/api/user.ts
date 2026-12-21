@@ -49,6 +49,10 @@ export interface UserListItem {
   // documents or tags. Sent to admin callers only (they are the only ones who may delete a user), so
   // an ABSENT value must be read as "a target is required" — the fail-safe direction.
   requires_reassign?: boolean
+  // Whether the user holds the administrator right once signed in, by role or through a group, and the
+  // user's own groups it comes through. Sent to admin callers only.
+  admin_effective?: boolean
+  admin_groups?: string[]
 }
 
 export function getCurrentUser(timeout?: number) {

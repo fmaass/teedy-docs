@@ -658,7 +658,22 @@
       "disable_hint": "La disabilitazione conserva i documenti dell'utente (l'eliminazione li sposta nel cestino). È un blocco morbido, per singola richiesta: riabilitando si ripristinano vecchie sessioni e chiavi API.",
       "storage_quota": "Quota di archiviazione (GB)",
       "storage_quota_unit": "GB",
-      "storage_quota_hint": "Spazio di archiviazione massimo per questo account ({human})."
+      "storage_quota_hint": "Spazio di archiviazione massimo per questo account ({human}).",
+      "administrator": "Amministratore",
+      "admin_by_role": "Per il proprio ruolo",
+      "admin_by_groups": "Tramite il gruppo: {groups}",
+      "grant_admin_btn": "Rendi amministratore (gruppo {group})",
+      "revoke_admin_btn": "Rimuovi dal gruppo {group}",
+      "grant_admin_title": "Rendi amministratore",
+      "grant_admin_message": "Aggiungere \"{username}\" al gruppo {group}? I suoi membri sono amministratori: possono modificare ogni impostazione e ogni account.",
+      "revoke_admin_title": "Rimuovi dagli amministratori",
+      "revoke_admin_message": "Rimuovere \"{username}\" dal gruppo {group}? Resta amministratore se il proprio ruolo o un altro gruppo gli dà il diritto.",
+      "admin_granted": "Aggiunto al gruppo {group}",
+      "admin_revoked": "Rimosso dal gruppo {group}",
+      "failed_admin_change": "Impossibile modificare l'appartenenza al gruppo",
+      "last_admin_refused": "Non resterebbe nessuno in grado di accedere come amministratore.",
+      "guest_admin_refused": "L'account ospite non può essere amministratore.",
+      "stale_target_refused": "Il gruppo o l'utente è cambiato dal caricamento dell'elenco. L'elenco è stato ricaricato."
     },
     "groups": {
       "title": "Gruppi",

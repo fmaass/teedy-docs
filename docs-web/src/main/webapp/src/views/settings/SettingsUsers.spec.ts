@@ -21,6 +21,35 @@ const apiMock = vi.hoisted(() => ({
 }))
 vi.mock('../../api/user', () => apiMock)
 
+// The seeded administrators group, renamed here on purpose, beside another group that took its old name:
+// the page must find it by its id.
+const groupApiMock = vi.hoisted(() => ({
+  ADMINISTRATORS_GROUP_ID: 'administrators',
+  listGroups: vi.fn(),
+  getGroup: vi.fn(),
+  addGroupMember: vi.fn(),
+  removeGroupMemberById: vi.fn(),
+}))
+vi.mock('../../api/group', () => groupApiMock)
+
+const MEMBER_NAMES: Record<string, string> = { u5: 'carol' }
+
+// Members of the seeded group by account id; the names beside them are what the server shows.
+function seededGroup(memberIds: string[], groups = [
+  { id: 'g-ops', name: 'ops', parent: 'Admins' },
+  { id: 'g-decoy', name: 'administrators', parent: null },
+  { id: 'administrators', name: 'Admins', parent: null },
+]) {
+  groupApiMock.listGroups.mockReset().mockResolvedValue({ data: { groups } })
+  groupApiMock.getGroup.mockReset().mockImplementation((name: string) =>
+    name === 'Admins'
+      ? Promise.resolve({ data: { name: 'Admins', members: memberIds.map((id) => MEMBER_NAMES[id] ?? id), member_ids: memberIds } })
+      : Promise.reject(new Error(`unexpected group ${name}`)))
+  groupApiMock.addGroupMember.mockReset().mockResolvedValue({ data: { status: 'ok' } })
+  groupApiMock.removeGroupMemberById.mockReset().mockResolvedValue({ data: { status: 'ok' } })
+}
+seededGroup([])
+
 // Capture the confirmDanger options so the disable (danger-confirmed) path can be
 // driven without a real overlay: invoking accept() simulates the user confirming.
 const confirmDangerSpy = vi.hoisted(() => vi.fn())
@@ -32,6 +61,10 @@ vi.mock('../../composables/useConfirmDanger', () => ({
 // backend refuses. Capture every toast.add so a test can assert the summary AND the detail.
 const toastAdd = vi.hoisted(() => vi.fn())
 vi.mock('primevue/usetoast', () => ({ useToast: () => ({ add: toastAdd }) }))
+
+// Reads the signed-in account's rights again; its own spec proves it takes a non-administrator off the page.
+const recheckOwnRights = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+vi.mock('../../composables/useOwnRightsRecheck', () => ({ useOwnRightsRecheck: () => recheckOwnRights }))
 
 beforeAll(() => {
   if (typeof window.matchMedia !== 'function') {
@@ -699,5 +732,231 @@ describe('SettingsUsers — why a create was refused (#342)', () => {
     expect(input?.getAttribute('aria-describedby')).toBe('add-user-pass-hint')
     expect(document.body.querySelectorAll('[id$="-pass-hint"]')).toHaveLength(1)
     wrapper.unmount()
+  })
+})
+
+describe('SettingsUsers — who is an administrator, and the administrators group', () => {
+  const GROUP_ADMIN: UserListItem = {
+    ...ENABLED_USER, id: 'u5', username: 'carol', admin: false, admin_effective: true, admin_groups: ['Admins'],
+  }
+  const NESTED_ADMIN: UserListItem = {
+    ...ENABLED_USER, id: 'u6', username: 'dave', admin: false, admin_effective: true, admin_groups: ['ops'],
+  }
+  const ROLE_ADMIN: UserListItem = { ...ADMIN_USER, admin_effective: true, admin_groups: [] }
+  const PLAIN: UserListItem = { ...ENABLED_USER, admin_effective: false, admin_groups: [] }
+  const GUEST: UserListItem = { ...GUEST_USER, admin_effective: false, admin_groups: [] }
+
+  function row(wrapper: ReturnType<typeof mountView>, username: string) {
+    const found = wrapper.findAll('tbody tr').find((r) => r.find('.user-name').text().startsWith(username))
+    if (!found) throw new Error(`no row for ${username}`)
+    return found
+  }
+
+  const grantLabel = en.ui.users.grant_admin_btn.replace('{group}', 'Admins')
+  const revokeLabel = en.ui.users.revoke_admin_btn.replace('{group}', 'Admins')
+
+  beforeEach(() => {
+    apiMock.listUsers.mockReset().mockResolvedValue({ data: { users: [ROLE_ADMIN, GROUP_ADMIN, NESTED_ADMIN, PLAIN, GUEST] } })
+    apiMock.updateUser.mockReset().mockResolvedValue({ data: {} })
+    apiMock.deleteUser.mockReset().mockResolvedValue({ data: { status: 'ok' } })
+    seededGroup(['u5'])
+    confirmDangerSpy.mockReset()
+    toastAdd.mockReset()
+  })
+
+  it('says why each administrator is one: the own role, or which group', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(row(wrapper, 'root').find('.user-admin').text()).toBe(en.ui.users.admin_by_role)
+    expect(row(wrapper, 'carol').find('.user-admin').text()).toBe(en.ui.users.admin_by_groups.replace('{groups}', 'Admins'))
+    expect(row(wrapper, 'dave').find('.user-admin').text()).toBe(en.ui.users.admin_by_groups.replace('{groups}', 'ops'))
+    expect(row(wrapper, 'alice').find('.user-admin').exists()).toBe(false)
+    expect(row(wrapper, 'guest').find('.user-admin').exists()).toBe(false)
+  })
+
+  it('shows a guest that older data gave the administrator role as what it is once signed in: no administrator', async () => {
+    apiMock.listUsers.mockResolvedValue({
+      data: { users: [ROLE_ADMIN, { ...GUEST, admin: true, admin_effective: false, admin_groups: [] }] },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(row(wrapper, 'guest').find('.user-admin').exists()).toBe(false)
+    expect(row(wrapper, 'root').find('.user-admin').text()).toBe(en.ui.users.admin_by_role)
+  })
+
+  it('removes a direct member from the seeded group, found by its id under its new name, after a confirm', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    await row(wrapper, 'carol').find(`[aria-label="${revokeLabel}"]`).trigger('click')
+    expect(groupApiMock.removeGroupMemberById).not.toHaveBeenCalled()
+    const opts = confirmDangerSpy.mock.calls[0][0] as { message: string; accept: () => Promise<void> }
+    expect(opts.message).toContain('"carol"')
+    expect(opts.message).toContain('Admins')
+    await opts.accept()
+    await flushPromises()
+
+    // The account and the group the page showed, by id: a rename or a new account under the same name
+    // since the page loaded is refused instead of acting on somebody else.
+    expect(groupApiMock.removeGroupMemberById).toHaveBeenCalledWith('Admins', 'u5', 'administrators')
+    expect(groupApiMock.addGroupMember).not.toHaveBeenCalled()
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({
+      severity: 'success', summary: en.ui.users.admin_revoked.replace('{group}', 'Admins'),
+    }))
+    // The list is read again, so the row shows what the server now says.
+    expect(apiMock.listUsers.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('offers an account made again under a member\'s name the grant, not the old account\'s revoke', async () => {
+    // carol was deleted and made again: same name, new id, and the new account is in no group.
+    apiMock.listUsers.mockResolvedValue({
+      data: { users: [ROLE_ADMIN, { ...PLAIN, id: 'u7', username: 'carol' }, GUEST] },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(row(wrapper, 'carol').find(`[aria-label="${revokeLabel}"]`).exists()).toBe(false)
+    expect(row(wrapper, 'carol').find(`[aria-label="${grantLabel}"]`).exists()).toBe(true)
+  })
+
+  it('adds somebody who is not a direct member, also one who is an administrator through another group', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(row(wrapper, 'dave').find(`[aria-label="${revokeLabel}"]`).exists()).toBe(false)
+    await row(wrapper, 'dave').find(`[aria-label="${grantLabel}"]`).trigger('click')
+    const opts = confirmDangerSpy.mock.calls[0][0] as { accept: () => Promise<void> }
+    await opts.accept()
+    await flushPromises()
+
+    expect(groupApiMock.addGroupMember).toHaveBeenCalledWith('Admins', 'dave', { groupId: 'administrators', userId: 'u6' })
+  })
+
+  it('never offers the guest account the administrators group', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+
+    const guestRow = row(wrapper, 'guest')
+    expect(guestRow.find(`[aria-label="${grantLabel}"]`).exists()).toBe(false)
+    expect(guestRow.find(`[aria-label="${revokeLabel}"]`).exists()).toBe(false)
+    expect(row(wrapper, 'alice').find(`[aria-label="${grantLabel}"]`).exists()).toBe(true)
+  })
+
+  it('offers no membership change when the server names no group with the seeded id', async () => {
+    seededGroup(['u5'], [{ id: 'g-ops', name: 'ops', parent: null }])
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.findAll(`[aria-label="${grantLabel}"], [aria-label="${revokeLabel}"]`)).toHaveLength(0)
+    expect(groupApiMock.getGroup).not.toHaveBeenCalled()
+  })
+
+  it('tells the administrator why the server refused to remove the last administrator', async () => {
+    groupApiMock.removeGroupMemberById.mockRejectedValue({
+      response: { data: { type: 'LastAdministratorError', message: 'This change would leave no enabled administrator' } },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+
+    await row(wrapper, 'carol').find(`[aria-label="${revokeLabel}"]`).trigger('click')
+    await (confirmDangerSpy.mock.calls[0][0] as { accept: () => Promise<void> }).accept()
+    await flushPromises()
+
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({
+      severity: 'error', summary: en.ui.users.failed_admin_change, detail: en.ui.users.last_admin_refused,
+    }))
+  })
+
+  it('tells the administrator why the server refused to make the guest one', async () => {
+    groupApiMock.addGroupMember.mockRejectedValue({
+      response: { data: { type: 'GuestAdministratorError', message: 'x' } },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+
+    await row(wrapper, 'alice').find(`[aria-label="${grantLabel}"]`).trigger('click')
+    await (confirmDangerSpy.mock.calls[0][0] as { accept: () => Promise<void> }).accept()
+    await flushPromises()
+
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({
+      severity: 'error', detail: en.ui.users.guest_admin_refused,
+    }))
+  })
+
+  it('says the group or the account changed since the page loaded, and reads both lists again', async () => {
+    groupApiMock.addGroupMember.mockRejectedValue({
+      response: { data: { type: 'StaleTargetError', message: 'x' } },
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    const usersReads = apiMock.listUsers.mock.calls.length
+    const groupsReads = groupApiMock.listGroups.mock.calls.length
+
+    await row(wrapper, 'alice').find(`[aria-label="${grantLabel}"]`).trigger('click')
+    await (confirmDangerSpy.mock.calls[0][0] as { accept: () => Promise<void> }).accept()
+    await flushPromises()
+
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({
+      severity: 'error', detail: en.ui.users.stale_target_refused,
+    }))
+    expect(apiMock.listUsers.mock.calls.length).toBeGreaterThan(usersReads)
+    expect(groupApiMock.listGroups.mock.calls.length).toBeGreaterThan(groupsReads)
+  })
+
+  it('after taking the right from herself, reads her rights again and claims nothing about anybody else', async () => {
+    // Alice (signed in) and Bob are administrators through groups only.
+    const ALICE: UserListItem = { ...GROUP_ADMIN, id: 'u5', username: 'alice_admin' }
+    const BOB: UserListItem = { ...NESTED_ADMIN, id: 'u6', username: 'bob_admin' }
+    MEMBER_NAMES.u5 = 'alice_admin'
+    apiMock.listUsers.mockResolvedValue({ data: { users: [ALICE, BOB] } })
+    recheckOwnRights.mockClear()
+    const wrapper = mountView()
+    await flushPromises()
+
+    // She is no administrator any more, so the list comes back without the administrator-only fields.
+    const strip = ({ admin_effective: _e, admin_groups: _g, ...rest }: UserListItem) => rest
+    apiMock.listUsers.mockResolvedValue({ data: { users: [strip(ALICE), strip(BOB)] } })
+    seededGroup([])
+    await row(wrapper, 'alice_admin').find(`[aria-label="${revokeLabel}"]`).trigger('click')
+    await (confirmDangerSpy.mock.calls[0][0] as { accept: () => Promise<void> }).accept()
+    await flushPromises()
+
+    expect(recheckOwnRights).toHaveBeenCalled()
+    // Missing fields are unknown, not "no": Bob is not shown as somebody to make an administrator.
+    expect(wrapper.text()).not.toContain(en.ui.users.administrator)
+    expect(wrapper.find(`[aria-label="${grantLabel}"]`).exists()).toBe(false)
+    expect(wrapper.find(`[aria-label="${revokeLabel}"]`).exists()).toBe(false)
+    MEMBER_NAMES.u5 = 'carol'
+  })
+
+  it('says why disabling or deleting the last administrator was refused', async () => {
+    const refusal = { response: { data: { type: 'LastAdministratorError', message: 'x' } } }
+    apiMock.updateUser.mockRejectedValue(refusal)
+    apiMock.deleteUser.mockRejectedValue(refusal)
+    const wrapper = mountView()
+    await flushPromises()
+    const vm = wrapper.vm as unknown as {
+      setDisabled: (u: UserListItem, d: boolean) => Promise<void>
+      openDeleteDialog: (u: UserListItem) => void
+      handleDelete: () => Promise<void>
+    }
+
+    await vm.setDisabled(GROUP_ADMIN, true)
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({
+      summary: en.ui.users.failed_disable_user, detail: en.ui.users.last_admin_refused,
+    }))
+
+    apiMock.listUsers.mockResolvedValue({
+      data: { users: [ROLE_ADMIN, { ...GROUP_ADMIN, requires_reassign: false }, NESTED_ADMIN, PLAIN, GUEST] },
+    })
+    vm.openDeleteDialog(GROUP_ADMIN)
+    await flushPromises()
+    await vm.handleDelete()
+    await flushPromises()
+    expect(toastAdd).toHaveBeenCalledWith(expect.objectContaining({
+      summary: en.ui.users.failed_delete, detail: en.ui.users.last_admin_refused,
+    }))
   })
 })

@@ -1,8 +1,10 @@
 package com.sismics.docs.rest.resource;
 
 import com.google.common.collect.Lists;
+import com.sismics.docs.core.util.EffectiveRightsUtil;
 import com.sismics.docs.core.util.SecurityUtil;
 import com.sismics.docs.rest.constant.BaseFunction;
+import com.sismics.rest.exception.ClientException;
 import com.sismics.rest.exception.ForbiddenClientException;
 import com.sismics.security.IPrincipal;
 import com.sismics.security.UserPrincipal;
@@ -119,7 +121,56 @@ public abstract class BaseResource {
         Set<String> baseFunctionSet = ((UserPrincipal) principal).getBaseFunctionSet();
         return baseFunctionSet != null && baseFunctionSet.contains(baseFunction.name());
     }
-    
+
+    /**
+     * Refuses the request when, with its changes so far, nobody could sign in as an administrator any more.
+     * The refusal rolls the whole request back, because the request transaction commits only on success.
+     *
+     * @param excludedUserId Account the request is about to delete, or null
+     */
+    static void requireEnabledAdministrator(String excludedUserId) {
+        if (!EffectiveRightsUtil.hasEnabledAdministrator(excludedUserId)) {
+            throw new ClientException("LastAdministratorError",
+                    "This change would leave no enabled administrator");
+        }
+    }
+
+    /**
+     * The guest account's own groups through which it would hold the administrator right, before a change.
+     *
+     * @return Group ids, for {@link #refuseNewGuestAdministratorPath}
+     */
+    static Set<String> guestAdministratorGroups() {
+        return EffectiveRightsUtil.guestAdministratorGroupIds();
+    }
+
+    /**
+     * Refuses the request when, with its changes so far, the guest account would hold the administrator right
+     * through a group it did not before. Older data that already does so is not a reason to refuse an
+     * unrelated change; sign-in never grants the guest the right anyway.
+     *
+     * @param before {@link #guestAdministratorGroups} before the change
+     */
+    static void refuseNewGuestAdministratorPath(Set<String> before) {
+        if (!before.containsAll(EffectiveRightsUtil.guestAdministratorGroupIds())) {
+            throw new ClientException("GuestAdministratorError",
+                    "The guest account cannot be given the administrator right");
+        }
+    }
+
+    /**
+     * Refuses the request when the caller named the id it expects and the name it sent now resolves to another
+     * one: the group was renamed or the account deleted and made again since the caller read it.
+     *
+     * @param expectedId Id the caller expects, or null or blank when it named none
+     * @param actualId Id the name resolves to now
+     */
+    static void refuseStaleTarget(String expectedId, String actualId) {
+        if (expectedId != null && !expectedId.isBlank() && !expectedId.equals(actualId)) {
+            throw new ClientException("StaleTargetError", "The group or the user changed since it was read");
+        }
+    }
+
     /**
      * Returns a list of ACL target ID.
      * 
