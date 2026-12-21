@@ -69,9 +69,15 @@ test('the code samples of the search help stand out in the dark theme', async ({
   await useDarkTheme(page)
   await gotoDocumentList(page)
   await expect(page.locator('html')).toHaveClass(/dark-mode/)
+  // The default-password banner slides in above the search bar as the page opens, which moves
+  // the help button. A click while it moves is retried, and the retry scrolls the button into view
+  // again; the popover binds its scroll listener as it opens, receives that scroll a frame later and
+  // closes. Clicking once the banner has fully appeared leaves nothing to scroll.
+  await expect(page.locator('.default-password-banner')).toHaveCSS('opacity', '1')
   await page.getByRole('button', { name: 'Search help' }).click()
   const help = page.locator('.search-help')
-  await expect(help).toBeVisible()
+  await expect(help).toContainText('tag:invoice')
+  await expect(help).toContainText('mime:application/pdf')
   await checkState('search help', help, ['tag:invoice', 'mime:application/pdf'])
 })
 
