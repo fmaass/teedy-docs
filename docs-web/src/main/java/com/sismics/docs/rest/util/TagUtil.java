@@ -11,6 +11,7 @@ import jakarta.ws.rs.NotFoundException;
 import java.text.MessageFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -90,32 +91,48 @@ public class TagUtil {
      */
     public static Map<String, Long> subtreeDocumentCounts(List<TagDto> allTagDtoList,
                                                           Map<String, Set<String>> documentsByTag) {
-        Map<String, List<String>> childIdsByParent = new HashMap<>();
-        for (TagDto tagDto : allTagDtoList) {
-            if (tagDto.getParentId() != null) {
-                childIdsByParent.computeIfAbsent(tagDto.getParentId(), k -> new ArrayList<>()).add(tagDto.getId());
+        return subtreeDocumentCounts(childrenByTag(allTagDtoList), documentsByTag);
+    }
+
+    private static Map<String, List<String>> childrenByTag(List<TagDto> tags) {
+        Map<String, List<String>> children = new HashMap<>();
+        for (TagDto tag : tags) {
+            children.put(tag.getId(), new ArrayList<>());
+        }
+        // A readable child can have an unreadable parent. Never create a key for that parent.
+        for (TagDto tag : tags) {
+            List<String> siblings = children.get(tag.getParentId());
+            if (siblings != null) {
+                siblings.add(tag.getId());
             }
         }
+        return children;
+    }
 
+    private static Set<String> scope(Collection<String> roots, Map<String, List<String>> children) {
+        Set<String> visited = new HashSet<>();
+        Deque<String> pending = new ArrayDeque<>(roots);
+        while (!pending.isEmpty()) {
+            String id = pending.pop();
+            // Ignore unknown roots and stop cycles in stored parent links.
+            List<String> childIds = children.get(id);
+            if (childIds != null && visited.add(id)) {
+                pending.addAll(childIds);
+            }
+        }
+        return visited;
+    }
+
+    private static Map<String, Long> subtreeDocumentCounts(Map<String, List<String>> children,
+                                                          Map<String, Set<String>> documentsByTag) {
         Map<String, Long> result = new HashMap<>();
-        for (TagDto tagDto : allTagDtoList) {
+        for (String id : children.keySet()) {
             Set<String> documentIds = new HashSet<>();
-            // A visited set, not recursion: a parent loop in the data must not hang the request.
-            Set<String> visited = new HashSet<>();
-            Deque<String> pending = new ArrayDeque<>();
-            pending.push(tagDto.getId());
-            while (!pending.isEmpty()) {
-                String tagId = pending.pop();
-                if (!visited.add(tagId)) {
-                    continue;
-                }
+            for (String tagId : scope(List.of(id), children)) {
                 documentIds.addAll(documentsByTag.getOrDefault(tagId, Collections.emptySet()));
-                for (String childId : childIdsByParent.getOrDefault(tagId, Collections.emptyList())) {
-                    pending.push(childId);
-                }
             }
             if (!documentIds.isEmpty()) {
-                result.put(tagDto.getId(), (long) documentIds.size());
+                result.put(id, (long) documentIds.size());
             }
         }
         return result;
@@ -136,24 +153,42 @@ public class TagUtil {
                 tagDao.getTagDocumentIds(targetIdList, null));
     }
 
+    public record FacetCounts(Map<String, Long> direct, Map<String, Long> subtree, long total) {
+    }
+
     /**
-     * {@link #subtreeDocumentCounts} over the documents matching the selected tags (all of them, or
-     * any of them in OR mode), without the excluded tags' documents.
-     *
-     * @param selectedTagIds Selected tag IDs
-     * @param targetIdList The caller's ACL target IDs
-     * @param excludeTagIds Excluded tag IDs
-     * @param orMode True to match documents carrying any selected tag
-     * @return Tag ID to distinct subtree document count, selected tags included
+     * Match the same readable subtrees as a tag search. AND keeps a separate scope per term,
+     * while OR requires one hit anywhere in the union.
      */
-    public static Map<String, Long> subtreeFacets(List<String> selectedTagIds, List<String> targetIdList,
-                                                  List<String> excludeTagIds, boolean orMode) {
+    public static FacetCounts facets(Set<String> selectedTagIds, List<String> targetIdList,
+                                     Set<String> excludeTagIds, boolean orMode) {
         TagDao tagDao = new TagDao();
-        return subtreeDocumentCounts(
-                tagDao.findByCriteria(new TagCriteria().setTargetIdList(targetIdList), null),
-                orMode
-                        ? tagDao.getCoOccurringTagDocumentIdsOr(selectedTagIds, targetIdList, excludeTagIds)
-                        : tagDao.getCoOccurringTagDocumentIds(selectedTagIds, targetIdList, excludeTagIds));
+        Map<String, List<String>> children = childrenByTag(
+                tagDao.findByCriteria(new TagCriteria().setTargetIdList(targetIdList), null));
+        List<Set<String>> requiredScopes = new ArrayList<>();
+        if (orMode && !selectedTagIds.isEmpty()) {
+            requiredScopes.add(scope(selectedTagIds, children));
+        } else {
+            for (String id : selectedTagIds) {
+                requiredScopes.add(scope(List.of(id), children));
+            }
+        }
+        List<String> excluded = List.copyOf(scope(excludeTagIds, children));
+        Map<String, Set<String>> documentsByTag = tagDao.getTagDocumentIds(targetIdList, excluded, requiredScopes);
+        if (documentsByTag.isEmpty()) {
+            return new FacetCounts(Map.of(), Map.of(), 0);
+        }
+
+        long total = selectedTagIds.isEmpty() ? 0
+                : documentsByTag.values().stream().flatMap(Set::stream).distinct().count();
+        Map<String, Long> direct = new HashMap<>();
+        documentsByTag.forEach((id, documents) -> direct.put(id, (long) documents.size()));
+
+        // Selected children still contribute to the counts of their unselected ancestors.
+        Map<String, Long> subtree = subtreeDocumentCounts(children, documentsByTag);
+        direct.keySet().removeAll(selectedTagIds);
+        subtree.keySet().removeAll(selectedTagIds);
+        return new FacetCounts(direct, subtree, total);
     }
 
     /**

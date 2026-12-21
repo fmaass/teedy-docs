@@ -1401,6 +1401,8 @@ public class AppResource extends BaseResource {
         q.setParameter("dateNow", new Date());
         log.info("Soft deleting {} live tag links pointing at soft deleted tags (DOT_IDTAG_C RESTRICT)", q.executeUpdate());
 
+        CleanupStorageUtil.queueIndexCleanup();
+
         // Hard delete softly deleted data
         log.info("Deleting {} soft deleted document tag links", em.createQuery("delete DocumentTag where deleteDate is not null").executeUpdate());
         log.info("Deleting {} soft deleted ACLs", em.createQuery("delete Acl where deleteDate is not null").executeUpdate());

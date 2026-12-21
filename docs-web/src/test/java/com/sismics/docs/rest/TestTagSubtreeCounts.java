@@ -1,11 +1,22 @@
 package com.sismics.docs.rest;
 
+import com.sismics.docs.core.util.TransactionUtil;
+import com.sismics.util.context.ThreadLocalContext;
 import com.sismics.util.filter.TokenBasedSecurityFilter;
+import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.ws.rs.client.Entity;
+import jakarta.ws.rs.client.WebTarget;
 import jakarta.ws.rs.core.Form;
+import jakarta.ws.rs.core.Response;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * The sidebar tag tree shows, for a parent tag, how many documents a click on it lists. A click
@@ -14,6 +25,36 @@ import org.junit.jupiter.api.Test;
  * counts, which counts a document tagged with a parent AND its child twice.
  */
 public class TestTagSubtreeCounts extends BaseJerseyTest {
+
+    @Test
+    public void selectedParentCountsCoTagsOnChildOnlyDocuments() {
+        clientUtil.createUser("facetparent");
+        String token = clientUtil.login("facetparent");
+        String parent = createTag(token, "FacetParent", null);
+        String child = createTag(token, "FacetChild", parent);
+        String other = createTag(token, "FacetOther", null);
+        createDocument(token, "Child with another tag", child, other);
+
+        JsonObject list = target().path("/document/list")
+                .queryParam("search", "tag:FacetParent")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get(JsonObject.class);
+        long listedWithOther = list.getJsonArray("documents").getValuesAs(JsonObject.class).stream()
+                .filter(doc -> doc.getJsonArray("tags").getValuesAs(JsonObject.class).stream()
+                        .anyMatch(tag -> other.equals(tag.getString("id"))))
+                .count();
+        Assertions.assertEquals(1, listedWithOther);
+
+        JsonObject body = target().path("/tag/facets")
+                .queryParam("tags", parent)
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .get(JsonObject.class);
+        Assertions.assertEquals(listedWithOther, body.getJsonObject("facets").getInt(other, 0),
+                "The co-tag on the listed child document must count for the selected parent");
+        Assertions.assertEquals(list.getInt("total"), body.getInt("total"));
+        Assertions.assertEquals(1, body.getJsonObject("facets").getInt(child, 0));
+        Assertions.assertEquals(1, body.getJsonObject("subtree_facets").getInt(child, 0));
+    }
 
     @Test
     public void parentTreeCountEqualsTheDocumentsItsClickLists() {
@@ -168,6 +209,185 @@ public class TestTagSubtreeCounts extends BaseJerseyTest {
             Assertions.assertEquals(listed, subtree.getInt(parentId), mode);
             Assertions.assertFalse(subtree.containsKey(childId), mode + ": a selected tag has no facet");
         }
+    }
+
+    @Test
+    public void blankSelectionStillExcludesWholeSubtrees() {
+        clientUtil.createUser("facetblank");
+        String token = clientUtil.login("facetblank");
+        String parent = createTag(token, "DropParent", null);
+        String child = createTag(token, "DropChild", parent);
+        String second = createTag(token, "DropSecond", null);
+        String keep = createTag(token, "KeepRoot", null);
+        String leaf = createTag(token, "KeepLeaf", keep);
+        createDocument(token, "Excluded by parent", child, leaf);
+        createDocument(token, "Excluded by second parameter", second, leaf);
+        createDocument(token, "One survivor", keep, leaf);
+
+        for (String tags : new String[] {null, "", " , , ", ",\u2003,"}) {
+            JsonObject body = facets(token, tags, "or", " " + parent, ", unknown, " + second + " ,");
+            assertCounts(body, 0, Map.of(keep, 1, leaf, 1), Map.of(keep, 1, leaf, 1));
+        }
+    }
+
+    @Test
+    public void separateScopesMatchTheListWithoutPrefixSiblings() {
+        clientUtil.createUser("facetscopes");
+        String token = clientUtil.login("facetscopes");
+        String left = createTag(token, "ScopeLeft", null);
+        String middle = createTag(token, "LeftMiddle", left);
+        String leaf = createTag(token, "LeftLeaf", middle);
+        String right = createTag(token, "ScopeRight", null);
+        String other = createTag(token, "RightLeaf", right);
+        String similar = createTag(token, "ScopeLeftArchive", null);
+        String excluded = createTag(token, "ScopeDrop", null);
+        String dropped = createTag(token, "DropLeaf", excluded);
+        createDocument(token, "Both branches", leaf, other);
+        createDocument(token, "Left twice", middle, leaf);
+        createDocument(token, "Right alone", right);
+        createDocument(token, "ScopeLeft", similar);
+        createDocument(token, "Excluded by descendant", left, right, dropped);
+        String trash = createDocument(token, "Trashed", leaf, other);
+        target().path("/document/" + trash).request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token).delete(JsonObject.class);
+
+        List<String> selected = List.of(left, right);
+        for (String mode : new String[] {"and", "Or", "other"}) {
+            boolean or = "or".equalsIgnoreCase(mode);
+            JsonObject list = target().path("/document/list")
+                    .queryParam("search", "tag:ScopeLeft tag:ScopeRight !tag:ScopeDrop")
+                    .queryParam("search[tagMode]", or ? "or" : "and")
+                    .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                    .get(JsonObject.class);
+            Assertions.assertEquals(or ? 3 : 1, list.getInt("total"));
+            Map<String, Integer> direct = new HashMap<>();
+            for (JsonObject doc : list.getJsonArray("documents").getValuesAs(JsonObject.class)) {
+                for (JsonObject tag : doc.getJsonArray("tags").getValuesAs(JsonObject.class)) {
+                    String id = tag.getString("id");
+                    if (!selected.contains(id)) {
+                        direct.merge(id, 1, Integer::sum);
+                    }
+                }
+            }
+            JsonObject body = facets(token, String.join(",", selected), mode, excluded);
+            int leftCount = or ? 2 : 1;
+            assertCounts(body, list.getInt("total"), direct, Map.of(middle, leftCount, leaf, leftCount, other, 1));
+        }
+        assertCounts(facets(token, left, "and", left), 0, Map.of(), Map.of());
+        assertCounts(facets(token, left + "," + right, "or", left), 1, Map.of(), Map.of());
+    }
+
+    @Test
+    public void failedTagResolutionCannotSilentlyRemoveTheFilter() {
+        clientUtil.createUser("facetmissing");
+        String token = clientUtil.login("facetmissing");
+        String parent = createTag(token, "MissingParent", null);
+        String child = createTag(token, "MissingChild", parent);
+        String other = createTag(token, "MissingOther", null);
+        createDocument(token, "Child", child, other);
+        createDocument(token, "Unrelated", other);
+
+        assertCounts(facets(token, "missing", "or"), 0, Map.of(), Map.of());
+        assertCounts(facets(token, child + ",missing", "and"), 0, Map.of(), Map.of());
+        Map<String, Integer> expected = Map.of(child, 1, other, 1);
+        assertCounts(facets(token, parent + ",missing", "or", "missing"), 1, expected, expected);
+    }
+
+    @Test
+    public void repeatedIdsAndOverlappingScopesMatchChildOnlyOnce() {
+        clientUtil.createUser("facetrepeated");
+        String token = clientUtil.login("facetrepeated");
+        String root = createTag(token, "RepeatRoot", null);
+        String parent = createTag(token, "RepeatParent", root);
+        String child = createTag(token, "RepeatChild", parent);
+        createDocument(token, "Only child", child);
+        createDocument(token, "Only parent", parent);
+
+        assertCounts(facets(token, " " + parent + ", , " + child + "," + child + " ", null),
+                1, Map.of(), Map.of(root, 1));
+        assertCounts(facets(token, child + "," + child, "and"), 1, Map.of(), Map.of(root, 1, parent, 1));
+        assertCounts(facets(token, parent + "," + child, "or"), 2, Map.of(), Map.of(root, 2));
+    }
+
+    @Test
+    public void hiddenIntermediateStopsSelectionAndExclusion() {
+        clientUtil.createUser("facetowner");
+        clientUtil.createUser("facetreader");
+        String owner = clientUtil.login("facetowner");
+        String reader = clientUtil.login("facetreader");
+        String parent = createTag(owner, "SharedParent", null);
+        String child = createTag(owner, "SharedChild", parent);
+        String hidden = createTag(owner, "HiddenBranch", parent);
+        String leaf = createTag(owner, "SharedLeaf", hidden);
+        String other = createTag(owner, "SharedOther", null);
+        createDocument(owner, "Visible branch", child, other);
+        createDocument(owner, "Private tag on readable document", hidden, other);
+        createDocument(owner, "Readable grandchild below private tag", leaf, other);
+        for (String tag : List.of(parent, child, leaf, other)) {
+            target().path("/acl").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, owner)
+                    .put(Entity.form(new Form().param("source", tag).param("perm", "READ")
+                            .param("target", "facetreader").param("type", "USER")), JsonObject.class);
+        }
+
+        Assertions.assertEquals(1, listedCount(reader, "SharedParent"));
+        Map<String, Integer> visible = Map.of(child, 1, other, 1);
+        assertCounts(facets(reader, parent, "and"), 1, visible, visible);
+        assertCounts(facets(reader, hidden + "," + leaf, "and"), 0, Map.of(), Map.of());
+        assertCounts(facets(reader, hidden, "or"), 0, Map.of(), Map.of());
+        assertCounts(facets(reader, hidden + "," + leaf, "or"), 1, Map.of(other, 1), Map.of(other, 1));
+        assertCounts(facets(reader, other, "or", parent), 2, Map.of(leaf, 1), Map.of(leaf, 1));
+        assertCounts(facets(reader, other, "and", hidden), 3,
+                Map.of(child, 1, leaf, 1), Map.of(parent, 1, child, 1, leaf, 1));
+        assertCounts(facets(adminToken(), parent, "and"), 3,
+                Map.of(child, 1, hidden, 1, leaf, 1, other, 3),
+                Map.of(child, 1, hidden, 2, leaf, 1, other, 3));
+    }
+
+    @Test
+    public void storedParentLoopIncludesReachableBranchesOnce() {
+        clientUtil.createUser("facetloop");
+        String token = clientUtil.login("facetloop");
+        String a = createTag(token, "LoopA", null);
+        String b = createTag(token, "LoopB", a);
+        String leaf = createTag(token, "LoopLeaf", b);
+        createDocument(token, "First node", a);
+        createDocument(token, "Second node and leaf", b, leaf);
+        createDocument(token, "Leaf alone", leaf);
+        // The API prevents cycles. Simulate a loop already present in storage.
+        TransactionUtil.handle(() -> Assertions.assertEquals(1, ThreadLocalContext.get().getEntityManager()
+                .createNativeQuery("update T_TAG set TAG_IDPARENT_C = :parent where TAG_ID_C = :id")
+                .setParameter("parent", b).setParameter("id", a).executeUpdate()));
+
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+            assertCounts(facets(token, a, "and"), 3, Map.of(b, 1, leaf, 2), Map.of(b, 3, leaf, 2));
+            assertCounts(facets(token, b, "or"), 3, Map.of(a, 1, leaf, 2), Map.of(a, 3, leaf, 2));
+            assertCounts(facets(token, null, null, b), 0, Map.of(), Map.of());
+        });
+    }
+
+    private JsonObject facets(String token, String tags, String mode, String... excludes) {
+        WebTarget request = target().path("/tag/facets");
+        if (tags != null) {
+            request = request.queryParam("tags", tags);
+        }
+        if (mode != null) {
+            request = request.queryParam("mode", mode);
+        }
+        for (String exclude : excludes) {
+            request = request.queryParam("exclude", exclude);
+        }
+        try (Response response = request.request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token).get()) {
+            Assertions.assertEquals(200, response.getStatus());
+            return response.readEntity(JsonObject.class);
+        }
+    }
+
+    private static void assertCounts(JsonObject body, int total, Map<String, Integer> direct,
+                                     Map<String, Integer> subtree) {
+        Assertions.assertEquals(Set.of("facets", "subtree_facets", "total"), body.keySet());
+        Assertions.assertEquals(total, body.getInt("total"));
+        Assertions.assertEquals(Json.createObjectBuilder(direct).build(), body.getJsonObject("facets"));
+        Assertions.assertEquals(Json.createObjectBuilder(subtree).build(), body.getJsonObject("subtree_facets"));
     }
 
     private int listedCount(String token, String tagName) {

@@ -23,6 +23,7 @@ import com.sismics.docs.core.constant.Constants;
 import com.sismics.docs.core.constant.PermType;
 import com.sismics.docs.core.dao.criteria.UserCriteria;
 import com.sismics.docs.core.dao.dto.UserDto;
+import com.sismics.docs.core.event.DocumentReindexAsyncEvent;
 import com.sismics.docs.core.model.jpa.Acl;
 import com.sismics.docs.core.model.jpa.Document;
 import com.sismics.docs.core.model.jpa.File;
@@ -863,6 +864,13 @@ public class UserDao {
         q.setParameter("dateNow", dateNow);
         q.executeUpdate();
         
+        List<String> commentedDocumentIds = em.createQuery("select distinct c.documentId from Comment c where c.userId = :userId and c.deleteDate is null", String.class)
+                .setParameter("userId", userDb.getId())
+                .getResultList();
+        if (!commentedDocumentIds.isEmpty()) {
+            ThreadLocalContext.get().addAsyncEvent(new DocumentReindexAsyncEvent(commentedDocumentIds, false));
+        }
+
         q = em.createQuery("update Comment c set c.deleteDate = :dateNow where c.userId = :userId and c.deleteDate is null");
         q.setParameter("userId", userDb.getId());
         q.setParameter("dateNow", dateNow);

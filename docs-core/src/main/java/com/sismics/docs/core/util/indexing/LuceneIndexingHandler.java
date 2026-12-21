@@ -6,10 +6,14 @@ import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import com.sismics.docs.core.constant.ConfigType;
 import com.sismics.docs.core.constant.PermType;
+import com.sismics.docs.core.dao.CommentDao;
 import com.sismics.docs.core.dao.ConfigDao;
 import com.sismics.docs.core.dao.DocumentDao;
+import com.sismics.docs.core.dao.TagDao;
 import com.sismics.docs.core.dao.criteria.DocumentCriteria;
+import com.sismics.docs.core.dao.criteria.TagCriteria;
 import com.sismics.docs.core.dao.dto.DocumentDto;
+import com.sismics.docs.core.dao.dto.TagDto;
 import com.sismics.docs.core.event.RebuildIndexAsyncEvent;
 import com.sismics.docs.core.model.context.AppContext;
 import com.sismics.docs.core.model.jpa.Config;
@@ -132,6 +136,15 @@ public class LuceneIndexingHandler implements IndexingHandler {
     private static final Set<String> CONTENT_FIELDS = Set.of("content");
 
     /**
+     * Version of what the index entries contain, kept in the user data of the Lucene commit so that it travels
+     * with the index directory. Raise it whenever existing entries have to be written again to be found the
+     * way new ones are: the next start then rebuilds the index once.
+     */
+    static final String FORMAT_VERSION = "1";
+
+    static final String FORMAT_VERSION_KEY = "teedy.format_version";
+
+    /**
      * Escape character for LIKE patterns built from user input. Not a backslash: its meaning in a
      * SQL string literal differs between H2 and PostgreSQL settings, while '!' is plain in both.
      */
@@ -217,10 +230,11 @@ public class LuceneIndexingHandler implements IndexingHandler {
             recoveryRebuildScheduled = true;
         }
 
-        // The index opened cleanly but may still be EMPTY while the database holds documents — the index
-        // directory was lost or never restored with the data volume, or the instance runs a RAM index, which
-        // starts empty after every restart. Nothing rebuilt it automatically, so search silently returned
-        // nothing until an administrator noticed and ran POST /app/batch/reindex (#208).
+        // The index opened cleanly but may have been written by a version that indexed less. Or it may still be
+        // EMPTY while the database holds documents — the index directory was lost or never restored with the
+        // data volume, or the instance runs a RAM index, which starts empty after every restart. Nothing
+        // rebuilt it automatically, so search silently returned nothing until an administrator noticed and
+        // ran POST /app/batch/reindex (#208).
         //
         // Deliberately OUTSIDE the try above: a failure of the count / index read / post below is NOT index
         // corruption, and letting it reach that catch would run the recovery path and DELETE a healthy index.
@@ -230,11 +244,13 @@ public class LuceneIndexingHandler implements IndexingHandler {
     }
 
     /**
-     * Schedules a full index rebuild when the index is empty while the database still holds documents (#208).
+     * Schedules a full index rebuild when the database holds documents while the index is empty (#208) or does
+     * not carry the current {@link #FORMAT_VERSION}. An empty index for an empty database is current by
+     * definition and is marked as such, so documents added later do not make the next start rebuild it.
      *
-     * <p>This reconciles PRESENCE of the index as a whole, once per boot — not per file or per content: the
-     * index stays a derived, rebuildable store whose per-file completion is owned by the durable marker of
-     * ADR-0019, which this deliberately does not touch.</p>
+     * <p>This reconciles PRESENCE and FORMAT of the index as a whole, once per boot — not per file or per
+     * content: the index stays a derived, rebuildable store whose per-file completion is owned by the durable
+     * marker of ADR-0019, which this deliberately does not touch.</p>
      *
      * <p>Runs on the startup thread inside the caller's transactional context, so the document count is read
      * through the enclosing transaction. Every failure is caught and logged: the reconciliation is a
@@ -247,8 +263,16 @@ public class LuceneIndexingHandler implements IndexingHandler {
     void reconcileAbsentIndex() {
         try {
             long documentCount = new DocumentDao().getDocumentCount();
-            if (documentCount == 0) {
-                // Nothing to reconcile: a fresh install must not schedule a rebuild of an empty corpus.
+            String formatVersion = readFormatVersion();
+            boolean outdated = !FORMAT_VERSION.equals(formatVersion);
+            if (documentCount > 0 && outdated) {
+                log.info("The search index has format version {} instead of {}, or is empty, while the database" +
+                        " holds {} document(s): scheduling an automatic rebuild", formatVersion, FORMAT_VERSION,
+                        documentCount);
+                AppContext.getInstance().getAsyncEventBus().post(new RebuildIndexAsyncEvent());
+                return;
+            }
+            if (documentCount == 0 && !outdated) {
                 return;
             }
 
@@ -260,6 +284,11 @@ public class LuceneIndexingHandler implements IndexingHandler {
                 indexedCount = reader.numDocs();
             }
             if (indexedCount > 0) {
+                return;
+            }
+            if (documentCount == 0) {
+                // A fresh install must not schedule a rebuild of an empty corpus.
+                markIndexComplete();
                 return;
             }
 
@@ -337,37 +366,66 @@ public class LuceneIndexingHandler implements IndexingHandler {
         }
     }
 
-    @Override
-    public void clearIndex() {
-        handle(IndexWriter::deleteAll);
+    /**
+     * The format version the index carries.
+     *
+     * @return Version, or null if the index has none
+     */
+    private String readFormatVersion() {
+        Iterable<Map.Entry<String, String>> commitData = indexWriter.getLiveCommitData();
+        if (commitData != null) {
+            for (Map.Entry<String, String> entry : commitData) {
+                if (FORMAT_VERSION_KEY.equals(entry.getKey())) {
+                    return entry.getValue();
+                }
+            }
+        }
+        return null;
     }
 
     @Override
-    public void createDocuments(List<Document> documentList) {
-        handle(indexWriter -> {
+    public boolean clearIndex() {
+        return handle(indexWriter -> {
+            // The version goes first and in the same commit: whatever happens to the rest of the rebuild, an
+            // index that is not complete never claims to be.
+            indexWriter.setLiveCommitData(Map.<String, String>of().entrySet());
+            indexWriter.deleteAll();
+        });
+    }
+
+    @Override
+    public boolean markIndexComplete() {
+        return handle(indexWriter ->
+                indexWriter.setLiveCommitData(Map.of(FORMAT_VERSION_KEY, FORMAT_VERSION).entrySet()));
+    }
+
+    @Override
+    public boolean createDocuments(List<Document> documentList) {
+        // Keyed writes, here and below: a rebuild runs while users work, so an entry may already be there.
+        return handle(indexWriter -> {
+            Map<String, List<String>> commentMap = new CommentDao().getContentsByDocumentIds(
+                    documentList.stream().map(Document::getId).toList());
             for (Document document : documentList) {
-                org.apache.lucene.document.Document luceneDocument = getDocumentFromDocument(document);
-                indexWriter.addDocument(luceneDocument);
+                indexWriter.updateDocument(new Term("id", document.getId()),
+                        getDocumentFromDocument(document, commentMap.getOrDefault(document.getId(), List.of())));
             }
         });
     }
 
     @Override
-    public void createFiles(List<File> fileList) {
-        handle(indexWriter -> {
+    public boolean createFiles(List<File> fileList) {
+        return handle(indexWriter -> {
             for (File file : fileList) {
                 org.apache.lucene.document.Document luceneDocument = getDocumentFromFile(file);
-                indexWriter.addDocument(luceneDocument);
+                indexWriter.updateDocument(new Term("id", file.getId()), luceneDocument);
             }
         });
     }
 
     @Override
     public void createDocument(final Document document) {
-        handle(indexWriter -> {
-            org.apache.lucene.document.Document luceneDocument = getDocumentFromDocument(document);
-            indexWriter.addDocument(luceneDocument);
-        });
+        // The creation event can be delivered twice, or after an event for the first comment.
+        updateDocument(document);
     }
 
     @Override
@@ -388,15 +446,18 @@ public class LuceneIndexingHandler implements IndexingHandler {
 
     @Override
     public void updateDocument(final Document document) {
-        handle(indexWriter -> {
-            org.apache.lucene.document.Document luceneDocument = getDocumentFromDocument(document);
-            indexWriter.updateDocument(new Term("id", document.getId()), luceneDocument);
-        });
+        createDocuments(List.of(document));
     }
 
     @Override
     public void deleteDocument(final String id) {
-        handle(indexWriter -> indexWriter.deleteDocuments(new Term("id", id)));
+        deleteDocuments(List.of(id));
+    }
+
+    @Override
+    public void deleteDocuments(final Collection<String> ids) {
+        handle(indexWriter -> indexWriter.deleteDocuments(
+                ids.stream().map(id -> new Term("id", id)).toArray(Term[]::new)));
     }
 
     /**
@@ -497,8 +558,22 @@ public class LuceneIndexingHandler implements IndexingHandler {
                 // If the search doesn't find any document, the request should return nothing
                 searchResult.getDocumentIds().add(UUID.randomUUID().toString());
             }
-            criteriaList.add("d.DOC_ID_C in :documentIdList");
+            String textCriteria = "d.DOC_ID_C in :documentIdList";
             parameterMap.put("documentIdList", searchResult.getDocumentIds());
+
+            // A tag name or synonym is one more field of the document, but one the caller may not be allowed to see:
+            // only the tags the caller can read take part.
+            List<TagDto> readableTagList = new TagDao().findByCriteria(
+                    new TagCriteria().setTargetIdList(criteria.getTargetIdList()), null);
+            List<String> matchedTagIdList = TagNameMatcher.match(new StandardAnalyzer(),
+                    toSearchQuery(criteria.getSimpleSearch(), criteria.getFullSearch()), readableTagList);
+            if (!matchedTagIdList.isEmpty()) {
+                textCriteria = "(" + textCriteria + " or d.DOC_ID_C in (select dtm.DOT_IDDOCUMENT_C"
+                        + " from T_DOCUMENT_TAG dtm where dtm.DOT_IDTAG_C in (:matchedTagIdList)"
+                        + " and dtm.DOT_DELETEDATE_D is null))";
+                parameterMap.put("matchedTagIdList", matchedTagIdList);
+            }
+            criteriaList.add(textCriteria);
 
             String suggestionQuery = !Strings.isNullOrEmpty(criteria.getFullSearch())
                     ? criteria.getFullSearch() : criteria.getSimpleSearch();
@@ -745,8 +820,7 @@ public class LuceneIndexingHandler implements IndexingHandler {
      */
     SearchResult search(String simpleSearchQuery, String fullSearchQuery) throws Exception {
         // The fulltext query searches in all fields
-        String searchQuery = Strings.nullToEmpty(simpleSearchQuery)
-                + " " + Strings.nullToEmpty(fullSearchQuery);
+        String searchQuery = toSearchQuery(simpleSearchQuery, fullSearchQuery);
 
         // Build search query
         Analyzer analyzer = new StandardAnalyzer();
@@ -769,6 +843,7 @@ public class LuceneIndexingHandler implements IndexingHandler {
                 .add(LuceneSearchQueryBuilder.build(analyzer, "type", searchQuery), BooleanClause.Occur.SHOULD)
                 .add(LuceneSearchQueryBuilder.build(analyzer, "coverage", searchQuery), BooleanClause.Occur.SHOULD)
                 .add(LuceneSearchQueryBuilder.build(analyzer, "rights", searchQuery), BooleanClause.Occur.SHOULD)
+                .add(LuceneSearchQueryBuilder.build(analyzer, "comment", searchQuery), BooleanClause.Occur.SHOULD)
                 .add(LuceneSearchQueryBuilder.build(analyzer, "filename", searchQuery), BooleanClause.Occur.SHOULD)
                 .add(LuceneSearchQueryBuilder.build(analyzer, "content", contentQuery), BooleanClause.Occur.SHOULD)
                 .build();
@@ -809,6 +884,17 @@ public class LuceneIndexingHandler implements IndexingHandler {
         }
 
         return new SearchResult(query, documentIds);
+    }
+
+    /**
+     * The text query for every field but the file content.
+     *
+     * @param simpleSearchQuery Search query on metadatas
+     * @param fullSearchQuery Search query on all fields
+     * @return Combined query
+     */
+    private static String toSearchQuery(String simpleSearchQuery, String fullSearchQuery) {
+        return Strings.nullToEmpty(simpleSearchQuery) + " " + Strings.nullToEmpty(fullSearchQuery);
     }
 
     /**
@@ -918,9 +1004,10 @@ public class LuceneIndexingHandler implements IndexingHandler {
      * Build Lucene document from database document.
      *
      * @param document Document
+     * @param commentList Contents of the active comments of the document
      * @return Document
      */
-    private org.apache.lucene.document.Document getDocumentFromDocument(Document document) {
+    private org.apache.lucene.document.Document getDocumentFromDocument(Document document, List<String> commentList) {
         org.apache.lucene.document.Document luceneDocument = new org.apache.lucene.document.Document();
         luceneDocument.add(new StringField("id", document.getId(), Field.Store.YES));
         luceneDocument.add(new StringField("doctype", "document", Field.Store.YES));
@@ -934,6 +1021,9 @@ public class LuceneIndexingHandler implements IndexingHandler {
         }
         if (document.getSubject() != null) {
             luceneDocument.add(new TextField("subject", document.getSubject(), Field.Store.NO));
+        }
+        for (String comment : commentList) {
+            luceneDocument.add(new TextField("comment", comment, Field.Store.NO));
         }
         if (document.getIdentifier() != null) {
             luceneDocument.add(new TextField("identifier", document.getIdentifier(), Field.Store.NO));

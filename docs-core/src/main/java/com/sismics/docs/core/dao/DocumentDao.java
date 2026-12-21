@@ -4,6 +4,7 @@ import com.sismics.docs.core.constant.AclType;
 import com.sismics.docs.core.constant.AuditLogType;
 import com.sismics.docs.core.constant.PermType;
 import com.sismics.docs.core.dao.dto.DocumentDto;
+import com.sismics.docs.core.event.DocumentReindexAsyncEvent;
 import com.sismics.docs.core.model.jpa.Document;
 import com.sismics.docs.core.model.jpa.File;
 import com.sismics.docs.core.model.jpa.User;
@@ -189,16 +190,20 @@ public class DocumentDao {
     }
 
     /**
-     * Returns the list of all active documents.
+     * Returns one page of the active documents, in the order of their IDs.
      *
-     * @param offset Offset
+     * <p>The page starts after an ID rather than at an offset: a row removed meanwhile in front of it does not
+     * shift the next page, so no row is skipped.</p>
+     *
+     * @param afterId ID of the last row of the previous page, or an empty string for the first page
      * @param limit Limit
      * @return List of documents
      */
-    public List<Document> findAll(int offset, int limit) {
+    public List<Document> findAllAfter(String afterId, int limit) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
-        TypedQuery<Document> q = em.createQuery("select d from Document d where d.deleteDate is null", Document.class);
-        q.setFirstResult(offset);
+        TypedQuery<Document> q = em.createQuery("select d from Document d where d.deleteDate is null and d.id > :afterId"
+                + " order by d.id", Document.class);
+        q.setParameter("afterId", afterId);
         q.setMaxResults(limit);
         return q.getResultList();
     }
@@ -668,6 +673,9 @@ public class DocumentDao {
         q.setParameter("documentId", id);
         q.setParameter("deletedAt", deletedAt);
         q.executeUpdate();
+
+        // Comments may have changed, and a rebuild skips what is in the trash, files included
+        ThreadLocalContext.get().addAsyncEvent(new DocumentReindexAsyncEvent(List.of(id), true));
 
         AuditLogUtil.create(documentDb, AuditLogType.CREATE, userId);
     }

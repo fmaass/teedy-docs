@@ -48,16 +48,20 @@ public class FileDao {
     }
     
     /**
-     * Returns the list of all files.
+     * Returns one page of the active files, in the order of their IDs.
      *
-     * @param offset Offset
+     * <p>The page starts after an ID rather than at an offset: a row removed meanwhile in front of it does not
+     * shift the next page, so no row is skipped.</p>
+     *
+     * @param afterId ID of the last row of the previous page, or an empty string for the first page
      * @param limit Limit
      * @return List of files
      */
-    public List<File> findAll(int offset, int limit) {
+    public List<File> findAllAfter(String afterId, int limit) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
-        TypedQuery<File> q = em.createQuery("select f from File f where f.deleteDate is null", File.class);
-        q.setFirstResult(offset);
+        TypedQuery<File> q = em.createQuery("select f from File f where f.deleteDate is null and f.id > :afterId"
+                + " order by f.id", File.class);
+        q.setParameter("afterId", afterId);
         q.setMaxResults(limit);
         return q.getResultList();
     }

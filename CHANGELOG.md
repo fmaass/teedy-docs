@@ -19,12 +19,13 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
 
 ### Added
 - Teedy now asks for confirmation before you discard unsaved changes to a document or lose files waiting to be uploaded. The question appears when you leave the form, open another document, import an email or sign out. If you close or reload the tab, the browser may ask instead.
+- The search field now also finds documents by the names and synonyms of their tags and by the text of their comments. A tag counts only if you can see it. After tags are merged, their old names still find the documents, because they become synonyms of the remaining tag. At the first start after the update, Teedy rebuilds the search index once in the background. Until that is done, searches can miss documents. The rebuild uses the text already stored in the database, so no file goes through text recognition again and no action is needed.
 
 ### Changed
 - The container tag `latest` now always means the newest release. Until now it followed the main branch, which carries unfinished work. Builds of the main branch are published as `edge`: if you want them, change your image tag from `latest` to `edge`. For production, a pinned version tag is still recommended.
 - An `edge` image published on 20 December 2026 contained early work for v3.9 and raised the database schema to level 72. If the startup log says "Found database version 72, new version is 70", your database is already at level 72. This release can use it without a downgrade.
 - WebP pictures that need more than 512 MB of memory once decoded, or more than half of the memory Teedy may use, are no longer decoded. For such a picture, of about 130 megapixels or more, no new thumbnail is made and no text is recognized (processing it again also drops text recognized earlier), and exporting its document as a PDF fails; the file itself stays as it is and can be downloaded. To raise the limit, set the Java system property `com.twelvemonkeys.imageio.maxImageBytes`.
-- Lucene moves to 10.6.1. The search index is used as it is. If you go back to an older release afterwards, Teedy rebuilds the index from the database at the next start.
+- Lucene moves to 10.6.1. It can read the existing search index. If you go back to an older release afterwards, Teedy rebuilds the index from the database at the next start.
 
 ### Fixed
 - Saving a document again after a failed upload no longer removes tags that the server assigned in the meantime.
@@ -33,6 +34,7 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
 - If one file failed to upload and you removed it from the list, saving again uploaded the previously successful files a second time. Teedy now skips files that have already been uploaded.
 - In dark mode, the code samples in the search help and the controls and links in the description editor were hard to read. On phones, the pinned quick filter had a light bar. These elements now use the colours of the dark theme.
 - After switching themes, some parts of the page did not appear as intended until you reloaded it. The new theme now takes effect consistently without a reload.
+- The numbers in the tag tree now match the document list when a tag with sub-tags is selected or excluded. The list already counted the sub-tags in, but the numbers looked only at the tag itself. They can therefore change after the update.
 
 ## [3.8.11] - 2026-12-19
 
