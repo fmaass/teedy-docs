@@ -1,6 +1,7 @@
 package com.sismics.docs.core.util;
 
 import com.sismics.docs.core.dao.dto.CleanupFileDto;
+import com.sismics.docs.core.event.IndexEntriesDeletedAsyncEvent;
 import com.sismics.util.context.ThreadLocalContext;
 
 import jakarta.persistence.EntityManager;
@@ -71,6 +72,22 @@ public class CleanupStorageUtil {
     public static final long ORPHAN_MIN_AGE_MS = 24L * 60L * 60L * 1000L;
 
     private CleanupStorageUtil() {
+    }
+
+    /**
+     * Queue the removal of the search entries of every soft-deleted document and file. To be called in the
+     * transaction that hard-deletes those rows, right before it does: afterwards nothing names them any more,
+     * and a document keeps its entry while it is in the trash.
+     */
+    public static void queueIndexCleanup() {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        List<String> ids = new ArrayList<>(em.createQuery(
+                "select d.id from Document d where d.deleteDate is not null", String.class).getResultList());
+        ids.addAll(em.createQuery(
+                "select f.id from File f where f.deleteDate is not null", String.class).getResultList());
+        if (!ids.isEmpty()) {
+            ThreadLocalContext.get().addAsyncEvent(new IndexEntriesDeletedAsyncEvent(ids));
+        }
     }
 
     /**

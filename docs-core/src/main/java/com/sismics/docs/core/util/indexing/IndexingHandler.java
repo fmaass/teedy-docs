@@ -8,6 +8,7 @@ import com.sismics.docs.core.model.jpa.File;
 import com.sismics.docs.core.util.jpa.PaginatedList;
 import com.sismics.docs.core.util.jpa.SortCriteria;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -36,23 +37,34 @@ public interface IndexingHandler {
     void shutDown();
 
     /**
-     * Clear the index.
+     * Clear the index. It counts as incomplete until {@link #markIndexComplete()}.
+     *
+     * @return true if the write durably committed
      */
-    void clearIndex();
+    boolean clearIndex();
+
+    /**
+     * Record that the index holds everything the current format version indexes.
+     *
+     * @return true if the write durably committed
+     */
+    boolean markIndexComplete();
 
     /**
      * Index a list of documents.
      *
      * @param documentList All documents
+     * @return true if the write durably committed
      */
-    void createDocuments(List<Document> documentList);
+    boolean createDocuments(List<Document> documentList);
 
     /**
      * Index a list of files.
      *
      * @param fileList All files
+     * @return true if the write durably committed
      */
-    void createFiles(List<File> fileList);
+    boolean createFiles(List<File> fileList);
 
     /**
      * Index a new document.
@@ -92,6 +104,13 @@ public interface IndexingHandler {
      * @param id ID
      */
     void deleteDocument(String id);
+
+    /**
+     * Delete files and documents.
+     *
+     * @param ids IDs
+     */
+    void deleteDocuments(Collection<String> ids);
 
     /**
      * Create an ACL.

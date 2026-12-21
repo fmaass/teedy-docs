@@ -76,12 +76,24 @@ precise filtering. Prefix a term with an operator and a colon:
 | `by:` | Documents created by a user (exact username) | `by:jsmith` |
 | `workflow:` | Documents with a pending workflow step for you (`me`) | `workflow:me` |
 | `title:` | Exact title match — the whole value is one title (no comma splitting); repeat the operator to match any of several titles | `title:Invoice` |
-| `simple:` | Search simple fields only (not file content) | `simple:invoice` |
-| `full:` | Full-text search including file content | `full:invoice` |
+| `simple:` | Search titles, other metadata, tag names and comments (not file content) | `simple:invoice` |
+| `full:` | The same, including file content | `full:invoice` |
 | *(no prefix)* | Full-text search | `invoice` |
 
 Operators combine — `tag:invoice after:2026-01-01 !tag:paid` finds unpaid invoices
 created this year. Multiple `tag:`/`!tag:` terms are ANDed together.
+
+Words without an operator, `simple:` and `full:` also match the **names of the tags**
+on a document and the text of its **comments**, with the same tolerance for case,
+word beginnings and small typos as titles. All words of a search have to match within
+one of these places: `contract invoice` does not find a document with "contract" in
+the title and only a tag named "invoice" — use `contract tag:invoice` for that. The
+synonyms of a tag match like its name, so after merging tags the old names still find
+the documents. A tag matches only if you can read it, and the name of a parent tag does
+not find documents that carry only one of its children; `tag:` does that.
+
+After an update that extends what is searchable, Teedy rebuilds its search index once
+in the background. Until that is done, results can be incomplete.
 
 ### Tag wildcards
 
