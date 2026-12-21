@@ -422,6 +422,17 @@
       "revoke_confirm": "Révoquer le lien de partage « {name} » ? Toute personne l'utilisant perdra l'accès.",
       "revoked": "Lien de partage révoqué",
       "failed_revoke": "Échec de la révocation du lien de partage",
+      "expiry_label": "Dernier jour (facultatif)",
+      "works_through": "Valable jusqu'au {date} inclus",
+      "expired_after": "Expiré après le {date}",
+      "never_expires": "N'expire jamais",
+      "set_expiry": "Définir le dernier jour",
+      "change_expiry": "Modifier le dernier jour",
+      "save_expiry": "Enregistrer le dernier jour",
+      "remove_expiry": "Ne jamais expirer",
+      "expiry_saved": "Dernier jour enregistré",
+      "expiry_removed": "Le lien n'expire plus",
+      "failed_expiry": "Impossible d'enregistrer le dernier jour",
       "view": {
         "not_found": "Ce document partagé n'est plus disponible.",
         "footer": "Partagé via {brand}"

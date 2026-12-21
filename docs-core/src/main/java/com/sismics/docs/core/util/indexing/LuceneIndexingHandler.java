@@ -22,6 +22,7 @@ import com.sismics.docs.core.model.jpa.File;
 import com.sismics.docs.core.util.DescriptionTextUtil;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.docs.core.util.SecurityUtil;
+import com.sismics.docs.core.util.ShareExpiry;
 import com.sismics.docs.core.util.jpa.PaginatedList;
 import com.sismics.docs.core.util.jpa.PaginatedLists;
 import com.sismics.docs.core.util.jpa.QueryParam;
@@ -521,7 +522,10 @@ public class LuceneIndexingHandler implements IndexingHandler {
         sb.append(" left join (SELECT count(s.SHA_ID_C) count, ac.ACL_SOURCEID_C " +
                 "   FROM T_SHARE s, T_ACL ac " +
                 "   WHERE ac.ACL_TARGETID_C = s.SHA_ID_C AND ac.ACL_DELETEDATE_D IS NULL AND " +
-                "         s.SHA_DELETEDATE_D IS NULL group by ac.ACL_SOURCEID_C) s on s.ACL_SOURCEID_C = d.DOC_ID_C ");
+                "         s.SHA_DELETEDATE_D IS NULL AND (s.SHA_EXPIRYDATE_D IS NULL OR s.SHA_EXPIRYDATE_D >= :today) " +
+                "   group by ac.ACL_SOURCEID_C) s on s.ACL_SOURCEID_C = d.DOC_ID_C ");
+        // An expired link does not make a document shared; the join is always emitted, so is the parameter.
+        parameterMap.put("today", ShareExpiry.today());
         // Route-step join: pick the current (min-order) OPEN step of each ACTIVE route targeting one
         // of :targetIdList, exposed per document. The route must be ACTIVE (RTE_STATUS_C = 'ACTIVE'):
         // a terminal route (REJECTED/CANCELLED/DONE) exposes no current step even if an open step row

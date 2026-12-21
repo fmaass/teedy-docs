@@ -2,6 +2,8 @@ package com.sismics.docs.core.dao.dto;
 
 import com.sismics.docs.core.constant.PermType;
 
+import java.time.LocalDate;
+
 /**
  * Acl DTO.
  *
@@ -37,6 +39,11 @@ public class AclDto {
      * Target type.
      */
     private String targetType;
+
+    /**
+     * Last day of a share link; null for any other target and for a link that never expires.
+     */
+    private LocalDate shareExpiryDate;
 
     public String getId() {
         return id;
@@ -84,5 +91,13 @@ public class AclDto {
 
     public void setTargetType(String targetType) {
         this.targetType = targetType;
+    }
+
+    public LocalDate getShareExpiryDate() {
+        return shareExpiryDate;
+    }
+
+    public void setShareExpiryDate(LocalDate shareExpiryDate) {
+        this.shareExpiryDate = shareExpiryDate;
     }
 }

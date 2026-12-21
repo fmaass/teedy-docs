@@ -54,8 +54,9 @@ public class TestPopulatedMigration {
      * + tag icon column &amp; T_TAG_ICON 069 + T_TAG_SYNONYM tag-synonym table 070
      * + comparable number column on T_DOCUMENT_METADATA 071
      * + document-type tables &amp; T_DOCUMENT.DOC_IDTYPE_C 072
-     * + session sign-in date column &amp; T_DEVICE_TOKEN &amp; T_DEVICE_CODE 073). */
-    private static final int TARGET_VERSION = 73;
+     * + session sign-in date column &amp; T_DEVICE_TOKEN &amp; T_DEVICE_CODE 073
+     * + share-link last day column 074). */
+    private static final int TARGET_VERSION = 74;
 
     /** Version the fixture is seeded at (before the retirements). */
     private static final int SEED_VERSION = 36;

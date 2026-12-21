@@ -27,11 +27,22 @@ const { t } = useI18n()
 // is introduced onto a page that must work logged-out.
 const { brandName } = useBrand()
 
-const { data: doc, isLoading: loading, error, refetch } = useQuery({
+// A link can expire or be revoked while its page is still in the tab, so every visit asks the server again
+// and nothing from an earlier visit is shown before it has answered: no freshness window, no kept entry.
+const {
+  data: doc,
+  isFetchedAfterMount,
+  error,
+  refetch,
+} = useQuery({
   queryKey: computed(() => ['share', props.documentId, props.shareId]),
   queryFn: () => getDocument(props.documentId, true, props.shareId).then((r) => r.data),
   retry: false,
+  staleTime: 0,
+  gcTime: 0,
+  refetchOnMount: 'always',
 })
+const loading = computed(() => !isFetchedAfterMount.value)
 
 const sanitizedDescription = computed(() =>
   doc.value?.description ? DOMPurify.sanitize(doc.value.description) : '',

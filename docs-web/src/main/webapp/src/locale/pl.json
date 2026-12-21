@@ -422,6 +422,17 @@
       "revoke_confirm": "Unieważnić link udostępniania „{name}”? Każdy, kto go używa, straci dostęp.",
       "revoked": "Unieważniono link udostępniania",
       "failed_revoke": "Nie udało się unieważnić linku udostępniania",
+      "expiry_label": "Ostatni dzień (opcjonalnie)",
+      "works_through": "Ważny do {date} włącznie",
+      "expired_after": "Wygasł po {date}",
+      "never_expires": "Nigdy nie wygasa",
+      "set_expiry": "Ustaw ostatni dzień",
+      "change_expiry": "Zmień ostatni dzień",
+      "save_expiry": "Zapisz ostatni dzień",
+      "remove_expiry": "Bez wygasania",
+      "expiry_saved": "Zapisano ostatni dzień",
+      "expiry_removed": "Link już nie wygasa",
+      "failed_expiry": "Nie udało się zapisać ostatniego dnia",
       "view": {
         "not_found": "Ten udostępniony dokument nie jest już dostępny.",
         "footer": "Udostępniono przez {brand}"

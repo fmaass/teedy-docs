@@ -80,6 +80,8 @@ final class ConformanceDocuments {
         put(ownerToken, "/acl", new Form().param("source", fullId).param("perm", "READ")
                 .param("target", "conformance_reader").param("type", "USER"));
         shareId = put(ownerToken, "/share", new Form().param("id", fullId));
+        // A second link with a last day, so that the owner's view shows its expiry_date and expired
+        put(ownerToken, "/share", new Form().param("id", fullId).param("expiry_date", "2099-12-31"));
         // An administrator may start a workflow on any document
         post(adminToken, "/route/start", new Form().param("documentId", fullId).param("routeModelId",
                 put(adminToken, "/routemodel", new Form().param("name", "conformance").param("steps", """

@@ -11,6 +11,7 @@ import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.util.AuditLogUtil;
 import com.sismics.docs.core.util.DescriptionSanitizer;
 import com.sismics.docs.core.util.PrincipalDeletionUtil;
+import com.sismics.docs.core.util.ShareExpiry;
 import com.sismics.util.context.ThreadLocalContext;
 
 import jakarta.persistence.EntityManager;
@@ -61,7 +62,7 @@ public class DocumentDao {
      * documents, as today. ROUTING grants are excluded (a route is deliberately canceled on deletion and
      * must not block it), and the owner's own base grants (target == owner) are excluded. Any remaining
      * grant — to another user, a group, or a share link — means the account is sharing documents and must
-     * not be silently deleted. The count is done in one native statement so it composes with the owner-row
+     * not be silently deleted. A share link past its last day shares nothing and does not count. The count is done in one native statement so it composes with the owner-row
      * lock the caller holds.
      *
      * @param ownerId Owner user ID
@@ -73,9 +74,12 @@ public class DocumentDao {
                 + " join T_DOCUMENT d on d.DOC_ID_C = a.ACL_SOURCEID_C"
                 + " where d.DOC_IDUSER_C = :ownerId and d.DOC_DELETEDATE_D is null"
                 + " and a.ACL_DELETEDATE_D is null and a.ACL_TYPE_C = :type"
-                + " and a.ACL_TARGETID_C <> :ownerId");
+                + " and a.ACL_TARGETID_C <> :ownerId"
+                + " and not exists (select 1 from T_SHARE s where s.SHA_ID_C = a.ACL_TARGETID_C"
+                + " and s.SHA_EXPIRYDATE_D is not null and s.SHA_EXPIRYDATE_D < :today)");
         q.setParameter("ownerId", ownerId);
         q.setParameter("type", AclType.USER.name());
+        q.setParameter("today", ShareExpiry.today());
         return ((Number) q.getSingleResult()).longValue() > 0;
     }
 
@@ -287,7 +291,7 @@ public class DocumentDao {
 
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         StringBuilder sb = new StringBuilder("select distinct d.DOC_ID_C, d.DOC_TITLE_C, d.DOC_DESCRIPTION_C, d.DOC_SUBJECT_C, d.DOC_IDENTIFIER_C, d.DOC_PUBLISHER_C, d.DOC_FORMAT_C, d.DOC_SOURCE_C, d.DOC_TYPE_C, d.DOC_COVERAGE_C, d.DOC_RIGHTS_C, d.DOC_CREATEDATE_D, d.DOC_UPDATEDATE_D, d.DOC_LANGUAGE_C, d.DOC_IDFILE_C, d.DOC_IDFILECOVER_C,");
-        sb.append(" (select count(s.SHA_ID_C) from T_SHARE s, T_ACL ac where ac.ACL_SOURCEID_C = d.DOC_ID_C and ac.ACL_TARGETID_C = s.SHA_ID_C and ac.ACL_DELETEDATE_D is null and s.SHA_DELETEDATE_D is null) shareCount, ");
+        sb.append(" (select count(s.SHA_ID_C) from T_SHARE s, T_ACL ac where ac.ACL_SOURCEID_C = d.DOC_ID_C and ac.ACL_TARGETID_C = s.SHA_ID_C and ac.ACL_DELETEDATE_D is null and s.SHA_DELETEDATE_D is null and (s.SHA_EXPIRYDATE_D is null or s.SHA_EXPIRYDATE_D >= :today)) shareCount, ");
         // Superseded versions stay in T_FILE; counting them would disagree with the list and Files
         // section (FileDao.countByDocumentsIds) and make a one-file document look multi-file.
         sb.append(" (select count(f.FIL_ID_C) from T_FILE f where f.FIL_DELETEDATE_D is null and f.FIL_LATESTVERSION_B = true and f.FIL_IDDOC_C = d.DOC_ID_C) fileCount, ");
@@ -298,6 +302,7 @@ public class DocumentDao {
 
         Query q = em.createNativeQuery(sb.toString());
         q.setParameter("id", id);
+        q.setParameter("today", ShareExpiry.today());
 
         Object[] o;
         try {

@@ -4,11 +4,14 @@ import { useI18n } from 'vue-i18n'
 import { useQueryClient } from '@tanstack/vue-query'
 import { type Acl, type InheritedAcl } from '../../api/document'
 import { addAcl, deleteAcl, searchAclTargets, type AclTarget } from '../../api/acl'
-import { createShare, deleteShare, buildShareUrl } from '../../api/share'
+import { createShare, deleteShare, buildShareUrl, updateShareExpiry, fromExpiryDate } from '../../api/share'
+import { formatDate } from '../../utils/formatters'
+import { queryKeys } from '../../api/queryKeys'
 import Button from 'primevue/button'
 import AutoComplete from 'primevue/autocomplete'
 import Select from 'primevue/select'
 import InputText from 'primevue/inputtext'
+import DatePicker from 'primevue/datepicker'
 import TagBadge from '../../components/TagBadge.vue'
 import { useToast } from 'primevue/usetoast'
 import { useConfirmDanger } from '../../composables/useConfirmDanger'
@@ -111,23 +114,45 @@ function typeIcon(type: string) {
 // share token used in the public link. The share URL embeds this token, so the
 // entire share section (list, URLs, copy, create, revoke) is rendered only when
 // doc.writable — a read-only reader must not be able to read/redistribute it.
+// The links decide whether a document counts as shared, which the document lists show and search by.
+function refreshDocument(documentId: string) {
+  queryClient.invalidateQueries({ queryKey: ['document', documentId] })
+  queryClient.invalidateQueries({ queryKey: queryKeys.documents() })
+}
+
+// A link may have a last day (the server's time zone); the server says whether it has passed, so the
+// owner sees an expired link as expired even when this browser's clock or zone differs.
 const shares = computed(() =>
   acls.value
     .filter((a) => a.type === 'SHARE')
-    .map((a) => ({ id: a.id, name: a.name, url: buildShareUrl(doc.value!.id, a.id) })),
+    .map((a) => ({
+      id: a.id,
+      name: a.name,
+      url: buildShareUrl(doc.value!.id, a.id),
+      expiryDate: a.expiry_date ?? null,
+      expired: a.expired === true,
+    })),
 )
 
+function expiryLabel(share: { expiryDate: string | null; expired: boolean }) {
+  if (!share.expiryDate) return t('ui.share.never_expires')
+  const date = formatDate(fromExpiryDate(share.expiryDate).getTime())
+  return share.expired ? t('ui.share.expired_after', { date }) : t('ui.share.works_through', { date })
+}
+
 const shareName = ref('')
+const newShareExpiry = ref<Date | null>(null)
 const creatingShare = ref(false)
 
 async function handleCreateShare() {
   if (!doc.value) return
   creatingShare.value = true
   try {
-    await createShare(doc.value.id, shareName.value)
-    queryClient.invalidateQueries({ queryKey: ['document', doc.value.id] })
+    await createShare(doc.value.id, shareName.value, newShareExpiry.value)
+    refreshDocument(doc.value.id)
     toast.add({ severity: 'success', summary: t('ui.share.created'), life: 2000 })
     shareName.value = ''
+    newShareExpiry.value = null
   } catch {
     toast.add({ severity: 'error', summary: t('ui.share.failed_create'), life: 3000 })
   } finally {
@@ -144,6 +169,35 @@ async function copyShareUrl(url: string) {
   }
 }
 
+// One link at a time has its last day open for editing.
+const editingExpiryId = ref<string | null>(null)
+const editingExpiry = ref<Date | null>(null)
+const savingExpiry = ref(false)
+
+function startEditExpiry(share: { id: string; expiryDate: string | null }) {
+  editingExpiryId.value = share.id
+  editingExpiry.value = share.expiryDate ? fromExpiryDate(share.expiryDate) : null
+}
+
+async function saveExpiry(shareId: string, expiryDate: Date | null) {
+  if (!doc.value) return
+  savingExpiry.value = true
+  try {
+    await updateShareExpiry(shareId, expiryDate)
+    refreshDocument(doc.value.id)
+    toast.add({
+      severity: 'success',
+      summary: expiryDate ? t('ui.share.expiry_saved') : t('ui.share.expiry_removed'),
+      life: 2000,
+    })
+    editingExpiryId.value = null
+  } catch {
+    toast.add({ severity: 'error', summary: t('ui.share.failed_expiry'), life: 3000 })
+  } finally {
+    savingExpiry.value = false
+  }
+}
+
 function confirmRevokeShare(share: { id: string; name: string | null }) {
   confirmDanger({
     message: t('ui.share.revoke_confirm', { name: share.name || t('ui.share.unnamed') }),
@@ -153,7 +207,7 @@ function confirmRevokeShare(share: { id: string; name: string | null }) {
       if (!doc.value) return
       try {
         await deleteShare(share.id)
-        queryClient.invalidateQueries({ queryKey: ['document', doc.value.id] })
+        refreshDocument(doc.value.id)
         toast.add({ severity: 'success', summary: t('ui.share.revoked'), life: 2000 })
       } catch {
         toast.add({ severity: 'error', summary: t('ui.share.failed_revoke'), life: 3000 })
@@ -207,7 +261,62 @@ function confirmRevokeShare(share: { id: string; name: string | null }) {
           <div class="share-main">
             <span class="share-name">{{ share.name || t('ui.share.unnamed') }}</span>
             <span class="share-url">{{ share.url }}</span>
+            <span class="share-expiry" :class="{ 'share-expired': share.expired }">{{ expiryLabel(share) }}</span>
+            <div v-if="editingExpiryId === share.id" class="share-expiry-edit">
+              <DatePicker
+                v-model="editingExpiry"
+                :inputId="`share-expiry-${share.id}`"
+                :manualInput="false"
+                dateFormat="yy-mm-dd"
+                size="small"
+                :aria-label="t('ui.share.expiry_label')"
+                :placeholder="t('ui.share.expiry_label')"
+              />
+              <Button
+                icon="pi pi-check"
+                text
+                rounded
+                size="small"
+                :disabled="!editingExpiry"
+                :loading="savingExpiry"
+                @click="saveExpiry(share.id, editingExpiry)"
+                v-tooltip="t('ui.share.save_expiry')"
+                :aria-label="t('ui.share.save_expiry')"
+              />
+              <Button
+                icon="pi pi-times"
+                text
+                rounded
+                size="small"
+                severity="secondary"
+                @click="editingExpiryId = null"
+                v-tooltip="t('cancel')"
+                :aria-label="t('cancel')"
+              />
+            </div>
           </div>
+          <Button
+            icon="pi pi-calendar"
+            text
+            rounded
+            size="small"
+            severity="secondary"
+            @click="startEditExpiry(share)"
+            v-tooltip="share.expiryDate ? t('ui.share.change_expiry') : t('ui.share.set_expiry')"
+            :aria-label="share.expiryDate ? t('ui.share.change_expiry') : t('ui.share.set_expiry')"
+          />
+          <Button
+            v-if="share.expiryDate"
+            icon="pi pi-calendar-times"
+            text
+            rounded
+            size="small"
+            severity="secondary"
+            :loading="savingExpiry && editingExpiryId === null"
+            @click="saveExpiry(share.id, null)"
+            v-tooltip="t('ui.share.remove_expiry')"
+            :aria-label="t('ui.share.remove_expiry')"
+          />
           <Button
             icon="pi pi-copy"
             text
@@ -242,6 +351,16 @@ function confirmRevokeShare(share: { id: string; name: string | null }) {
             class="add-acl-autocomplete"
             :placeholder="t('ui.share.name_placeholder')"
             @keyup.enter="handleCreateShare"
+          />
+          <DatePicker
+            v-model="newShareExpiry"
+            inputId="share-expiry-new"
+            :manualInput="false"
+            dateFormat="yy-mm-dd"
+            size="small"
+            showClear
+            :aria-label="t('ui.share.expiry_label')"
+            :placeholder="t('ui.share.expiry_label')"
           />
           <Button
             :label="t('ui.share.create_button')"
@@ -488,5 +607,21 @@ function confirmRevokeShare(share: { id: string; name: string | null }) {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono, monospace);
+}
+
+.share-expiry {
+  font-size: var(--teedy-font-size-xs);
+  color: var(--p-text-muted-color);
+}
+.share-expiry.share-expired {
+  color: var(--teedy-danger-text);
+  font-weight: 500;
+}
+
+.share-expiry-edit {
+  display: flex;
+  align-items: center;
+  gap: var(--teedy-space-xs);
+  margin-top: var(--teedy-space-xs);
 }
 </style>

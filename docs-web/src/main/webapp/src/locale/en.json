@@ -422,6 +422,17 @@
       "revoke_confirm": "Revoke the share link \"{name}\"? Anyone using it will lose access.",
       "revoked": "Share link revoked",
       "failed_revoke": "Failed to revoke share link",
+      "expiry_label": "Last day (optional)",
+      "works_through": "Works through {date}",
+      "expired_after": "Expired after {date}",
+      "never_expires": "Never expires",
+      "set_expiry": "Set last day",
+      "change_expiry": "Change last day",
+      "save_expiry": "Save last day",
+      "remove_expiry": "Never expire",
+      "expiry_saved": "Last day saved",
+      "expiry_removed": "The link no longer expires",
+      "failed_expiry": "Could not save the last day",
       "view": {
         "not_found": "This shared document is no longer available.",
         "footer": "Shared via {brand}"

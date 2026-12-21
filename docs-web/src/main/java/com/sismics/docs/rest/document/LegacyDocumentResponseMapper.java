@@ -86,6 +86,10 @@ public final class LegacyDocumentResponseMapper {
                     .add("id", acl.id())
                     .add("type", acl.type());
             nullableString(aclBuilder, "name", acl.name());
+            if (acl.expiryDate() != null) {
+                aclBuilder.add("expiry_date", acl.expiryDate())
+                        .add("expired", acl.expired());
+            }
             acls.add(aclBuilder);
         }
         document.add("acls", acls)

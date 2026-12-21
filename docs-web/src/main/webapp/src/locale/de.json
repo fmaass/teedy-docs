@@ -422,6 +422,17 @@
       "revoke_confirm": "Freigabe-Link \"{name}\" widerrufen? Wer ihn verwendet, verliert den Zugriff.",
       "revoked": "Freigabe-Link widerrufen",
       "failed_revoke": "Freigabe-Link konnte nicht widerrufen werden",
+      "expiry_label": "Letzter Tag (optional)",
+      "works_through": "Gültig bis einschließlich {date}",
+      "expired_after": "Abgelaufen nach dem {date}",
+      "never_expires": "Läuft nie ab",
+      "set_expiry": "Letzten Tag festlegen",
+      "change_expiry": "Letzten Tag ändern",
+      "save_expiry": "Letzten Tag speichern",
+      "remove_expiry": "Nie ablaufen lassen",
+      "expiry_saved": "Letzter Tag gespeichert",
+      "expiry_removed": "Der Link läuft nicht mehr ab",
+      "failed_expiry": "Der letzte Tag konnte nicht gespeichert werden",
       "view": {
         "not_found": "Dieses freigegebene Dokument ist nicht mehr verfügbar.",
         "footer": "Freigegeben über {brand}"

@@ -3532,6 +3532,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "expiry_date": {
+                    "type": "string",
+                    "description": "Last day on which the link works, as yyyy-MM-dd in the server's time zone; omitted or empty for a link that never expires"
                   }
                 }
               }
@@ -3546,6 +3550,47 @@
       }
     },
     "/share/{id}": {
+      "post": {
+        "tags": [
+          "share"
+        ],
+        "summary": "Set, change or remove the last day of a share link",
+        "operationId": "post_share_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expiry_date": {
+                    "type": "string",
+                    "description": "Last day on which the link works, as yyyy-MM-dd in the server's time zone; an empty value removes it, so the link never expires"
+                  }
+                },
+                "required": [
+                  "expiry_date"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "share"
@@ -6345,7 +6390,7 @@
           },
           "shared": {
             "type": "boolean",
-            "description": "True if a share link exists"
+            "description": "True if the document has a share link that still works; a link past its last day does not count"
           },
           "active_route": {
             "type": "boolean",
@@ -6507,7 +6552,7 @@
           },
           "shared": {
             "type": "boolean",
-            "description": "True if a share link exists"
+            "description": "True if the document has a share link that still works; a link past its last day does not count"
           },
           "writable": {
             "type": "boolean",
@@ -6689,6 +6734,15 @@
             "type": "string",
             "nullable": true,
             "description": "Name of the user, group or share link; null for a share link without a name"
+          },
+          "expiry_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Last day on which a share link works, in the server's time zone; only on a share link that has one"
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "True once the last day of the share link has passed; only on a share link that has a last day"
           }
         }
       },

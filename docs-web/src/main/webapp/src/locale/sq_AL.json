@@ -422,6 +422,17 @@
       "revoke_confirm": "Të revokohet lidhja e ndarjes \"{name}\"? Kushdo që e përdor do të humbasë qasjen.",
       "revoked": "Lidhja e ndarjes u revokua",
       "failed_revoke": "Revokimi i lidhjes së ndarjes dështoi",
+      "expiry_label": "Dita e fundit (opsionale)",
+      "works_through": "E vlefshme deri më {date} përfshirë",
+      "expired_after": "Skadoi pas {date}",
+      "never_expires": "Nuk skadon kurrë",
+      "set_expiry": "Cakto ditën e fundit",
+      "change_expiry": "Ndrysho ditën e fundit",
+      "save_expiry": "Ruaj ditën e fundit",
+      "remove_expiry": "Mos skado kurrë",
+      "expiry_saved": "Dita e fundit u ruajt",
+      "expiry_removed": "Lidhja nuk skadon më",
+      "failed_expiry": "Dita e fundit nuk u ruajt dot",
       "view": {
         "not_found": "Ky dokument i ndarë nuk është më i disponueshëm.",
         "footer": "Ndarë përmes {brand}"

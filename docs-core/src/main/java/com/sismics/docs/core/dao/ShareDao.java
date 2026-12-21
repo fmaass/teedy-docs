@@ -1,11 +1,13 @@
 package com.sismics.docs.core.dao;
 
 import com.sismics.docs.core.model.jpa.Share;
+import com.sismics.docs.core.util.ShareExpiry;
 import com.sismics.util.context.ThreadLocalContext;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.NoResultException;
 import jakarta.persistence.Query;
+import java.time.LocalDate;
 import java.util.Date;
 import java.util.UUID;
 
@@ -41,13 +43,36 @@ public class ShareDao {
      * {@code "admin"}, or another principal's ID) resolves to {@code null} here and is never added to the
      * caller's ACL target list — closing the share-parameter ACL bypass.</p>
      *
+     * <p>A link past its last day is not active either, so it grants nothing; any other right of the caller
+     * is untouched.</p>
+     *
      * @param id Share ID
-     * @return The active share, or null if it does not exist or is deleted
+     * @return The active share, or null if it does not exist, is deleted or has expired
      */
     public Share getActiveShare(String id) {
         if (id == null) {
             return null;
         }
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createQuery("select s from Share s where s.id = :id and s.deleteDate is null"
+                + " and (s.expiryDate is null or s.expiryDate >= :today)");
+        q.setParameter("id", id);
+        q.setParameter("today", ShareExpiry.today());
+        try {
+            return (Share) q.getSingleResult();
+        } catch (NoResultException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Returns a non-deleted share by its ID, expired or not, for its owner to manage. Never use it to grant
+     * access: that is {@link #getActiveShare}.
+     *
+     * @param id Share ID
+     * @return The share, or null if it does not exist or is deleted
+     */
+    public Share getShare(String id) {
         EntityManager em = ThreadLocalContext.get().getEntityManager();
         Query q = em.createQuery("select s from Share s where s.id = :id and s.deleteDate is null");
         q.setParameter("id", id);
@@ -56,6 +81,22 @@ public class ShareDao {
         } catch (NoResultException e) {
             return null;
         }
+    }
+
+    /**
+     * Sets or removes the last day of a non-deleted share, expired or not. An explicit update: the share
+     * read for the permission check is not relied on to still be managed when the request commits.
+     *
+     * @param id Share ID
+     * @param expiryDate Last day, or null for a link that never expires
+     * @return True if a share was updated
+     */
+    public boolean updateExpiryDate(String id, LocalDate expiryDate) {
+        EntityManager em = ThreadLocalContext.get().getEntityManager();
+        Query q = em.createQuery("update Share s set s.expiryDate = :expiryDate where s.id = :id and s.deleteDate is null");
+        q.setParameter("expiryDate", expiryDate);
+        q.setParameter("id", id);
+        return q.executeUpdate() == 1;
     }
 
     /**

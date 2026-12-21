@@ -8,6 +8,7 @@ import com.sismics.docs.core.model.jpa.Document;
 import com.sismics.docs.core.model.jpa.Share;
 import com.sismics.docs.core.model.jpa.User;
 import com.sismics.docs.core.util.DocumentUtil;
+import com.sismics.docs.core.util.ShareExpiry;
 import com.sismics.util.context.ThreadLocalContext;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -183,6 +184,45 @@ public class TestCredentialLifecycleDao extends BaseTransactionalTest {
         ThreadLocalContext.get().getEntityManager().flush();
         Assertions.assertTrue(new DocumentDao().hasActiveDocumentsSharedToOthers(owner.getId()),
                 "a share-link grant counts as shared-to-others (G6)");
+    }
+
+    @Test
+    public void guardIgnoresAnExpiredShareLinkOnly() throws Exception {
+        User owner = user("clc_ge_");
+        String docId = doc(owner, "expiredlink");
+        Share share = new Share();
+        share.setName("link");
+        share.setExpiryDate(ShareExpiry.today().minusDays(1));
+        new ShareDao().create(share);
+        grantUserAcl(docId, share.getId(), owner.getId());
+        ThreadLocalContext.get().getEntityManager().flush();
+        Assertions.assertFalse(new DocumentDao().hasActiveDocumentsSharedToOthers(owner.getId()),
+                "a link past its last day shares nothing");
+
+        Share today = new Share();
+        today.setName("today");
+        today.setExpiryDate(ShareExpiry.today());
+        new ShareDao().create(today);
+        grantUserAcl(docId, today.getId(), owner.getId());
+        ThreadLocalContext.get().getEntityManager().flush();
+        Assertions.assertTrue(new DocumentDao().hasActiveDocumentsSharedToOthers(owner.getId()),
+                "a link on its last day still shares the document");
+    }
+
+    @Test
+    public void guardKeepsAUserGrantBesideAnExpiredLink() throws Exception {
+        User owner = user("clc_gu_");
+        User other = user("clc_guo_");
+        String docId = doc(owner, "expiredlinkanduser");
+        Share share = new Share();
+        share.setName("link");
+        share.setExpiryDate(ShareExpiry.today().minusDays(1));
+        new ShareDao().create(share);
+        grantUserAcl(docId, share.getId(), owner.getId());
+        grantUserAcl(docId, other.getId(), owner.getId());
+        ThreadLocalContext.get().getEntityManager().flush();
+        Assertions.assertTrue(new DocumentDao().hasActiveDocumentsSharedToOthers(owner.getId()),
+                "a grant to another user still counts beside an expired link");
     }
 
     @Test

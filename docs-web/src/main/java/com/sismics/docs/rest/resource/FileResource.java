@@ -1070,7 +1070,12 @@ public class FileResource extends BaseResource {
             builder.header("Content-Security-Policy", "sandbox; default-src 'none'")
                     .header("X-Content-Type-Options", "nosniff");
         }
-        if (decrypt) {
+        if (decrypt && shareId != null) {
+            // Whatever a link serves is asked for again each time: the link may get a last day or be revoked
+            // later, and a copy kept for a year would outlive it. Only reaching this point needed the link.
+            builder.header(HttpHeaders.CACHE_CONTROL, "private, no-cache")
+                    .header(HttpHeaders.EXPIRES, "0");
+        } else if (decrypt) {
             // Cache real files
             builder.header(HttpHeaders.CACHE_CONTROL, "private")
                     .header(HttpHeaders.EXPIRES, HttpUtil.buildExpiresHeader(3_600_000L * 24L * 365L));

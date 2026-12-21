@@ -25,6 +25,7 @@ vi.mock('@tanstack/vue-query', () => ({
     return {
       data: computed(() => (isTheme ? themeRef.value : docRef.value)),
       isLoading: computed(() => false),
+      isFetchedAfterMount: computed(() => true),
       error: computed(() => null),
       refetch: vi.fn(),
     }

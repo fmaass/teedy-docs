@@ -422,6 +422,17 @@
       "revoke_confirm": "撤銷分享連結「{name}」？任何使用它的人都將失去存取權。",
       "revoked": "已撤銷分享連結",
       "failed_revoke": "撤銷分享連結失敗",
+      "expiry_label": "最後一天（選填）",
+      "works_through": "有效期至 {date}（含）",
+      "expired_after": "已於 {date} 後過期",
+      "never_expires": "永不過期",
+      "set_expiry": "設定最後一天",
+      "change_expiry": "變更最後一天",
+      "save_expiry": "儲存最後一天",
+      "remove_expiry": "設為永不過期",
+      "expiry_saved": "最後一天已儲存",
+      "expiry_removed": "連結不再過期",
+      "failed_expiry": "無法儲存最後一天",
       "view": {
         "not_found": "此分享的文件已不再可用。",
         "footer": "透過 {brand} 分享"

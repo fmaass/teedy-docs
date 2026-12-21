@@ -422,6 +422,17 @@
       "revoke_confirm": "撤销共享链接“{name}”？使用它的任何人都将失去访问权限。",
       "revoked": "共享链接已撤销",
       "failed_revoke": "撤销共享链接失败",
+      "expiry_label": "最后一天（可选）",
+      "works_through": "有效期至 {date}（含）",
+      "expired_after": "已于 {date} 后过期",
+      "never_expires": "永不过期",
+      "set_expiry": "设置最后一天",
+      "change_expiry": "更改最后一天",
+      "save_expiry": "保存最后一天",
+      "remove_expiry": "设为永不过期",
+      "expiry_saved": "最后一天已保存",
+      "expiry_removed": "链接不再过期",
+      "failed_expiry": "无法保存最后一天",
       "view": {
         "not_found": "此共享文档已不再可用。",
         "footer": "通过 {brand} 共享"

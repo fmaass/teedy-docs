@@ -422,6 +422,17 @@
       "revoke_confirm": "Revogar a ligação de partilha \"{name}\"? Qualquer pessoa que a esteja a utilizar perderá o acesso.",
       "revoked": "Ligação de partilha revogada",
       "failed_revoke": "Falha ao revogar a ligação de partilha",
+      "expiry_label": "Último dia (opcional)",
+      "works_through": "Válida até {date}, inclusive",
+      "expired_after": "Expirou após {date}",
+      "never_expires": "Nunca expira",
+      "set_expiry": "Definir último dia",
+      "change_expiry": "Alterar último dia",
+      "save_expiry": "Guardar último dia",
+      "remove_expiry": "Nunca expirar",
+      "expiry_saved": "Último dia guardado",
+      "expiry_removed": "A ligação já não expira",
+      "failed_expiry": "Não foi possível guardar o último dia",
       "view": {
         "not_found": "Este documento partilhado já não está disponível.",
         "footer": "Partilhado através de {brand}"

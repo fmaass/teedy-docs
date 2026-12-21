@@ -56,8 +56,10 @@ public record DocumentView(
 
     /**
      * A direct ACL on the document. {@code name} is nullable (rendered as JSON {@code null}).
+     * {@code expiryDate} (yyyy-MM-dd) and {@code expired} are set only for a share link with a last day,
+     * and are omitted from the response otherwise.
      */
-    public record AclView(String perm, String id, String name, String type) {
+    public record AclView(String perm, String id, String name, String type, String expiryDate, Boolean expired) {
     }
 
     /**

@@ -422,6 +422,17 @@
       "revoke_confirm": "¿Revocar el enlace de uso compartido \"{name}\"? Quien lo esté usando perderá el acceso.",
       "revoked": "Enlace de uso compartido revocado",
       "failed_revoke": "No se pudo revocar el enlace de uso compartido",
+      "expiry_label": "Último día (opcional)",
+      "works_through": "Válido hasta el {date} inclusive",
+      "expired_after": "Caducó después del {date}",
+      "never_expires": "No caduca nunca",
+      "set_expiry": "Fijar el último día",
+      "change_expiry": "Cambiar el último día",
+      "save_expiry": "Guardar el último día",
+      "remove_expiry": "Que no caduque nunca",
+      "expiry_saved": "Último día guardado",
+      "expiry_removed": "El enlace ya no caduca",
+      "failed_expiry": "No se pudo guardar el último día",
       "view": {
         "not_found": "Este documento compartido ya no está disponible.",
         "footer": "Compartido a través de {brand}"

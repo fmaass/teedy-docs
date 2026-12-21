@@ -50,11 +50,13 @@ import com.sismics.docs.core.util.DescriptionSanitizer;
 import com.sismics.docs.core.util.DirectoryUtil;
 import com.sismics.docs.core.util.FileUtil;
 import com.sismics.docs.core.util.MetadataUtil;
+import com.sismics.docs.core.util.ShareExpiry;
 import com.sismics.docs.core.util.jpa.SortCriteria;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.text.MessageFormat;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -115,8 +117,11 @@ public class JpaDocumentRepository implements DocumentRepository {
         List<AclView> acls = new ArrayList<>();
         for (AclDto aclDto : aclDao.getVisibleBySourceId(documentId, AclType.USER,
                 query.userTargetIds(), query.shareId())) {
+            LocalDate expiryDate = aclDto.getShareExpiryDate();
             acls.add(new AclView(aclDto.getPerm().name(), aclDto.getTargetId(),
-                    aclDto.getTargetName(), aclDto.getTargetType()));
+                    aclDto.getTargetName(), aclDto.getTargetType(),
+                    expiryDate == null ? null : expiryDate.toString(),
+                    expiryDate == null ? null : ShareExpiry.isExpired(expiryDate)));
         }
         boolean writable = aclDao.checkPermission(documentId, PermType.WRITE, query.readTargetIds());
 

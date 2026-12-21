@@ -1,5 +1,6 @@
 package com.sismics.docs.core.model.jpa;
 
+import java.time.LocalDate;
 import java.util.Date;
 
 import jakarta.persistence.Column;
@@ -40,6 +41,13 @@ public class Share {
     @Column(name = "SHA_DELETEDATE_D")
     private Date deleteDate;
 
+    /**
+     * Last day on which the link works, a calendar date of the server's time zone; null for a link that
+     * never expires.
+     */
+    @Column(name = "SHA_EXPIRYDATE_D")
+    private LocalDate expiryDate;
+
     public String getId() {
         return id;
     }
@@ -70,6 +78,14 @@ public class Share {
 
     public void setDeleteDate(Date deleteDate) {
         this.deleteDate = deleteDate;
+    }
+
+    public LocalDate getExpiryDate() {
+        return expiryDate;
+    }
+
+    public void setExpiryDate(LocalDate expiryDate) {
+        this.expiryDate = expiryDate;
     }
 
     @Override

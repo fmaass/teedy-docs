@@ -422,6 +422,17 @@
       "revoke_confirm": "Revocare il link di condivisione \"{name}\"? Chiunque lo stia usando perderà l'accesso.",
       "revoked": "Link di condivisione revocato",
       "failed_revoke": "Impossibile revocare il link di condivisione",
+      "expiry_label": "Ultimo giorno (facoltativo)",
+      "works_through": "Valido fino al {date} compreso",
+      "expired_after": "Scaduto dopo il {date}",
+      "never_expires": "Non scade mai",
+      "set_expiry": "Imposta l'ultimo giorno",
+      "change_expiry": "Modifica l'ultimo giorno",
+      "save_expiry": "Salva l'ultimo giorno",
+      "remove_expiry": "Non far scadere mai",
+      "expiry_saved": "Ultimo giorno salvato",
+      "expiry_removed": "Il link non scade più",
+      "failed_expiry": "Impossibile salvare l'ultimo giorno",
       "view": {
         "not_found": "Questo documento condiviso non è più disponibile.",
         "footer": "Condiviso tramite {brand}"

@@ -66,13 +66,29 @@ account.
 
 | Action | Request |
 |--------|---------|
-| Create a share | `PUT /api/share` with form params `id` (document ID), `name` (optional) |
+| Create a share | `PUT /api/share` with form params `id` (document ID), `name` (optional), `expiry_date` (optional, `yyyy-MM-dd`) |
+| Set, change or remove the last day | `POST /api/share/{shareId}` with form param `expiry_date` (`yyyy-MM-dd`, or empty to remove it) |
 | Delete a share | `DELETE /api/share/{shareId}` |
 
 Creating a share adds a `SHARE`-type ACL granting `READ` on the document and
 returns a share ID. The public URL embeds both the document ID and the share ID;
 opening it serves the document read-only to an anonymous visitor. Delete the share
 to revoke the link.
+
+A link can have a last day. It works through the end of that day in the server's
+time zone and grants nothing afterwards; anyone with their own right to the document
+keeps it. A link without a last day never expires, which is also what every link
+created before this option existed keeps. Whoever may write the document sets,
+changes or removes the last day, also after it has passed; `POST /api/share/{shareId}`
+requires the `expiry_date` field, and only an empty value removes the last day. In
+the document's **Permissions** tab, the **Share links** section shows each link's
+last day, or that it has expired, and offers a calendar to pick one.
+
+An expired link does not make a document count as shared: neither the `shared` flag
+nor the `shared:yes` search counts it, and it does not keep its owner from deleting
+their account. Its owner still sees it until it is deleted. A browser asks the server
+again for every file it got through a link instead of keeping it, so a link that
+expires later also stops working in a browser that opened it earlier.
 
 Anyone who knows a share ID can open the document, so share IDs are only returned to
 users who hold `WRITE` on the document themselves. Everyone else gets at most the

@@ -38,6 +38,9 @@ export interface Acl {
   // Serialized via JsonUtil.nullable (LegacyDocumentResponseMapper): null for an unnamed SHARE ACL.
   name: string | null
   type: 'USER' | 'GROUP' | 'SHARE'
+  // Only on a share link with a last day (yyyy-MM-dd, the server's time zone).
+  expiry_date?: string
+  expired?: boolean
 }
 
 export interface InheritedAcl {
