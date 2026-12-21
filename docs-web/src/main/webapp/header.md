@@ -57,6 +57,21 @@ This parameter is split in segments using the space character (the other whitesp
 If a segment contains exactly one colon (`:`), it will be used as a field criteria (see bellow).
 In other cases (zero or more than one colon), the segment will be used as a search criteria for all fields including the document's files content.
 
+### Result order
+
+Text searches return the most relevant documents first, even when combined with filters.
+Each document takes the score of its best match across its own fields, its comments and its files.
+A match on the name or a synonym of one of its tags finds a document without raising its score,
+so a document found only through a tag comes after the documents whose own text matches.
+Ties are sorted by creation date (newest first), then by document ID (ascending).
+The same date and ID order applies when there is no search text.
+
+Click a column header to choose a different order until you leave the document list.
+For GET and POST requests to `/api/document/list`, set `sort_column` to override the default
+(for example, `0` for ID, `1` for title or `3` for creation date).
+The column sorts in ascending order unless you set `asc=false`.
+Without `sort_column`, the endpoint ignores `asc`.
+
 ### Search fields
 
 If a search `VALUE` is considered invalid, the search result will be empty.

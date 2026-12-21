@@ -74,12 +74,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 /**
  * Lucene indexing handler.
@@ -501,7 +500,8 @@ public class LuceneIndexingHandler implements IndexingHandler {
     public void findByCriteria(PaginatedList<DocumentDto> paginatedList, List<String> suggestionList, DocumentCriteria criteria, SortCriteria sortCriteria) throws Exception {
         Map<String, Object> parameterMap = new HashMap<>();
         List<String> criteriaList = new ArrayList<>();
-        SearchResult searchResult = null;
+        boolean hasText = !Strings.isNullOrEmpty(criteria.getSimpleSearch()) || !Strings.isNullOrEmpty(criteria.getFullSearch());
+        boolean byRelevance = hasText && sortCriteria == null;
 
         boolean trashQuery = Boolean.TRUE.equals(criteria.getDeleted());
 
@@ -517,7 +517,49 @@ public class LuceneIndexingHandler implements IndexingHandler {
         sb.append(" (select f.FIL_ROTATION_N from T_FILE f where f.FIL_ID_C = d.DOC_IDFILE_C) fileRotation, ");
         sb.append(" s.count c5, ");
         sb.append(" rs2.RTP_ID_C c7, rs2.RTP_NAME_C, d.DOC_UPDATEDATE_D c8, d.DOC_DELETEDATE_D c9 ");
+        if (byRelevance) {
+            // PostgreSQL requires the DISTINCT projection to include every ordering key.
+            sb.append(", coalesce(hits.score, 0) hitScore ");
+        }
         sb.append(" from T_DOCUMENT d ");
+        SearchResult searchResult = null;
+        if (hasText) {
+            searchResult = search(criteria.getSimpleSearch(), criteria.getFullSearch());
+            String textCriteria;
+            if (byRelevance) {
+                // Parallel arrays keep the SQL and bind count fixed even for thousands of hits. A left join: a
+                // document found only through one of its tags has no score and ranks after every scored hit.
+                sb.append(" left join unnest(cast(:hitIds as varchar array), cast(:hitScores as real array)) "
+                        + "as hits(document_id, score) on hits.document_id = d.DOC_ID_C ");
+                parameterMap.put("hitIds", searchResult.getDocumentIds().toArray(String[]::new));
+                parameterMap.put("hitScores", searchResult.scores.values().toArray(Float[]::new));
+                textCriteria = "hits.document_id is not null";
+            } else if (searchResult.getDocumentIds().isEmpty()) {
+                textCriteria = "1 = 0";
+            } else {
+                textCriteria = "d.DOC_ID_C in :documentIdList";
+                parameterMap.put("documentIdList", searchResult.getDocumentIds());
+            }
+
+            // A tag name or synonym is one more field of the document, but one the caller may not be allowed to see:
+            // only the tags the caller can read take part. They select documents and never add to a score, so no
+            // tag can move a document up the ranking.
+            List<TagDto> readableTagList = new TagDao().findByCriteria(
+                    new TagCriteria().setTargetIdList(criteria.getTargetIdList()), null);
+            List<String> matchedTagIdList = TagNameMatcher.match(new StandardAnalyzer(),
+                    toSearchQuery(criteria.getSimpleSearch(), criteria.getFullSearch()), readableTagList);
+            if (!matchedTagIdList.isEmpty()) {
+                textCriteria = "(" + textCriteria + " or d.DOC_ID_C in (select dtm.DOT_IDDOCUMENT_C"
+                        + " from T_DOCUMENT_TAG dtm where dtm.DOT_IDTAG_C in (:matchedTagIdList)"
+                        + " and dtm.DOT_DELETEDATE_D is null))";
+                parameterMap.put("matchedTagIdList", matchedTagIdList);
+            }
+            criteriaList.add(textCriteria);
+
+            String suggestionQuery = !Strings.isNullOrEmpty(criteria.getFullSearch())
+                    ? criteria.getFullSearch() : criteria.getSimpleSearch();
+            suggestSearchTerms(suggestionQuery, suggestionList);
+        }
         sb.append(" left join (SELECT count(s.SHA_ID_C) count, ac.ACL_SOURCEID_C " +
                 "   FROM T_SHARE s, T_ACL ac " +
                 "   WHERE ac.ACL_TARGETID_C = s.SHA_ID_C AND ac.ACL_DELETEDATE_D IS NULL AND " +
@@ -551,33 +593,6 @@ public class LuceneIndexingHandler implements IndexingHandler {
         }
         if (targetIdListReferenced) {
             parameterMap.put("targetIdList", criteria.getTargetIdList());
-        }
-        if (!Strings.isNullOrEmpty(criteria.getSimpleSearch()) || !Strings.isNullOrEmpty(criteria.getFullSearch())) {
-            searchResult = search(criteria.getSimpleSearch(), criteria.getFullSearch());
-            if (searchResult.getDocumentIds().isEmpty()) {
-                // If the search doesn't find any document, the request should return nothing
-                searchResult.getDocumentIds().add(UUID.randomUUID().toString());
-            }
-            String textCriteria = "d.DOC_ID_C in :documentIdList";
-            parameterMap.put("documentIdList", searchResult.getDocumentIds());
-
-            // A tag name or synonym is one more field of the document, but one the caller may not be allowed to see:
-            // only the tags the caller can read take part.
-            List<TagDto> readableTagList = new TagDao().findByCriteria(
-                    new TagCriteria().setTargetIdList(criteria.getTargetIdList()), null);
-            List<String> matchedTagIdList = TagNameMatcher.match(new StandardAnalyzer(),
-                    toSearchQuery(criteria.getSimpleSearch(), criteria.getFullSearch()), readableTagList);
-            if (!matchedTagIdList.isEmpty()) {
-                textCriteria = "(" + textCriteria + " or d.DOC_ID_C in (select dtm.DOT_IDDOCUMENT_C"
-                        + " from T_DOCUMENT_TAG dtm where dtm.DOT_IDTAG_C in (:matchedTagIdList)"
-                        + " and dtm.DOT_DELETEDATE_D is null))";
-                parameterMap.put("matchedTagIdList", matchedTagIdList);
-            }
-            criteriaList.add(textCriteria);
-
-            String suggestionQuery = !Strings.isNullOrEmpty(criteria.getFullSearch())
-                    ? criteria.getFullSearch() : criteria.getSimpleSearch();
-            suggestSearchTerms(suggestionQuery, suggestionList);
         }
         if (criteria.getCreateDateMin() != null) {
             criteriaList.add("d.DOC_CREATEDATE_D >= :createDateMin");
@@ -680,6 +695,11 @@ public class LuceneIndexingHandler implements IndexingHandler {
 
         sb.append(" where ");
         sb.append(Joiner.on(" and ").join(criteriaList));
+
+        if (sortCriteria == null) {
+            sb.append(byRelevance ? " order by hitScore desc, " : " order by ");
+            sb.append("c3 desc, c0 asc");
+        }
 
         // Perform the search
         QueryParam queryParam = new QueryParam(sb.toString(), parameterMap);
@@ -849,11 +869,11 @@ public class LuceneIndexingHandler implements IndexingHandler {
                 .build();
 
         // Search
-        Set<String> documentIds = new LinkedHashSet<>();
+        Map<String, Float> scores = new LinkedHashMap<>();
         DirectoryReader directoryReader = acquireDirectoryReader();
         if (directoryReader == null) {
             // The directory reader is not yet initialized (probably because there is nothing indexed)
-            return new SearchResult(query, documentIds);
+            return new SearchResult(query, scores);
         }
         try {
             IndexSearcher searcher = new IndexSearcher(directoryReader);
@@ -876,14 +896,15 @@ public class LuceneIndexingHandler implements IndexingHandler {
                 }
 
                 if (documentId != null) {
-                    documentIds.add(documentId);
+                    // TopDocs is best first, so later files cannot increase this document's score.
+                    scores.putIfAbsent(documentId, doc.score);
                 }
             }
         } finally {
             directoryReader.decRef();
         }
 
-        return new SearchResult(query, documentIds);
+        return new SearchResult(query, scores);
     }
 
     /**
@@ -975,7 +996,7 @@ public class LuceneIndexingHandler implements IndexingHandler {
     }
 
     /**
-     * What pass 1 hands across the SQL phase: the complete set of matching application document ids,
+     * What pass 1 hands across the SQL phase: the best score per matching application document id,
      * and the query that matched them, so pass 2 can ask the same question of one document.
      *
      * <p>Deliberately carries neither a reader nor a Lucene doc number: both belong to a single
@@ -984,11 +1005,11 @@ public class LuceneIndexingHandler implements IndexingHandler {
     static final class SearchResult {
         private final Query query;
 
-        private final Set<String> documentIds;
+        private final Map<String, Float> scores;
 
-        SearchResult(Query query, Set<String> documentIds) {
+        SearchResult(Query query, Map<String, Float> scores) {
             this.query = query;
-            this.documentIds = documentIds;
+            this.scores = scores;
         }
 
         Query getQuery() {
@@ -996,7 +1017,7 @@ public class LuceneIndexingHandler implements IndexingHandler {
         }
 
         Set<String> getDocumentIds() {
-            return documentIds;
+            return scores.keySet();
         }
     }
 

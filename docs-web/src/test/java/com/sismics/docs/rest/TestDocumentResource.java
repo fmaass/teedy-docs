@@ -522,6 +522,155 @@ public class TestDocumentResource extends BaseJerseyTest {
         return titles;
     }
 
+    private String createDatedDocument(String token, String title, long date, String... tags) {
+        Form form = new Form().param("title", title).param("language", "eng")
+                .param("create_date", Long.toString(date));
+        for (String tag : tags) {
+            form.param("tags", tag);
+        }
+        return target().path("/document").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .put(Entity.form(form), JsonObject.class).getString("id");
+    }
+
+    private List<String> ids(JsonArray documents) {
+        return documents.stream().map(doc -> doc.asJsonObject().getString("id")).toList();
+    }
+
+    private List<String> postListIds(String token, Form form) {
+        JsonObject page = target().path("/document/list").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .post(Entity.form(form), JsonObject.class);
+        return ids(page.getJsonArray("documents"));
+    }
+
+    @Test
+    public void textSearchRanksExactMatchesBeforePagingByDefault() {
+        clientUtil.createUser("document_relevance");
+        String token = clientUtil.login("document_relevance");
+        String older = createDatedDocument(token, "quartz amberstone", 1600000000000L);
+        String newer = createDatedDocument(token, "quartzite amber", 1700000000000L);
+
+        // Opposite winners rule out accidental success from the random UUID order.
+        for (String term : List.of("quartz", "amber")) {
+            JsonObject page = target().path("/document/list")
+                    .queryParam("search", term).queryParam("limit", 1)
+                    .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token).get(JsonObject.class);
+            Assertions.assertEquals(2, page.getInt("total"));
+            Assertions.assertEquals(1, page.getJsonArray("documents").size());
+            Assertions.assertEquals(term.equals("quartz") ? older : newer,
+                    page.getJsonArray("documents").getJsonObject(0).getString("id"), term);
+        }
+    }
+
+    @Test
+    public void relevancePagesIncludeTiesOnceAndKeepTheFilteredTotal() {
+        clientUtil.createUser("document_rank_pages");
+        String token = clientUtil.login("document_rank_pages");
+        String tag = target().path("/tag").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .put(Entity.form(new Form().param("name", "Ranked").param("color", "#ff9900")),
+                        JsonObject.class).getString("id");
+        String prefix = createDatedDocument(token, "sapphirestone", 1700000000000L, tag);
+        String older = createDatedDocument(token, "sapphire", 1500000000000L, tag);
+        String a = createDatedDocument(token, "sapphire", 1600000000000L, tag);
+        String b = createDatedDocument(token, "sapphire", 1600000000000L, tag);
+        createDatedDocument(token, "sapphire", 1800000000000L);
+        List<String> expected = new ArrayList<>(List.of(a, b).stream().sorted().toList());
+        expected.add(older);
+        expected.add(prefix);
+
+        for (int offset = 0; offset <= expected.size() + 1; offset++) {
+            JsonObject page = target().path("/document/list").queryParam("search", "sapphire tag:Ranked")
+                    .queryParam("asc", true).queryParam("limit", 1).queryParam("offset", offset)
+                    .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token).get(JsonObject.class);
+            Assertions.assertEquals(expected.size(), page.getInt("total"));
+            Assertions.assertEquals(offset < expected.size() ? List.of(expected.get(offset)) : List.of(),
+                    ids(page.getJsonArray("documents")), "offset " + offset);
+            Assertions.assertNotNull(page.getJsonArray("suggestions"));
+        }
+    }
+
+    @Test
+    public void parsedTextAndExplicitSortDeterminePostOrder() {
+        clientUtil.createUser("document_rank_post");
+        String token = clientUtil.login("document_rank_post");
+        String exact = createDatedDocument(token, "Zulu quartz foo:quartz", 1600000000000L);
+        String prefix = createDatedDocument(token, "Alpha quartzite foo:quartzite", 1700000000000L);
+        List<String> ranked = List.of(exact, prefix);
+        List<String> newest = List.of(prefix, exact);
+        for (String term : List.of("quartz", "full:quartz", "simple:quartz", "foo:quartz", "title:quartz quartz")) {
+            Assertions.assertEquals(ranked, postListIds(token, new Form().param("search", term).param("asc", "false")), term);
+        }
+        for (String param : List.of("search[full]", "search[simple]")) {
+            Assertions.assertEquals(ranked, postListIds(token, new Form().param(param, "quartz")));
+        }
+        for (String filter : List.of("", "   ", "title:quartz", "lang:eng")) {
+            Assertions.assertEquals(newest, postListIds(token, new Form().param("search", filter).param("asc", "true")));
+        }
+        Assertions.assertEquals(newest, postListIds(token, new Form().param("search", "quartz full:quartz foo:quartz")
+                .param("search[full]", "")));
+        Assertions.assertEquals(newest, postListIds(token, new Form().param("search", "simple:quartz")
+                .param("search[simple]", "")));
+        Assertions.assertEquals(newest, postListIds(token, new Form().param("search", "quartz").param("sort_column", "1")));
+        Assertions.assertEquals(newest, postListIds(token, new Form().param("search", "quartz")
+                .param("sort_column", "3").param("asc", "false")));
+        for (boolean asc : List.of(true, false)) {
+            List<String> sorted = ranked.stream().sorted().toList();
+            Assertions.assertEquals(asc ? sorted : sorted.reversed(), postListIds(token, new Form()
+                    .param("search", "quartz").param("sort_column", "0").param("asc", Boolean.toString(asc))));
+        }
+    }
+
+    @Test
+    public void noHitsDoNotHideInvalidSortColumns() throws Exception {
+        clientUtil.createUser("document_rank_empty");
+        String token = clientUtil.login("document_rank_empty");
+        createDatedDocument(token, "marigold", 1600000000000L);
+        String missing = "notintheluceneindex";
+        JsonObject page = target().path("/document/list").queryParam("search", missing)
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token).get(JsonObject.class);
+        Assertions.assertEquals(0, page.getInt("total"));
+        Assertions.assertTrue(page.getJsonArray("documents").isEmpty());
+        for (String term : List.of(missing, "marigold", "")) {
+            for (int column : List.of(6, 99, -1)) {
+                try (Response response = target().path("/document/list").queryParam("search", term)
+                        .queryParam("sort_column", column).request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token).get()) {
+                    Assertions.assertEquals(500, response.getStatus(), term + " column " + column);
+                    Assertions.assertEquals("SearchError", readErrorType(response));
+                }
+            }
+        }
+        try (Response response = target().path("/document/list").queryParam("sort_column", "invalid")
+                .request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token).get()) {
+            Assertions.assertEquals(404, response.getStatus());
+        }
+        try (Response response = target().path("/document/list").request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .post(Entity.form(new Form().param("sort_column", "invalid")))) {
+            Assertions.assertEquals(400, response.getStatus());
+        }
+    }
+
+    @Test
+    public void favoriteEndpointKeepsIdOrderWhenDocumentListDefaultsToNewest() {
+        clientUtil.createUser("document_rank_favorite");
+        String token = clientUtil.login("document_rank_favorite");
+        List<String> byId = List.of(createDatedDocument(token, "First", 1600000000000L),
+                createDatedDocument(token, "Second", 1600000000000L)).stream().sorted().toList();
+        // Force the two orders to disagree regardless of generated UUIDs.
+        target().path("/document/" + byId.getLast()).request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                .post(Entity.form(new Form().param("title", "Newer").param("language", "eng")
+                        .param("create_date", "1700000000000")), JsonObject.class);
+        for (String id : byId) {
+            target().path("/favorite/" + id).request().cookie(TokenBasedSecurityFilter.COOKIE_NAME, token)
+                    .put(Entity.form(new Form()), JsonObject.class);
+        }
+        Assertions.assertEquals(byId.reversed(), postListIds(token, new Form().param("favorites", "me")));
+        Assertions.assertEquals(byId, postListIds(token, new Form().param("sort_column", "0")));
+        JsonObject favorites = target().path("/favorite").request()
+                .cookie(TokenBasedSecurityFilter.COOKIE_NAME, token).get(JsonObject.class);
+        Assertions.assertEquals(byId, ids(favorites.getJsonArray("favorites")));
+    }
+
     /**
      * title: finds a word inside a multi-word title, case-insensitively, with the user's
      * term taken literally (LIKE wildcards in it match only themselves).

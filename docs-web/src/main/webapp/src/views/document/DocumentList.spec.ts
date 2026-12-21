@@ -129,7 +129,10 @@ vi.mock('../../stores/tagFilter', async () => {
       // a debouncedText mutation changes the component's queryKey and triggers
       // the mocked query's refetch — required for non-vacuous "params survive a
       // filter change" assertions.
-      get combinedSearch() { return filterHolder.state.debouncedText },
+      get combinedSearch() {
+        const { selectedTags, debouncedText } = filterHolder.state
+        return [...selectedTags.map(tag => `tag:${tag.name}`), debouncedText.trim()].filter(Boolean).join(' ')
+      },
       tagMode: 'and',
       selectedTagIds: new Set(),
       get selectedTags() { return filterHolder.state.selectedTags },
@@ -233,7 +236,8 @@ vi.mock('@tanstack/vue-query', () => ({
     const runQueryFn = () => opts.queryFn?.({ signal: new AbortController().signal })
     runQueryFn()
     if (opts.queryKey && 'value' in opts.queryKey) {
-      vueWatch(() => opts.queryKey!.value, runQueryFn)
+      // A new object with the same key values is still the same cached query.
+      vueWatch(() => JSON.stringify(opts.queryKey!.value), runQueryFn)
     }
     return {
       // total is read from the holder so the #52 tests can raise it to render the
@@ -268,7 +272,7 @@ function rightClick(init: MouseEventInit = {}): MouseEvent {
 // --- Stub child components. DocumentTable re-emits row-click / row-dblclick so we
 //     can drive both interaction paths from the test without PrimeVue internals. ---
 const DocumentTableStub = defineComponent({
-  props: ['documents', 'selection'],
+  props: ['documents', 'selection', 'sortField', 'sortOrder'],
   emits: ['rowClick', 'rowDblclick', 'rowContextMenu', 'sort', 'update:selection'],
   setup(props, { emit }) {
     return () =>
@@ -510,6 +514,103 @@ function mountView() {
     },
   })
 }
+
+describe('DocumentList — search order', () => {
+  beforeEach(() => {
+    mockRoute.query = {}
+    filterState.selectedTags = []
+    filterState.debouncedText = ''
+    listTotalHolder.total = 100
+    listDocumentsMock.mockClear()
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    listTotalHolder.total = 2
+  })
+
+  const lastRequest = () => listDocumentsMock.mock.calls.at(-1)![0]
+
+  it('keeps newest first for selected tags with no typed text', async () => {
+    filterState.selectedTags = [{ id: 't1', name: 'invoice' }]
+    filterState.debouncedText = '   '
+    mockRoute.query = { workflow: 'me', favorites: 'me' }
+    const wrapper = mountView()
+    const table = wrapper.getComponent(DocumentTableStub)
+    expect(lastRequest()).toMatchObject({
+      search: 'tag:invoice', 'search[searchworkflow]': 'me', favorites: 'me', sort_column: 3, asc: false,
+    })
+    expect(table.props()).toMatchObject({ sortField: 'create_date', sortOrder: -1 })
+
+    filterState.debouncedText = 'invoice'
+    await flushPromises()
+    expect(lastRequest().search).toBe('tag:invoice invoice')
+    expect(lastRequest().sort_column).toBeUndefined()
+    expect(lastRequest().asc).toBeUndefined()
+    expect(table.props('sortField')).toBeUndefined()
+
+    filterState.debouncedText = ''
+    await flushPromises()
+    expect(lastRequest()).toMatchObject({ search: 'tag:invoice', sort_column: 3, asc: false })
+    expect(table.props()).toMatchObject({ sortField: 'create_date', sortOrder: -1 })
+    wrapper.unmount()
+  })
+
+  it('fetches a distinct page when choosing newest first from relevance', async () => {
+    filterState.debouncedText = 'invoice'
+    const wrapper = mountView()
+    const table = wrapper.getComponent(DocumentTableStub)
+    expect(lastRequest().sort_column).toBeUndefined()
+    expect(lastRequest().asc).toBeUndefined()
+    expect(table.props('sortField')).toBeUndefined()
+
+    listDocumentsMock.mockClear()
+    table.vm.$emit('sort', { sortField: 'create_date', sortOrder: -1 })
+    await flushPromises()
+    expect(listDocumentsMock).toHaveBeenCalledTimes(1)
+    expect(lastRequest()).toMatchObject({ search: 'invoice', sort_column: 3, asc: false })
+    expect(table.props()).toMatchObject({ sortField: 'create_date', sortOrder: -1 })
+
+    table.vm.$emit('sort', {})
+    await flushPromises()
+    expect(lastRequest().sort_column).toBeUndefined()
+    expect(lastRequest().asc).toBeUndefined()
+    expect(table.props('sortField')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('pages by relevance until a header choice, which lasts until leaving the list', async () => {
+    filterState.debouncedText = 'invoice'
+    const wrapper = mountView()
+    const table = wrapper.getComponent(DocumentTableStub)
+    await wrapper.get('.goto-page3').trigger('click')
+    expect(lastRequest().offset).toBe(40)
+    expect(lastRequest().sort_column).toBeUndefined()
+    expect(lastRequest().asc).toBeUndefined()
+
+    table.vm.$emit('sort', { sortField: 'title', sortOrder: 1 })
+    await flushPromises()
+    expect(lastRequest()).toMatchObject({ offset: 0, sort_column: 1, asc: true })
+    expect(table.props()).toMatchObject({ sortField: 'title', sortOrder: 1 })
+    filterState.debouncedText = ''
+    await flushPromises()
+    expect(lastRequest().search).toBeUndefined()
+    expect(lastRequest()).toMatchObject({ sort_column: 1, asc: true })
+    filterState.debouncedText = 'receipt'
+    mockRoute.query = { favorites: 'me' }
+    await flushPromises()
+    await wrapper.get('.goto-page3').trigger('click')
+    expect(lastRequest()).toMatchObject({
+      search: 'receipt', favorites: 'me', offset: 40, sort_column: 1, asc: true,
+    })
+    wrapper.unmount()
+
+    const reopened = mountView()
+    expect(lastRequest().sort_column).toBeUndefined()
+    expect(lastRequest().asc).toBeUndefined()
+    reopened.unmount()
+  })
+})
 
 describe('DocumentList — single vs double click (#25)', () => {
   beforeEach(() => {
