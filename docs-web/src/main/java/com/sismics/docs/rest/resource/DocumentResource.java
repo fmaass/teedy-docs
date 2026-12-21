@@ -177,8 +177,8 @@ public class DocumentResource extends BaseResource {
      *
      * @apiParam {String} [limit] Total number of documents to return (default is <code>10</code>)
      * @apiParam {String} [offset] Start at this index (default is <code>0</code>)
-     * @apiParam {Number} [sort_column] Column index to sort on
-     * @apiParam {Boolean} [asc] If <code>true</code> sorts in ascending order
+     * @apiParam {Number} [sort_column] Column index to sort on (0 for document ID). Defaults to relevance for text searches, then newest first and document ID ascending for ties or lists without text.
+     * @apiParam {Boolean} [asc] Sort the specified column in ascending order (default true). Ignored without <code>sort_column</code>.
      * @apiParam {String} [search] Search query (see "Document search syntax" on the top of the page for explanations) when the input is entered by a human.
      * @apiParam {Boolean} [files] If <code>true</code> includes files information
      *
@@ -277,7 +277,7 @@ public class DocumentResource extends BaseResource {
         TagDao tagDao = new TagDao();
         PaginatedList<DocumentDto> paginatedList = PaginatedLists.create(limit, offset);
         List<String> suggestionList = Lists.newArrayList();
-        SortCriteria sortCriteria = new SortCriteria(sortColumn, asc);
+        SortCriteria sortCriteria = sortColumn == null ? null : new SortCriteria(sortColumn, asc);
 
         List<TagDto> allTagDtoList = tagDao.findByCriteria(new TagCriteria().setTargetIdList(getTargetIdList(null)), null);
 

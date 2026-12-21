@@ -98,6 +98,32 @@ public class TestLuceneSearchPasses extends BaseTransactionalTest {
         }
     }
 
+    @Test
+    public void repeatedWeakFilesCannotOutrankTheBestFileOrReplaceItsScore() throws Exception {
+        String term = uniqueTerm("quartz");
+        String older = createDocument("Archive", new Date(1600000000000L));
+        String newer = createDocument("Archive", new Date(1700000000000L));
+        indexFile(older, term);
+        indexFile(older, term + "extended");
+        // The last hits tie, and the sum favors the newer document.
+        for (int i = 0; i < 10; i++) {
+            indexFile(newer, term + "extended");
+        }
+        flush();
+
+        DocumentCriteria criteria = new DocumentCriteria();
+        criteria.setTargetIdList(List.of("admin"));
+        criteria.setFullSearch(term);
+        PaginatedList<DocumentDto> page = PaginatedLists.create(1, 0);
+        contentDeliveries.set(0);
+        handler.findByCriteria(page, new ArrayList<>(), criteria, null);
+
+        Assertions.assertEquals(2, page.getResultCount());
+        Assertions.assertEquals(older, page.getResultList().getFirst().getId());
+        Assertions.assertTrue(page.getResultList().getFirst().getHighlight().contains("<strong>" + term + "</strong>"));
+        Assertions.assertEquals(1, contentDeliveries.get());
+    }
+
     /**
      * (i) The id set stays complete while the stored OCR text is deserialized once per PAGE ROW.
      *
@@ -417,6 +443,10 @@ public class TestLuceneSearchPasses extends BaseTransactionalTest {
     private User owner;
 
     private String createDocument(String title) throws Exception {
+        return createDocument(title, new Date());
+    }
+
+    private String createDocument(String title, Date date) throws Exception {
         if (owner == null) {
             owner = createUser("searchpasses_" + UUID.randomUUID().toString().substring(0, 8));
         }
@@ -424,7 +454,7 @@ public class TestLuceneSearchPasses extends BaseTransactionalTest {
         document.setUserId(owner.getId());
         document.setLanguage("eng");
         document.setTitle(title);
-        document.setCreateDate(new Date());
+        document.setCreateDate(date);
         String documentId = new DocumentDao().create(document, owner.getId());
         handler.createDocument(document);
         return documentId;

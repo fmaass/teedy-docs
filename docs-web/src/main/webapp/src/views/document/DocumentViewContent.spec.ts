@@ -99,6 +99,7 @@ vi.mock('../../composables/usePreviewQueue', () => ({
   }),
 }))
 
+import AutoComplete from 'primevue/autocomplete'
 import Select from 'primevue/select'
 import DocumentViewContent from './DocumentViewContent.vue'
 import FilePreviewDialog from '../../components/FilePreviewDialog.vue'
@@ -175,6 +176,41 @@ type ViewVm = {
 // keeps these assertions honest now that a relation row carries more than one button.
 const SWAP_BUTTON = 'button[aria-label="ui.relations.swap"]'
 const REMOVE_BUTTON = 'button[aria-label="ui.relations.remove"]'
+
+describe('DocumentViewContent — relevance order', () => {
+  beforeEach(() => {
+    listDocumentsMock.mockReset().mockResolvedValue({ data: { documents: [] } })
+  })
+
+  function expectRelevanceSearch(query: string) {
+    expect(listDocumentsMock).toHaveBeenCalledTimes(1)
+    const [params] = listDocumentsMock.mock.calls[0]
+    expect(params.search).toBe(query)
+    expect(params.sort_column).toBeUndefined()
+    expect(params.asc).toBeUndefined()
+  }
+
+  it('leaves linked-document search in relevance order', async () => {
+    const { wrapper } = mountView(makeDoc())
+    wrapper.get('.relation-add').getComponent(AutoComplete).vm.$emit('complete', { query: 'invoice' })
+    await flushPromises()
+    expectRelevanceSearch('invoice')
+    wrapper.unmount()
+  })
+
+  it('leaves move-file destination search in relevance order', async () => {
+    const { wrapper } = mountView(makeDoc({
+      files: [{ id: 'f1', name: 'a.txt', mimetype: 'text/plain', size: 1, version: 0, create_date: 0, creator: 'admin' }],
+    }))
+    await wrapper.get('button[aria-label="ui.move_file"]').trigger('click')
+    const picker = wrapper.findAllComponents(AutoComplete)
+      .find((input) => input.props('placeholder') === 'ui.move_search_placeholder')!
+    picker.vm.$emit('complete', { query: 'receipts' })
+    await flushPromises()
+    expectRelevanceSearch('receipts')
+    wrapper.unmount()
+  })
+})
 
 describe('DocumentViewContent — related documents (#36)', () => {
   beforeEach(() => {

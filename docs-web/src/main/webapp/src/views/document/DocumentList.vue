@@ -86,8 +86,13 @@ function onPageSizeChange(value: number | null) {
 }
 
 const pageOffset = ref(0)
-const sortField = ref<string>('create_date')
-const sortOrder = ref<number>(-1)
+const SORT_FIELD_MAP = { title: 1, create_date: 3 }
+const chosenSort = ref<{ field: keyof typeof SORT_FIELD_MAP; order: number }>()
+const sort = computed(() => {
+  if (chosenSort.value) return chosenSort.value
+  if (tf.debouncedText.trim()) return undefined
+  return { field: 'create_date' as const, order: -1 }
+})
 
 // --- View mode (list | gallery) ---
 //
@@ -188,8 +193,6 @@ watch(workflowMe, (on) => {
   router.replace({ name: 'documents', query })
 })
 
-const SORT_FIELD_MAP: Record<string, number> = { title: 1, create_date: 3 }
-
 watch([() => tf.combinedSearch, () => tf.tagMode, workflowMe, favoritesMe], () => {
   pageOffset.value = 0
 })
@@ -202,8 +205,7 @@ const { data: documentsData, isLoading, isError, refetch } = useQuery<DocumentLi
     favoritesMe: favoritesMe.value,
     offset: pageOffset.value,
     limit: pageSize.value,
-    sortField: sortField.value,
-    sortOrder: sortOrder.value,
+    sort: sort.value,
   }]),
   // The signal TanStack Query hands the queryFn is forwarded to axios (#290): when the key
   // changes the superseded request is aborted in the browser, so no stale response can
@@ -213,8 +215,8 @@ const { data: documentsData, isLoading, isError, refetch } = useQuery<DocumentLi
       {
         limit: pageSize.value,
         offset: pageOffset.value,
-        sort_column: SORT_FIELD_MAP[sortField.value] ?? 3,
-        asc: sortOrder.value === 1,
+        sort_column: sort.value && SORT_FIELD_MAP[sort.value.field],
+        asc: sort.value && sort.value.order === 1,
         search: tf.combinedSearch || undefined,
         'search[tagMode]': tf.selectedTagIds.size > 1 ? tf.tagMode : undefined,
         'search[searchworkflow]': workflowMe.value ? 'me' : undefined,
@@ -272,8 +274,10 @@ function onPage(event: PageState) {
 }
 
 function onSort(event: DataTableSortEvent) {
-  sortField.value = (event.sortField as string) ?? 'create_date'
-  sortOrder.value = event.sortOrder ?? -1
+  const field = event.sortField
+  chosenSort.value = field === 'title' || field === 'create_date'
+    ? { field, order: event.sortOrder ?? -1 }
+    : undefined
   pageOffset.value = 0
 }
 
@@ -834,8 +838,8 @@ async function bulkDownload() {
           :rows="pageSize"
           :first="pageOffset"
           :loading="isLoading"
-          :sortField="sortField"
-          :sortOrder="sortOrder"
+          :sortField="sort?.field"
+          :sortOrder="sort?.order"
           @row-click="openDocument"
           @row-dblclick="openDocumentFull"
           @row-context-menu="onDocContextMenu"
