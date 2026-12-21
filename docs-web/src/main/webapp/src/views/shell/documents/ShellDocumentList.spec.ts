@@ -481,31 +481,41 @@ describe('filters and pages', () => {
     expect(server.listRequests().at(-1)).toMatchObject({ search: 'in', favorites: undefined })
   })
 
-  it('goes back to the first page with every change of filter, order or page size', async () => {
-    server.reset(Array.from({ length: 45 }, (_, index) => `Letter ${index}`))
-    server.documents.forEach((document) => (document.favorite = true))
-    await open()
-    const changes: Array<() => Promise<unknown>> = [
-      () => wrapper.findAll('.wf-filter-row .p-togglebutton')[0].trigger('click'),
-      () => wrapper.findAll('.wf-filter-row .p-togglebutton')[1].trigger('click'),
-      () => choose('sort-select', 'title:1'),
-      () => choose('per-page-select', 10),
+  // One case per change: walking all of them in a single case outran the 5 s timeout on a loaded machine.
+  // Each case still mounts a list of 45 documents, which takes about 2 s on an idle one.
+  const LIST_TIMEOUT = 15_000
+  it.each<[string, () => Promise<unknown>]>([
+    ['the first filter', () => wrapper.findAll('.wf-filter-row .p-togglebutton')[0].trigger('click')],
+    ['the second filter', () => wrapper.findAll('.wf-filter-row .p-togglebutton')[1].trigger('click')],
+    ['the order', () => choose('sort-select', 'title:1')],
+    ['the page size', () => choose('per-page-select', 10)],
+    [
+      'the search',
       async () => {
         await wrapper.get('.search-input').setValue('letter')
         await vi.waitFor(() => expect(server.listRequests().at(-1)).toMatchObject({ search: 'letter' }))
       },
-    ]
-    for (const change of changes) {
-      await wrapper.get('.p-paginator-next').trigger('click')
-      await settled()
-      expect(server.listRequests().at(-1)!.offset).toBeGreaterThan(0)
-      const before = server.listRequests().length
-      await change()
-      await settled()
-      expect(server.listRequests().slice(before)).toEqual([expect.objectContaining({ offset: 0 })])
-    }
+    ],
+  ])('goes back to the first page when %s changes', async (_, change) => {
+    server.reset(Array.from({ length: 45 }, (_, index) => `Letter ${index}`))
+    server.documents.forEach((document) => (document.favorite = true))
+    await open()
+    await wrapper.get('.p-paginator-next').trigger('click')
+    await settled()
+    expect(server.listRequests().at(-1)!.offset).toBeGreaterThan(0)
+    const before = server.listRequests().length
+    await change()
+    await settled()
+    expect(server.listRequests().slice(before)).toEqual([expect.objectContaining({ offset: 0 })])
+  }, LIST_TIMEOUT)
+
+  it('keeps a chosen page size for the next visit', async () => {
+    server.reset(Array.from({ length: 45 }, (_, index) => `Letter ${index}`))
+    await open()
+    await choose('per-page-select', 10)
+    await settled()
     expect(localStorage.getItem(PAGE_SIZE_KEY)).toBe('10')
-  })
+  }, LIST_TIMEOUT)
 
   it('empties the title filter and drops what has left the page when a new result arrives', async () => {
     await open()
