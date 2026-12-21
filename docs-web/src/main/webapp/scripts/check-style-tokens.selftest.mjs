@@ -523,7 +523,7 @@ test('branches that each fix a different file merge without a conflict', async (
 
 // ── The first baseline ──
 
-test('the first baseline is written deterministically, then refused once the base has one', async () => {
+test('the first baseline is written deterministically, then refused once it is committed', async () => {
   const p = bare('init')
   expect(await p.run(), 2, 'cannot-check')
   expect(await p.run(['--init']), 0)
@@ -534,13 +534,14 @@ test('the first baseline is written deterministically, then refused once the bas
     '{"rule":"teedy/radius","violation":".box .inner | border-radius: 8px","count":1}',
   )
   check(first.includes('src/Widget.vue.json') && !first.includes('teedy-tokens'), `unexpected baseline:\n${first}`)
-  expect(await p.run(), 0)
+  // Listing everything the tree contains proves nothing until a base revision has the list too.
+  expectText(expect(await p.run(), 2, 'base-unreadable'), 'has no style baseline')
   // Regenerating over a leftover file must give the same result as writing from nothing.
   p.write('style-baseline/src/Removed.vue.json', '[]\n')
   expect(await p.run(['--init']), 0)
   check(snapshot(p) === first, 'two runs of --init differ')
   p.commit('baseline')
-  expect(await p.run(['--init']), 0)
+  expect(await p.run(['--init']), 2, 'cannot-check')
   p.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
   expect(await p.run(['--init']), 2, 'cannot-check')
   check(snapshot(p) === first, 'a refused --init changed the baseline')
@@ -589,12 +590,12 @@ test('an empty source tree, a broken baseline file and an unknown option are err
 
 // ── The base revision ──
 
-test('an unreadable base fails in CI and warns on a workstation', async () => {
+test('an unreadable base fails, in CI and on a workstation', async () => {
   const p = await established('no-base')
   p.git('update-ref', '-d', 'refs/remotes/origin/main')
-  expect(await p.run(), 0, 'base-unreadable')
+  expectText(expect(await p.run(), 2, 'base-unreadable'), 'git fetch origin')
   expect(await p.run([], { CI: 'true' }), 2, 'base-unreadable')
-  expect(await p.run(['--init']), 2, 'base-unreadable')
+  expect(await p.run(['--init']), 2, 'cannot-check')
   const missing = { STYLE_BASELINE_BASE: '1'.repeat(40) }
   expect(await p.run([], missing), 2, 'base-unreadable')
   expect(await p.run([], { STYLE_BASELINE_BASE: p.git('rev-parse', 'HEAD'), CI: 'true' }), 0)
@@ -621,58 +622,292 @@ test('inside a git hook the base is still the one of the checked tree', async ()
   expect(await p.run([], { GIT_DIR: '.git', GIT_PREFIX: '' }), 1, 'baseline-grew')
 })
 
-// Replays the shallow checkout a workflow run starts from, for each kind of event, and
-// requires the revision the baseline is compared with.
+// Replays the shallow checkout a workflow run starts from, and returns the base revision the
+// workflow resolves together with the verdict against it.
+const ZEROS = '0'.repeat(40)
+const UNKNOWN = '1'.repeat(40)
+let replays = 0
+async function replay(p, ref, event, { before = '', target = '' } = {}) {
+  const clone = new Project(`replay-${++replays}`)
+  fs.mkdirSync(clone.repo)
+  clone.git('init', '-q')
+  clone.git('remote', 'add', 'origin', `file://${p.repo}`)
+  clone.git('fetch', '-q', '--no-tags', '--depth=1', 'origin', `+${ref}:refs/remotes/ci/ref`)
+  clone.git('checkout', '-q', '--detach', 'refs/remotes/ci/ref')
+  const env = { ...ENV, CI: 'true', GITHUB_EVENT_NAME: event, GITHUB_REF: ref, GITHUB_BASE_REF: target, PUSH_BEFORE: before }
+  const base = execFileSync('bash', [CI_BASE], { cwd: clone.root, env, encoding: 'utf8', stdio: 'pipe' }).trim()
+  return { base, result: await clone.run([], { CI: 'true', STYLE_BASELINE_BASE: base }) }
+}
+async function expectReplay(p, ref, event, options, base, code, ...labels) {
+  const seen = await replay(p, ref, event, options)
+  const what = `${event} of ${ref}`
+  if (base) check(seen.base === base, `${what}: base is ${seen.base}, expected ${base}`)
+  try {
+    return expect(seen.result, code, ...labels)
+  } catch (error) {
+    throw new Error(`${what}: ${error.message}`)
+  }
+}
+async function expectNoBase(p, ref, event, options, reason) {
+  let seen
+  try {
+    seen = await replay(p, ref, event, options)
+  } catch (error) {
+    check(error.message.startsWith(`Command failed: bash ${CI_BASE}`), error.message)
+    return expectText({ out: error.stderr }, reason)
+  }
+  throw new Error(`${event} of ${ref} with ${JSON.stringify(options)} resolved to ${seen.base}`)
+}
+
+// Swaps a listed value for an unlisted one, and lists it.
+function grow(p) {
+  p.edit('src/Widget.vue', 'border-radius: 4px', 'border-radius: 5px')
+  p.edit('style-baseline/src/Widget.vue.json', 'border-radius: 4px', 'border-radius: 5px')
+}
+// What a pull request is checked out as: the merge of its branch into the target.
+function pullRequest(p, number, target, topic) {
+  p.git('checkout', '-q', '--detach', target)
+  p.git('merge', '-q', '--no-ff', '-m', 'merge', topic)
+  p.git('update-ref', `refs/pull/${number}/merge`, 'HEAD')
+  return `refs/pull/${number}/merge`
+}
+
 test('CI finds the base of a pull request, a push to main, a tag and a manual run', async () => {
   const p = await established('events')
   const atMain = p.git('rev-parse', 'HEAD')
   p.git('checkout', '-q', '-b', 'topic')
-  p.edit('src/Widget.vue', 'border-radius: 4px', 'border-radius: 5px')
-  p.edit('style-baseline/src/Widget.vue.json', 'border-radius: 4px', 'border-radius: 5px')
+  grow(p)
   p.commit('swap with matching baseline')
   const topic = p.commit('a second commit')
   p.git('checkout', '-q', 'main')
   p.write('README', 'main moved on')
   const mainTip = p.commit('main moved on')
   p.git('tag', '-a', '-m', 'release', 'v1.0.0')
-  p.git('checkout', '-q', '--detach', 'main')
-  p.git('merge', '-q', '-m', 'merge', 'topic')
-  p.git('update-ref', 'refs/pull/7/merge', 'HEAD')
+  const pr = pullRequest(p, 7, 'main', 'topic')
   // Merging the topic unreviewed, as a push of two commits to main.
   p.git('checkout', '-q', '-b', 'pushed', 'main')
   p.git('merge', '-q', '-m', 'merged', 'topic')
   const pushed = p.git('rev-parse', 'HEAD')
 
-  const run = async (name, ref, event, want, code, before = '') => {
-    const clone = new Project(`events-${name}`)
-    fs.mkdirSync(clone.repo)
-    clone.git('init', '-q')
-    clone.git('remote', 'add', 'origin', `file://${p.repo}`)
-    clone.git('fetch', '-q', '--no-tags', '--depth=1', 'origin', `+${ref}:refs/remotes/ci/ref`)
-    clone.git('checkout', '-q', '--detach', 'refs/remotes/ci/ref')
-    const env = { ...ENV, CI: 'true', GITHUB_EVENT_NAME: event, GITHUB_REF: ref, PUSH_BEFORE: before }
-    const base = execFileSync('bash', [CI_BASE], { cwd: clone.root, env, encoding: 'utf8', stdio: 'pipe' }).trim()
-    check(base === want, `${name}: base is ${base}, expected ${want}`)
-    expect(await clone.run([], { CI: 'true', STYLE_BASELINE_BASE: base }), code, ...(code ? ['baseline-grew'] : []))
-  }
-  await run('pull-request', 'refs/pull/7/merge', 'pull_request', mainTip, 1)
-  await run('manual-topic', 'refs/heads/topic', 'workflow_dispatch', atMain, 1)
-  await run('push-topic', 'refs/heads/topic', 'push', atMain, 1, topic)
-  await run('tag', 'refs/tags/v1.0.0', 'push', mainTip, 0, '0'.repeat(40))
-  await run('manual-main', 'refs/heads/main', 'workflow_dispatch', mainTip, 0)
+  await expectReplay(p, pr, 'pull_request', { target: 'main' }, mainTip, 1, 'baseline-grew')
+  await expectReplay(p, 'refs/heads/topic', 'workflow_dispatch', {}, atMain, 1, 'baseline-grew')
+  await expectReplay(p, 'refs/heads/topic', 'push', { before: topic }, atMain, 1, 'baseline-grew')
+  await expectReplay(p, 'refs/heads/topic', 'push', { before: ZEROS }, atMain, 1, 'baseline-grew')
+  await expectReplay(p, 'refs/tags/v1.0.0', 'push', { before: ZEROS }, mainTip, 0)
+  await expectReplay(p, 'refs/heads/main', 'workflow_dispatch', {}, mainTip, 0)
   p.git('update-ref', 'refs/heads/main', pushed)
-  await run('push-main', 'refs/heads/main', 'push', mainTip, 1, mainTip)
-
-  for (const before of ['', '0'.repeat(40), '1'.repeat(40)]) {
-    const env = { ...ENV, GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main', PUSH_BEFORE: before }
-    let failed = false
-    try {
-      execFileSync('bash', [CI_BASE], { cwd: path.join(tmp, 'events-push-main'), env, stdio: 'pipe' })
-    } catch {
-      failed = true
-    }
-    check(failed, `a push to main with the previous revision "${before}" resolved to a base`)
+  await expectReplay(p, 'refs/heads/main', 'push', { before: mainTip }, mainTip, 1, 'baseline-grew')
+  for (const before of ['', ZEROS]) {
+    await expectNoBase(p, 'refs/heads/main', 'push', { before }, `names no previous revision (PUSH_BEFORE='${before}')`)
   }
+  await expectNoBase(p, 'refs/heads/main', 'push', { before: UNKNOWN }, `not our ref ${UNKNOWN}`)
+  await expectNoBase(p, pr, 'pull_request', { target: 'release/none' }, 'refs/remotes/origin/release/none')
+  await expectNoBase(p, pr, 'pull_request', { target: '' }, 'GITHUB_BASE_REF')
+})
+
+// ── A release line that has the baseline while main has none ──
+
+// main and release/3.9 have both moved on since the fork, and main was merged once.
+async function releaseLine(name) {
+  const p = bare(name)
+  p.git('checkout', '-q', '-b', 'release/3.9')
+  expect(await p.run(['--init']), 0)
+  p.commit('baseline')
+  p.git('checkout', '-q', 'main')
+  p.write('README', 'a fix')
+  p.commit('a fix on main')
+  p.git('checkout', '-q', 'release/3.9')
+  p.git('merge', '-q', '-m', 'merge main', 'main')
+  p.write('NOTES', 'release work')
+  p.commit('release work')
+  trackRemote(p)
+  return p
+}
+function trackRemote(p) {
+  for (const line of ['main', 'release/3.9']) p.git('update-ref', `refs/remotes/origin/${line}`, line)
+}
+
+test('a branch from a release line is compared with that line while main has no baseline', async () => {
+  const p = await releaseLine('line-local')
+  expect(await p.run(['--init']), 2, 'cannot-check')
+  p.git('checkout', '-q', '-b', 'topic')
+  expect(await p.run(), 0)
+  grow(p)
+  expect(await p.run(), 1, 'baseline-grew')
+  p.commit('swap with matching baseline')
+  expect(await p.run(), 1, 'baseline-grew')
+  expect(await p.run(['--init']), 2, 'cannot-check')
+})
+
+test('a committed baseline cannot be written anew, whatever it would be compared with', async () => {
+  const p = await releaseLine('line-only-main')
+  const main = p.git('rev-parse', 'main')
+  grow(p)
+  const grown = snapshot(p)
+  expect(await p.run(['--init'], { STYLE_BASELINE_BASE: main }), 2, 'cannot-check')
+  p.git('update-ref', '-d', 'refs/remotes/origin/release/3.9')
+  expect(await p.run(['--init']), 2, 'cannot-check')
+  expect(await p.run(['--init'], { STYLE_BASELINE_BASE: main }), 2, 'cannot-check')
+  check(snapshot(p) === grown, 'a refused --init changed the baseline')
+  // Nor after deleting it from the working tree only.
+  fs.rmSync(path.join(p.root, 'style-baseline'), { recursive: true })
+  expect(await p.run(['--init']), 2, 'cannot-check')
+})
+
+test('CI rejects a raised count on a release line', async () => {
+  const p = await releaseLine('line-count')
+  const line = p.git('rev-parse', 'HEAD')
+  p.git('checkout', '-q', '-b', 'fix/count')
+  p.edit('src/Widget.vue', '</style>', '.dot { margin: 2px; }\n</style>')
+  p.edit('style-baseline/src/Widget.vue.json', '"count":2', '"count":3')
+  const raised = p.commit('one more copy, listed')
+  const pr = pullRequest(p, 1, 'release/3.9', 'fix/count')
+  const reason = `3 in the baseline, 2 at ${line}`
+  expectText(await expectReplay(p, pr, 'pull_request', { target: 'release/3.9' }, line, 1, 'baseline-grew'), reason)
+  p.git('update-ref', 'refs/heads/release/3.9', raised)
+  expectText(await expectReplay(p, 'refs/heads/release/3.9', 'push', { before: line }, line, 1, 'baseline-grew'), reason)
+})
+
+test('merging a newer main into a release line still compares with the release line', async () => {
+  const p = await releaseLine('line-sync')
+  p.git('checkout', '-q', 'main')
+  p.write('README', 'another fix')
+  p.commit('another fix on main')
+  // The line has since dropped an entry the topic still has, so its tip is not the base.
+  p.git('checkout', '-q', '-b', 'topic', 'release/3.9')
+  p.git('checkout', '-q', 'release/3.9')
+  p.edit('src/Widget.vue', '.dot { margin: 2px; }\n', '')
+  expect(await p.run(['--prune']), 0)
+  p.commit('fixed on the line')
+  trackRemote(p)
+  p.git('checkout', '-q', 'topic')
+  p.git('merge', '-q', '-m', 'merge main', 'main')
+  expect(await p.run(), 0)
+  grow(p)
+  expect(await p.run(), 1, 'baseline-grew')
+})
+
+test('an entry a later release line has dropped cannot be listed there again', async () => {
+  const p = await releaseLine('line-later')
+  p.git('checkout', '-q', '-b', 'release/4.0')
+  const list = 'style-baseline/src/Widget.vue.json'
+  const [source, listed] = [p.read('src/Widget.vue'), p.read(list)]
+  p.edit('src/Widget.vue', 'border-radius: 4px; ', '')
+  expect(await p.run(['--prune']), 0)
+  const line = p.commit('fixed on the later line')
+  p.git('update-ref', 'refs/remotes/origin/release/4.0', 'HEAD')
+  p.git('checkout', '-q', '-b', 'fix/again')
+  p.write('src/Widget.vue', source)
+  p.write(list, listed)
+  p.commit('bring it back')
+  expect(await p.run(), 1, 'baseline-grew')
+  await expectReplay(p, 'refs/heads/fix/again', 'push', { before: ZEROS }, line, 1, 'baseline-grew')
+})
+
+test('a shallow clone that lacks the common history fails', async () => {
+  const p = await releaseLine('line-shallow')
+  p.git('checkout', '-q', '-b', 'topic')
+  p.commit('on the topic')
+  const clone = new Project('line-shallow-clone')
+  fs.mkdirSync(clone.repo)
+  clone.git('init', '-q')
+  clone.git('fetch', '-q', '--depth=1', `file://${p.repo}`, 'topic:topic', '+release/3.9:refs/remotes/origin/release/3.9')
+  clone.git('checkout', '-q', 'topic')
+  expectText(expect(await clone.run(), 2, 'base-unreadable'), 'no common history', '--unshallow')
+})
+
+test('CI compares every kind of event on a release line with a revision that has the baseline', async () => {
+  const p = await releaseLine('line-events')
+  const line = p.git('rev-parse', 'HEAD')
+  p.git('checkout', '-q', '-b', 'fix/clean')
+  p.write('NOTES', 'more work')
+  const clean = p.commit('nothing listed')
+  p.git('checkout', '-q', '-b', 'fix/grown', 'release/3.9')
+  grow(p)
+  const grown = p.commit('swap with matching baseline')
+  const grew = [1, 'baseline-grew']
+
+  await expectReplay(p, pullRequest(p, 1, 'release/3.9', 'fix/clean'), 'pull_request', { target: 'release/3.9' }, line, 0)
+  await expectReplay(p, pullRequest(p, 2, 'release/3.9', 'fix/grown'), 'pull_request', { target: 'release/3.9' }, line, ...grew)
+  await expectReplay(p, 'refs/heads/fix/clean', 'push', { before: ZEROS }, line, 0)
+  await expectReplay(p, 'refs/heads/fix/grown', 'push', { before: ZEROS }, line, ...grew)
+  await expectReplay(p, 'refs/heads/fix/grown', 'push', { before: line }, line, ...grew)
+  await expectReplay(p, 'refs/heads/fix/grown', 'workflow_dispatch', {}, line, ...grew)
+  await expectReplay(p, 'refs/heads/release/3.9', 'workflow_dispatch', {}, line, 0)
+  p.git('tag', '-a', '-m', 'release', 'v3.9.0', line)
+  p.git('tag', '-a', '-m', 'release', 'v3.9.1', grown)
+  await expectReplay(p, 'refs/tags/v3.9.0', 'push', { before: ZEROS }, line, 0)
+  await expectReplay(p, 'refs/tags/v3.9.1', 'push', { before: ZEROS }, line, ...grew)
+  // A new line is compared with the one it left, not with itself.
+  p.git('update-ref', 'refs/heads/release/4.0', grown)
+  await expectReplay(p, 'refs/heads/release/4.0', 'push', { before: ZEROS }, line, ...grew)
+  p.git('update-ref', '-d', 'refs/heads/release/4.0')
+  await expectNoBase(p, 'refs/heads/release/3.9', 'push', { before: '' }, "names no previous revision (PUSH_BEFORE='')")
+  await expectNoBase(p, 'refs/heads/release/3.9', 'push', { before: UNKNOWN }, `not our ref ${UNKNOWN}`)
+  p.git('update-ref', 'refs/heads/release/3.9', clean)
+  await expectReplay(p, 'refs/heads/release/3.9', 'push', { before: line }, line, 0)
+  p.git('update-ref', 'refs/heads/release/3.9', grown)
+  await expectReplay(p, 'refs/heads/release/3.9', 'push', { before: line }, line, ...grew)
+})
+
+test('a baseline removed from its release line and listed anew is not accepted', async () => {
+  const p = await releaseLine('line-restart')
+  p.git('rm', '-rq', `${APP}/style-baseline`)
+  const removed = p.commit('drop the baseline')
+  p.edit('src/Widget.vue', 'border-radius: 4px', 'border-radius: 5px')
+  expect(await p.run(['--init']), 2, 'cannot-check')
+  p.git('update-ref', 'refs/remotes/origin/release/3.9', 'HEAD')
+  // With the removal on the line, no revision in sight has a list: one can be written, but
+  // the check accepts it neither here nor in CI. The way back is to restore the old one.
+  expect(await p.run(['--init']), 0)
+  expect(await p.run(), 2, 'base-unreadable')
+  p.commit('list everything anew')
+  await expectReplay(p, 'refs/heads/release/3.9', 'push', { before: removed }, removed, 2, 'base-unreadable')
+})
+
+test('main receives its first baseline from the release line, and only without additions', async () => {
+  const p = await releaseLine('line-to-main')
+  const line = p.git('rev-parse', 'release/3.9')
+  const main = p.git('rev-parse', 'main')
+  p.git('checkout', '-q', '-b', 'topic')
+  grow(p)
+  const grown = p.commit('swap with matching baseline')
+
+  await expectReplay(p, pullRequest(p, 1, 'main', 'release/3.9'), 'pull_request', { target: 'main' }, main, 0)
+  await expectReplay(p, pullRequest(p, 2, 'main', 'topic'), 'pull_request', { target: 'main' }, main, 1, 'baseline-grew')
+  const merged = (topic) => p.git('commit-tree', `${topic}^{tree}`, '-p', main, '-p', topic, '-m', 'merge')
+  const squashed = (topic) => p.git('commit-tree', `${topic}^{tree}`, '-p', main, '-m', 'squash')
+  for (const [tip, code, ...labels] of [
+    [merged(line), 0],
+    [squashed(line), 0],
+    [line, 0],
+    [merged(grown), 1, 'baseline-grew'],
+    [squashed(grown), 1, 'baseline-grew'],
+  ]) {
+    p.git('checkout', '-q', '--detach', tip)
+    expect(await p.run(), code, ...labels)
+    p.git('update-ref', 'refs/heads/main', tip)
+    await expectReplay(p, 'refs/heads/main', 'push', { before: main }, main, code, ...labels)
+  }
+
+  // From then on main is compared with itself, whether or not the release line still exists.
+  const first = squashed(line)
+  p.git('update-ref', 'refs/heads/main', first)
+  p.git('update-ref', 'refs/remotes/origin/main', first)
+  p.git('update-ref', '-d', 'refs/heads/release/3.9')
+  p.git('update-ref', '-d', 'refs/remotes/origin/release/3.9')
+  p.git('checkout', '-q', '-b', 'later', first)
+  expect(await p.run(['--init']), 2, 'cannot-check')
+  expect(await p.run(), 0)
+  grow(p)
+  expect(await p.run(), 1, 'baseline-grew')
+  const later = p.commit('swap with matching baseline')
+  await expectReplay(p, pullRequest(p, 3, 'main', 'later'), 'pull_request', { target: 'main' }, first, 1, 'baseline-grew')
+  p.git('update-ref', 'refs/heads/main', later)
+  await expectReplay(p, 'refs/heads/main', 'push', { before: first }, first, 1, 'baseline-grew')
+  // Without the release line there is nothing a first baseline could be compared with.
+  p.git('update-ref', 'refs/heads/main', first)
+  await expectReplay(p, 'refs/heads/main', 'push', { before: main }, main, 2, 'base-unreadable')
 })
 
 // ── Run ──

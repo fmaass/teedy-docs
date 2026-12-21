@@ -11,10 +11,12 @@
 //
 //   check-style-tokens.mjs           compare the tree with the baseline, and that with the base
 //   check-style-tokens.mjs --prune   drop the entries whose violation is gone, add nothing
-//   check-style-tokens.mjs --init    write the first baseline; refused once the base has one
+//   check-style-tokens.mjs --init    write the first baseline; refused once HEAD or the base has one
 //
 // The base revision is STYLE_BASELINE_BASE when set (CI resolves it per event, see
-// style-tokens/ci-base-revision.sh), otherwise the merge base with origin/main.
+// style-tokens/ci-base-revision.sh), otherwise the nearest revision that is on origin/main or
+// an origin/release/* branch. A base without a baseline is an error, because nothing would be
+// compared; for the one exception see FIRST_LINE.
 //
 // Exit codes: 0 clean, 1 violations, 2 the check could not be carried out.
 import { execFileSync } from 'node:child_process'
@@ -30,6 +32,12 @@ const BASELINE = 'style-baseline'
 const MANIFEST = 'manifest.json'
 const MANIFEST_CONTENT = '{"format":1}\n'
 const TOKEN_DEFINITIONS = 'src/assets/teedy-tokens.css'
+// The line that got the first baseline, while main had none. The change that brings it to main
+// finds nothing on main to be compared with, so it is compared with this line instead.
+const FIRST_LINE = 'refs/remotes/origin/release/3.9'
+
+const FETCH_HINT =
+  "On a workstation, run git fetch origin '+refs/heads/main:refs/remotes/origin/main' '+refs/heads/release/*:refs/remotes/origin/release/*', with --unshallow in a shallow clone, or name a revision in STYLE_BASELINE_BASE."
 
 class CannotCheck extends Error {}
 class BaseUnreadable extends Error {}
@@ -162,35 +170,74 @@ const GIT_ENV = Object.fromEntries(Object.entries(process.env).filter(([name]) =
 const git = (args, options) =>
   execFileSync('git', args, { env: GIT_ENV, stdio: 'pipe', maxBuffer: 64 * 1024 * 1024, ...options })
 
-// Returns the baseline of the base revision, or null when that revision has none.
+const resolveCommit = (name) =>
+  git(['rev-parse', '--verify', '--end-of-options', `${name}^{commit}`]).toString().trim()
+
+// With several commits git takes the best base among all of them.
+function mergeBase(...commits) {
+  try {
+    return git(['merge-base', 'HEAD', ...commits]).toString().trim()
+  } catch (error) {
+    // git says nothing at all when there is no common commit.
+    if (error.status === 1 && !error.stderr.length) throw new Error(`HEAD has no common history with ${commits.join(', ')}`)
+    throw error
+  }
+}
+
+function readBaselineAt(revision) {
+  const tree = git(['ls-tree', '-r', '-z', revision, '--', BASELINE]).toString().split('\0').filter(Boolean)
+  if (!tree.length) return null
+  const shards = tree
+    .map((line) => line.match(/^\d+ blob ([\da-f]+)\t(.+)$/s))
+    .filter(Boolean)
+    .map(([, object, file]) => ({ object, name: file.slice(BASELINE.length + 1) }))
+    .filter(({ name }) => isShard(name))
+  const entries = new Map()
+  let blobs = git(['cat-file', '--batch'], { input: shards.map(({ object }) => `${object}\n`).join('') })
+  for (const { object, name } of shards) {
+    const header = blobs.subarray(0, blobs.indexOf('\n')).toString()
+    const size = Number(header.match(/^[\da-f]+ blob (\d+)$/)?.[1] ?? Number.NaN)
+    if (!header.startsWith(object) || Number.isNaN(size)) throw new Error(`cannot read ${name}`)
+    const start = header.length + 1
+    readShard(entries, name, blobs.subarray(start, start + size).toString())
+    blobs = blobs.subarray(start + size + 1)
+  }
+  return entries
+}
+
+function nearestRevisionOnALine() {
+  const lines = git(['for-each-ref', '--format=%(refname)', 'refs/remotes/origin/main', 'refs/remotes/origin/release/'])
+    .toString()
+    .split('\n')
+    .filter(Boolean)
+  if (!lines.length) throw new Error('there is no origin/main and no origin/release/* branch')
+  return mergeBase(...lines)
+}
+
+// Where the tree left the first line; or, when it was squashed and shares no such history,
+// that line itself.
+function firstLineRevisions() {
+  if (!git(['for-each-ref', '--format=%(refname)', FIRST_LINE]).toString().trim()) return []
+  return [mergeBase(FIRST_LINE), resolveCommit(FIRST_LINE)]
+}
+
+// Returns the baseline to compare with and its revision, or null entries when there is none.
 function readBase() {
   const inCi = Boolean(process.env.CI) && process.env.CI !== 'false'
   let revision = process.env.STYLE_BASELINE_BASE
   if (!revision && inCi) throw new BaseUnreadable('STYLE_BASELINE_BASE is not set')
   try {
-    revision ||= git(['merge-base', 'HEAD', 'refs/remotes/origin/main']).toString().trim()
-    revision = git(['rev-parse', '--verify', '--end-of-options', `${revision}^{commit}`]).toString().trim()
-    const tree = git(['ls-tree', '-r', '-z', revision, '--', BASELINE]).toString().split('\0').filter(Boolean)
-    if (!tree.length) return { revision, entries: null }
-    const shards = tree
-      .map((line) => line.match(/^\d+ blob ([\da-f]+)\t(.+)$/s))
-      .filter(Boolean)
-      .map(([, object, file]) => ({ object, name: file.slice(BASELINE.length + 1) }))
-      .filter(({ name }) => isShard(name))
-    const entries = new Map()
-    let blobs = git(['cat-file', '--batch'], { input: shards.map(({ object }) => `${object}\n`).join('') })
-    for (const { object, name } of shards) {
-      const header = blobs.subarray(0, blobs.indexOf('\n')).toString()
-      const size = Number(header.match(/^[\da-f]+ blob (\d+)$/)?.[1] ?? Number.NaN)
-      if (!header.startsWith(object) || Number.isNaN(size)) throw new Error(`cannot read ${name}`)
-      const start = header.length + 1
-      readShard(entries, name, blobs.subarray(start, start + size).toString())
-      blobs = blobs.subarray(start + size + 1)
+    revision = resolveCommit(revision || nearestRevisionOnALine())
+    const entries = readBaselineAt(revision)
+    if (entries) return { revision, entries }
+    for (const other of firstLineRevisions()) {
+      const first = readBaselineAt(other)
+      if (first) return { revision: other, entries: first }
     }
-    return { revision, entries }
+    return { revision, entries: null }
   } catch (error) {
     const detail = error.stderr?.toString().trim() || error.message
-    throw new BaseUnreadable(`cannot read the baseline of ${revision || 'the merge base with origin/main'}: ${detail}`)
+    throw new BaseUnreadable(`cannot read the baseline of ${revision || 'the base revision'}: ${detail}. ${FETCH_HINT}`)
   }
 }
 
@@ -205,6 +252,10 @@ const totals = (entries) =>
     .join(', ')
 
 async function init() {
+  // Asked first, because the base can be unreadable or lack a baseline that is committed here.
+  if (readBaselineAt('HEAD')) {
+    throw new CannotCheck('HEAD already has a baseline, which may only shrink. Use npm run lint:tokens:prune')
+  }
   const base = readBase()
   if (base.entries) {
     throw new CannotCheck(`the base revision ${base.revision} already has a baseline, which may only shrink. Use npm run lint:tokens:prune`)
@@ -264,9 +315,12 @@ async function check() {
   let comparison
   try {
     const base = readBase()
-    comparison = base.entries ? `no larger than at ${base.revision}` : `the first one, ${base.revision} has none`
+    if (!base.entries) {
+      throw new BaseUnreadable(`the base revision ${base.revision} has no style baseline to compare this one with. ${FETCH_HINT}`)
+    }
+    comparison = `no larger than at ${base.revision}`
     let grew = false
-    for (const [key, entry] of base.entries ? baseline : []) {
+    for (const [key, entry] of baseline) {
       const before = base.entries.get(key)?.count ?? 0
       if (entry.count <= before) continue
       grew = true
@@ -275,11 +329,8 @@ async function check() {
     if (grew) console.error('The baseline may only shrink. Replace the hard-coded value instead of listing it.')
   } catch (error) {
     if (!(error instanceof BaseUnreadable)) throw error
-    // On a workstation a clone without origin/main is normal, and CI repeats the comparison.
-    const required = process.env.STYLE_BASELINE_BASE || (process.env.CI && process.env.CI !== 'false')
-    console.error(`[base-unreadable] ${required ? '' : 'WARNING: baseline growth not checked: '}${error.message}`)
-    comparison = 'not compared with a base revision'
-    if (required) status = 2
+    console.error(`[base-unreadable] ${error.message}`)
+    status = 2
   }
   if (failures) status ||= 1
   if (!status) console.log(`Style tokens: ${files} files match the baseline (${totals(found)}); baseline ${comparison}.`)
