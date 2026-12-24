@@ -14,6 +14,7 @@ Per-release detail lives in the [GitHub releases](https://github.com/fmaass/teed
   - `sslNegotiation=direct`, if a proxy in front of the database handles the encryption and does not announce the `postgresql` protocol (ALPN).
   - `requireAuth`, if it names no method or excludes every method.
 - Jetty moves to 12.1.16, which fixes several published vulnerabilities.
+- axios, the library the web interface uses to talk to the server, moves to 1.21.1, which fixes a published vulnerability (CVE-2026-139876).
 - If the server does not confirm a sign-out, Teedy now says that you may still be signed in and lets you try again, instead of showing the login form.
 - After you sign out, Teedy loads the login page from scratch. Requests still running from the previous account can no longer open a page, show a message or send further requests after the next person signs in.
 
