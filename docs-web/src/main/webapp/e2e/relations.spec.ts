@@ -13,8 +13,8 @@ import { unique, createDocument, confirmDanger, deleteDocApi, ROUTE_ROOT, gotoRo
 // Every title is timestamped and both documents are removed in teardown so reruns never
 // collide with leftovers.
 
-// The relation field searches once per input, and a document reaches the search index only after
-// the request that created it has returned. Wait until the field's own search finds the document,
+// The relation field searches once per input, and a new document may not be searchable yet when
+// the request that created it returns. Wait until the field's own search finds the document,
 // otherwise the field shows an empty result that nothing refreshes.
 async function waitUntilSearchable(page: Page, id: string, title: string): Promise<void> {
   await expect
