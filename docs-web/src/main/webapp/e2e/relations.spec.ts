@@ -13,6 +13,19 @@ import { unique, createDocument, confirmDanger, deleteDocApi, ROUTE_ROOT, gotoRo
 // Every title is timestamped and both documents are removed in teardown so reruns never
 // collide with leftovers.
 
+// The relation field searches once per input, and a new document may not be searchable yet when
+// the request that created it returns. Wait until the field's own search finds the document,
+// otherwise the field shows an empty result that nothing refreshes.
+async function waitUntilSearchable(page: Page, id: string, title: string): Promise<void> {
+  await expect
+    .poll(async () => {
+      const res = await page.request.get(`/api/document/list?search=${encodeURIComponent(title)}&limit=10`)
+      const documents = (await res.json()).documents as Array<{ id: string }>
+      return documents.some((d) => d.id === id)
+    }, { message: `document ${title} becomes searchable` })
+    .toBe(true)
+}
+
 test('add a relation A→B, see it on both views, then remove the last relation', async ({ page, cleanup }) => {
   const titleA = unique('rel-A')
   const titleB = unique('rel-B')
@@ -25,6 +38,7 @@ test('add a relation A→B, see it on both views, then remove the last relation'
   await gotoRouteReady(page, `/#/document/view/${idA}/content`, ROUTE_ROOT.documentContent)
   await expect(page.getByRole('heading', { name: 'Related documents' })).toBeVisible()
   const addRow = page.locator('.relation-add')
+  await waitUntilSearchable(page, idB, titleB)
   await addRow.locator('input').first().fill(titleB)
   await page.getByRole('option', { name: new RegExp(titleB) }).click()
   // Scope the toast assertion to the alert role: the add and the later removal each
@@ -107,6 +121,7 @@ test('swap a relation direction from both groups — the groups exchange members
   await gotoRouteReady(page, `/#/document/view/${idA}/content`, ROUTE_ROOT.documentContent)
   await expect(page.getByRole('heading', { name: 'Related documents' })).toBeVisible()
   const addRow = page.locator('.relation-add')
+  await waitUntilSearchable(page, idB, titleB)
   await addRow.locator('input').first().fill(titleB)
   await page.getByRole('option', { name: new RegExp(titleB) }).click()
   await addRow.getByRole('button', { name: 'Add', exact: true }).click()
@@ -181,7 +196,8 @@ test('order the linked documents by the linked document’s own creation date', 
   await expect(page.getByRole('heading', { name: 'Related documents' })).toBeVisible()
   const addRow = page.locator('.relation-add')
   const relationsToast = page.getByRole('alert').filter({ hasText: 'Relations updated' })
-  for (const title of [titleOlder, titleNewer]) {
+  for (const [id, title] of [[idOlder, titleOlder], [idNewer, titleNewer]]) {
+    await waitUntilSearchable(page, id, title)
     await addRow.locator('input').first().fill(title)
     await page.getByRole('option', { name: new RegExp(title) }).click()
     await addRow.getByRole('button', { name: 'Add', exact: true }).click()
@@ -281,6 +297,7 @@ test('the relation search field fills its row and shows a long title whole (#309
   // Typed whole rather than as a prefix: the query goes to the document search parser, which
   // tokenises on the hyphens, so a cut mid-token would be a search-behaviour experiment inside a
   // layout test. The measurement below is taken on the SELECTED value either way.
+  await waitUntilSearchable(page, idTarget, longTitle)
   await addRow.locator('input').first().fill(longTitle)
   await page.getByRole('option', { name: new RegExp(longTitle) }).click()
   await expect(addRow.locator('input').first()).toHaveValue(longTitle)
